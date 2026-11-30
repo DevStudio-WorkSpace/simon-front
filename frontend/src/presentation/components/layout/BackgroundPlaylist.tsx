@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useScreenPlayerStore } from '../../../application/store/screenPlayerStore';
 
 // Playlist fija de SIMON: se reproduce sola, sin pedir link al usuario.
 const PLAYLIST_URL = 'https://youtube.com/playlist?list=PLA-LqkMtzdc4&si=ic4ErnniAkBptMqE';
@@ -15,6 +16,7 @@ type YTPlayer = {
   unMute(): void;
   setVolume(volume: number): void;
   playVideo(): void;
+  nextVideo(): void;
   setLoop(loop: boolean): void;
   getPlayerState(): number;
   destroy(): void;
@@ -71,11 +73,23 @@ export const BackgroundPlaylist: React.FC = () => {
   const interactedRef = useRef(false);
   const autoUnmuteRef = useRef(false);
   const mountedRef = useRef(true);
+  const pendingSkipRef = useRef(false);
+  const playlistSkipRequest = useScreenPlayerStore((state) => state.playlistSkipRequest);
   const [src, setSrc] = useState('');
 
   useEffect(() => {
     setSrc(buildEmbedUrl());
   }, []);
+
+  useEffect(() => {
+    if (playlistSkipRequest === 0) return;
+    const player = playerRef.current;
+    if (!player || !readyRef.current) {
+      pendingSkipRef.current = true;
+      return;
+    }
+    player.nextVideo();
+  }, [playlistSkipRequest]);
 
   useEffect(() => {
     if (!src) return;
@@ -134,6 +148,12 @@ export const BackgroundPlaylist: React.FC = () => {
             retryTimer = setInterval(keepPlaying, PLAY_RETRY_MS);
 
             if (interactedRef.current) unmute();
+
+            // A skip requested before the player was ready is not lost.
+            if (pendingSkipRef.current) {
+              pendingSkipRef.current = false;
+              event.target.nextVideo();
+            }
           },
           onError: () => {
             // Sin música la TV sigue funcionando.

@@ -4,7 +4,11 @@ import { useEffect } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useScreenPlayerStore } from '../store/screenPlayerStore';
 
+const TRIPLE_UP_WINDOW_MS = 1500;
+const TRIPLE_UP_COUNT = 3;
+
 export function useRemoteControlKeyboard() {
+<<<<<<< HEAD
   const { nextSlide, prevSlide, togglePause, goToSlide } = useScreenPlayerStore(
     useShallow((state) => ({
       nextSlide: state.nextSlide,
@@ -13,8 +17,13 @@ export function useRemoteControlKeyboard() {
       goToSlide: state.goToSlide,
     })),
   );
+=======
+  const { nextSlide, prevSlide, togglePause, goToSlide, skipPlaylistSong } = useScreenPlayerStore();
+>>>>>>> 1513207 (3 veces presionar arriba en 1,5 segundos para cambiar a la siguiente cancion pues)
 
   useEffect(() => {
+    let upPresses: number[] = [];
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || useScreenPlayerStore.getState().isEditingServices) return;
       const target = event.target;
@@ -36,6 +45,24 @@ export function useRemoteControlKeyboard() {
       ) {
         return;
       }
+
+      // Three quick "up" presses on view 1 skip to the next playlist song.
+      if (event.key === 'ArrowUp') {
+        if (useScreenPlayerStore.getState().getCurrentView()?.id !== 1 || event.repeat) {
+          upPresses = [];
+          return;
+        }
+        event.preventDefault();
+        const now = Date.now();
+        upPresses = [...upPresses, now].filter((pressAt) => now - pressAt <= TRIPLE_UP_WINDOW_MS);
+        if (upPresses.length >= TRIPLE_UP_COUNT) {
+          upPresses = [];
+          skipPlaylistSong();
+        }
+        return;
+      }
+
+      upPresses = [];
 
       switch (event.key) {
         case 'ArrowLeft':
@@ -80,5 +107,5 @@ export function useRemoteControlKeyboard() {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [nextSlide, prevSlide, togglePause, goToSlide]);
+  }, [nextSlide, prevSlide, togglePause, goToSlide, skipPlaylistSong]);
 }

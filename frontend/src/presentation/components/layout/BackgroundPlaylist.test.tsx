@@ -1,5 +1,6 @@
-import { fireEvent, render } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useScreenPlayerStore } from '../../../application/store/screenPlayerStore';
 import { BackgroundPlaylist } from './BackgroundPlaylist';
 
 type FakePlayer = {
@@ -7,6 +8,7 @@ type FakePlayer = {
   unMute: ReturnType<typeof vi.fn>;
   setVolume: ReturnType<typeof vi.fn>;
   playVideo: ReturnType<typeof vi.fn>;
+  nextVideo: ReturnType<typeof vi.fn>;
   setLoop: ReturnType<typeof vi.fn>;
   getPlayerState: ReturnType<typeof vi.fn>;
   destroy: ReturnType<typeof vi.fn>;
@@ -14,6 +16,7 @@ type FakePlayer = {
 
 describe('BackgroundPlaylist', () => {
   let player: FakePlayer;
+  const initialState = useScreenPlayerStore.getState();
 
   beforeEach(() => {
     player = {
@@ -21,6 +24,7 @@ describe('BackgroundPlaylist', () => {
       unMute: vi.fn(),
       setVolume: vi.fn(),
       playVideo: vi.fn(),
+      nextVideo: vi.fn(),
       setLoop: vi.fn(),
       getPlayerState: vi.fn(() => 1),
       destroy: vi.fn(),
@@ -42,6 +46,10 @@ describe('BackgroundPlaylist', () => {
           ),
       },
     });
+  });
+
+  afterEach(() => {
+    useScreenPlayerStore.setState(initialState);
   });
 
   it('usa la playlist fija, oculta y con bucle', () => {
@@ -75,5 +83,16 @@ describe('BackgroundPlaylist', () => {
     expect(player.unMute).toHaveBeenCalledTimes(1);
     expect(player.setVolume).toHaveBeenCalledWith(60);
     expect(player.playVideo).toHaveBeenCalledTimes(2);
+  });
+
+  it('pasa a la siguiente canción cuando el mando pide saltar', () => {
+    render(<BackgroundPlaylist />);
+    expect(player.nextVideo).not.toHaveBeenCalled();
+
+    act(() => {
+      useScreenPlayerStore.getState().skipPlaylistSong();
+    });
+
+    expect(player.nextVideo).toHaveBeenCalledTimes(1);
   });
 });
