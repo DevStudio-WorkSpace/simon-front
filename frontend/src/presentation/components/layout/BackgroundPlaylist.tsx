@@ -29,6 +29,7 @@ type YTNamespace = {
     options: {
       events: {
         onReady: (event: YTPlayerEvent) => void;
+        onStateChange?: (event: { data: number }) => void;
         onError?: (event: { data: number }) => void;
         onAutoplayBlocked?: () => void;
       };
@@ -43,13 +44,11 @@ declare global {
   }
 }
 
-const buildEmbedUrl = (index: number): string => {
+const buildEmbedUrl = (): string => {
   const url = new URL('https://www.youtube.com/embed');
   url.search = new URLSearchParams({
     listType: 'playlist',
     list: PLAYLIST_ID,
-    // Changing index advances the playlist even when the IFrame API is unavailable.
-    index: String(index),
     autoplay: '1',
     controls: '0',
     loop: '1',
@@ -65,6 +64,18 @@ const buildEmbedUrl = (index: number): string => {
   return url.toString();
 };
 
+// The IFrame API uses these messages internally; sending them directly keeps
+// playback alive in kiosk WebViews where window.YT may never be available.
+const sendCommand = (
+  iframe: HTMLIFrameElement | null,
+  func: string,
+  args: string | number | object = '',
+) => {
+  const target = iframe?.contentWindow;
+  if (!target) return;
+  target.postMessage(JSON.stringify({ event: 'command', func, args }), '*');
+};
+
 const INTERACTION_EVENTS = ['keydown', 'pointerdown', 'touchstart', 'click'] as const;
 
 export const BackgroundPlaylist: React.FC = () => {
@@ -74,22 +85,36 @@ export const BackgroundPlaylist: React.FC = () => {
   const interactedRef = useRef(false);
   const autoUnmuteRef = useRef(false);
   const mountedRef = useRef(true);
-  const playlistIndexRef = useRef(0);
+  const endedRef = useRef(false);
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const playlistSkipRequest = useScreenPlayerStore((state) => state.playlistSkipRequest);
-  const [playlistIndex, setPlaylistIndex] = useState(0);
   const [showSkipNotice, setShowSkipNotice] = useState(false);
   const [src, setSrc] = useState('');
 
   useEffect(() => {
-    setSrc(buildEmbedUrl(playlistIndex));
-  }, [playlistIndex]);
+    setSrc(buildEmbedUrl());
+  }, []);
 
   useEffect(() => {
     if (playlistSkipRequest === 0) return;
-    const nextIndex = playlistIndexRef.current + 1;
-    playlistIndexRef.current = nextIndex;
-    setPlaylistIndex(nextIndex);
+
+    if (endedRef.current) {
+      // The last song finished: start the playlist again from the first one.
+      sendCommand(iframeRef.current, 'loadPlaylist', {
+        listType: 'playlist',
+        list: PLAYLIST_ID,
+        index: 0,
+      });
+      endedRef.current = false;
+    } else {
+      sendCommand(iframeRef.current, 'nextVideo');
+    }
+
+    // A skip is a real user gesture, so sound can be restored here.
+    sendCommand(iframeRef.current, 'setVolume', VOLUME);
+    sendCommand(iframeRef.current, 'unMute');
+    sendCommand(iframeRef.current, 'playVideo');
+
     setShowSkipNotice(true);
     if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
     noticeTimerRef.current = setTimeout(() => setShowSkipNotice(false), 2000);
@@ -139,12 +164,26 @@ export const BackgroundPlaylist: React.FC = () => {
       INTERACTION_EVENTS.forEach((event) => window.removeEventListener(event, onFirstInteraction));
     };
 
+    // Fallback state tracking when window.YT is unavailable in the TV WebView.
+    const handleMessage = (event: MessageEvent) => {
+      if (event.source !== iframe.contentWindow || typeof event.data !== 'string') return;
+      try {
+        const data = JSON.parse(event.data) as { event?: string; info?: number };
+        if (data.event === 'onStateChange' && typeof data.info === 'number') {
+          endedRef.current = data.info === 0;
+        }
+      } catch {
+        // Ignore messages that are not from the player.
+      }
+    };
+
     const createPlayer = () => {
       if (!mountedRef.current || playerRef.current || !window.YT?.Player) return;
       playerRef.current = new window.YT.Player(iframe, {
         events: {
           onReady: (event) => {
             readyRef.current = true;
+            endedRef.current = false;
             event.target.setLoop(true);
             event.target.mute();
             event.target.setVolume(VOLUME);
@@ -160,6 +199,9 @@ export const BackgroundPlaylist: React.FC = () => {
 
             if (interactedRef.current) unmute();
           },
+          onStateChange: (event) => {
+            endedRef.current = event.data === 0;
+          },
           onError: () => {
             // Sin música la TV sigue funcionando.
           },
@@ -171,6 +213,7 @@ export const BackgroundPlaylist: React.FC = () => {
     };
 
     INTERACTION_EVENTS.forEach((event) => window.addEventListener(event, onFirstInteraction));
+    window.addEventListener('message', handleMessage);
 
     if (window.YT?.Player) {
       createPlayer();
@@ -192,6 +235,7 @@ export const BackgroundPlaylist: React.FC = () => {
     return () => {
       mountedRef.current = false;
       INTERACTION_EVENTS.forEach((event) => window.removeEventListener(event, onFirstInteraction));
+      window.removeEventListener('message', handleMessage);
       if (unmuteTimer) clearTimeout(unmuteTimer);
       if (retryTimer) clearInterval(retryTimer);
       playerRef.current?.destroy();

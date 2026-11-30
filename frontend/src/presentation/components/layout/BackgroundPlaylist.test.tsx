@@ -59,7 +59,6 @@ describe('BackgroundPlaylist', () => {
     expect(src).toContain('autoplay=1');
     expect(src).toContain('loop=1');
     expect(src).toContain('enablejsapi=1');
-    expect(src).toContain('index=0');
     expect(iframe.className).toContain('opacity-0');
     expect(iframe.className).toContain('w-[480px]');
     expect(iframe.className).toContain('h-[270px]');
@@ -87,15 +86,47 @@ describe('BackgroundPlaylist', () => {
   it('pasa a la siguiente canción cuando el mando pide saltar', () => {
     const { container } = render(<BackgroundPlaylist />);
     const iframe = container.querySelector('iframe') as HTMLIFrameElement;
-    expect(iframe.getAttribute('src')).toContain('index=0');
+    const postMessage = vi.spyOn(iframe.contentWindow!, 'postMessage');
+    const src = iframe.getAttribute('src');
     expect(container.textContent).not.toContain('Siguiente canción');
 
     act(() => {
       useScreenPlayerStore.getState().skipPlaylistSong();
     });
 
-    const updated = container.querySelector('iframe') as HTMLIFrameElement;
-    expect(updated.getAttribute('src')).toContain('index=1');
+    const commands = postMessage.mock.calls.map((call) => JSON.parse(call[0] as string));
+    expect(commands.some((command) => command.func === 'nextVideo')).toBe(true);
+    expect(commands.some((command) => command.func === 'unMute')).toBe(true);
+    expect(commands.some((command) => command.func === 'playVideo')).toBe(true);
+    expect(iframe.getAttribute('src')).toBe(src);
     expect(container.textContent).toContain('Siguiente canción');
+  });
+
+  it('vuelve a la primera canción si la playlist terminó', () => {
+    const { container } = render(<BackgroundPlaylist />);
+    const iframe = container.querySelector('iframe') as HTMLIFrameElement;
+    const postMessage = vi.spyOn(iframe.contentWindow!, 'postMessage');
+
+    fireEvent(
+      window,
+      new MessageEvent('message', {
+        source: iframe.contentWindow,
+        data: JSON.stringify({ event: 'onStateChange', info: 0 }),
+      }),
+    );
+    act(() => {
+      useScreenPlayerStore.getState().skipPlaylistSong();
+    });
+
+    const commands = postMessage.mock.calls.map((call) => JSON.parse(call[0] as string));
+    expect(
+      commands.some(
+        (command) =>
+          command.func === 'loadPlaylist' &&
+          command.args.listType === 'playlist' &&
+          command.args.index === 0,
+      ),
+    ).toBe(true);
+    expect(commands.some((command) => command.func === 'nextVideo')).toBe(false);
   });
 });
