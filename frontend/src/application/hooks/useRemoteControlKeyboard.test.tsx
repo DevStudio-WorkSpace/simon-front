@@ -58,6 +58,18 @@ describe('useRemoteControlKeyboard', () => {
     expect(skipPlaylistSong).toHaveBeenCalledOnce();
   });
 
+  it('acepta la tecla Up que envían algunos controles de TV', () => {
+    const skipPlaylistSong = vi.fn();
+    useScreenPlayerStore.setState({ skipPlaylistSong, currentViewIndex: 0, currentSlide: 1 });
+    render(<Harness />);
+
+    fireEvent.keyDown(window, { key: 'Up' });
+    fireEvent.keyDown(window, { key: 'Up' });
+    fireEvent.keyDown(window, { key: 'Up' });
+
+    expect(skipPlaylistSong).toHaveBeenCalledOnce();
+  });
+
   it('no cambia de canción si las pulsaciones se separan más de 1,5 s', () => {
     const skipPlaylistSong = vi.fn();
     useScreenPlayerStore.setState({ skipPlaylistSong, currentViewIndex: 0, currentSlide: 1 });

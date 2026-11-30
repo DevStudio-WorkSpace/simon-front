@@ -7,19 +7,20 @@ import { useScreenPlayerStore } from '../store/screenPlayerStore';
 const TRIPLE_UP_WINDOW_MS = 1500;
 const TRIPLE_UP_COUNT = 3;
 
+// Some TV WebViews report the remote's up key as "Up" or keyCode 38.
+const isUpKey = (event: KeyboardEvent): boolean =>
+  event.key === 'ArrowUp' || event.key === 'Up' || event.keyCode === 38;
+
 export function useRemoteControlKeyboard() {
-<<<<<<< HEAD
-  const { nextSlide, prevSlide, togglePause, goToSlide } = useScreenPlayerStore(
+  const { nextSlide, prevSlide, togglePause, goToSlide, skipPlaylistSong } = useScreenPlayerStore(
     useShallow((state) => ({
       nextSlide: state.nextSlide,
       prevSlide: state.prevSlide,
       togglePause: state.togglePause,
       goToSlide: state.goToSlide,
+      skipPlaylistSong: state.skipPlaylistSong,
     })),
   );
-=======
-  const { nextSlide, prevSlide, togglePause, goToSlide, skipPlaylistSong } = useScreenPlayerStore();
->>>>>>> 1513207 (3 veces presionar arriba en 1,5 segundos para cambiar a la siguiente cancion pues)
 
   useEffect(() => {
     let upPresses: number[] = [];
@@ -47,7 +48,7 @@ export function useRemoteControlKeyboard() {
       }
 
       // Three quick "up" presses on view 1 skip to the next playlist song.
-      if (event.key === 'ArrowUp') {
+      if (isUpKey(event)) {
         if (useScreenPlayerStore.getState().getCurrentView()?.id !== 1 || event.repeat) {
           upPresses = [];
           return;
