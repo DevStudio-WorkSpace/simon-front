@@ -88,7 +88,12 @@ describe('useRemoteControlKeyboard', () => {
   it('no cambia de canción fuera de la vista 1 ni al mantener presionada la tecla', () => {
     const skipPlaylistSong = vi.fn();
     const prevSlide = vi.fn();
-    useScreenPlayerStore.setState({ skipPlaylistSong, prevSlide, currentViewIndex: 1 });
+    useScreenPlayerStore.setState({
+      skipPlaylistSong,
+      prevSlide,
+      currentViewIndex: 1,
+      currentSlide: 2,
+    });
     render(<Harness />);
 
     fireEvent.keyDown(window, { key: 'ArrowUp' });

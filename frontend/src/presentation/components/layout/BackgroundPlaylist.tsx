@@ -16,7 +16,6 @@ type YTPlayer = {
   unMute(): void;
   setVolume(volume: number): void;
   playVideo(): void;
-  nextVideo(): void;
   setLoop(loop: boolean): void;
   getPlayerState(): number;
   destroy(): void;
@@ -44,11 +43,13 @@ declare global {
   }
 }
 
-const buildEmbedUrl = (): string => {
+const buildEmbedUrl = (index: number): string => {
   const url = new URL('https://www.youtube.com/embed');
   url.search = new URLSearchParams({
     listType: 'playlist',
     list: PLAYLIST_ID,
+    // Changing index advances the playlist even when the IFrame API is unavailable.
+    index: String(index),
     autoplay: '1',
     controls: '0',
     loop: '1',
@@ -73,23 +74,33 @@ export const BackgroundPlaylist: React.FC = () => {
   const interactedRef = useRef(false);
   const autoUnmuteRef = useRef(false);
   const mountedRef = useRef(true);
-  const pendingSkipRef = useRef(false);
+  const playlistIndexRef = useRef(0);
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const playlistSkipRequest = useScreenPlayerStore((state) => state.playlistSkipRequest);
+  const [playlistIndex, setPlaylistIndex] = useState(0);
+  const [showSkipNotice, setShowSkipNotice] = useState(false);
   const [src, setSrc] = useState('');
 
   useEffect(() => {
-    setSrc(buildEmbedUrl());
-  }, []);
+    setSrc(buildEmbedUrl(playlistIndex));
+  }, [playlistIndex]);
 
   useEffect(() => {
     if (playlistSkipRequest === 0) return;
-    const player = playerRef.current;
-    if (!player || !readyRef.current) {
-      pendingSkipRef.current = true;
-      return;
-    }
-    player.nextVideo();
+    const nextIndex = playlistIndexRef.current + 1;
+    playlistIndexRef.current = nextIndex;
+    setPlaylistIndex(nextIndex);
+    setShowSkipNotice(true);
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = setTimeout(() => setShowSkipNotice(false), 2000);
   }, [playlistSkipRequest]);
+
+  useEffect(
+    () => () => {
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!src) return;
@@ -148,12 +159,6 @@ export const BackgroundPlaylist: React.FC = () => {
             retryTimer = setInterval(keepPlaying, PLAY_RETRY_MS);
 
             if (interactedRef.current) unmute();
-
-            // A skip requested before the player was ready is not lost.
-            if (pendingSkipRef.current) {
-              pendingSkipRef.current = false;
-              event.target.nextVideo();
-            }
           },
           onError: () => {
             // Sin música la TV sigue funcionando.
@@ -196,14 +201,22 @@ export const BackgroundPlaylist: React.FC = () => {
   }, [src]);
 
   return (
-    <iframe
-      ref={iframeRef}
-      src={src || undefined}
-      title="Música de fondo"
-      aria-hidden="true"
-      referrerPolicy="origin"
-      className="pointer-events-none fixed left-0 top-0 -z-10 h-[270px] w-[480px] opacity-0"
-      allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-    />
+    <>
+      <iframe
+        ref={iframeRef}
+        src={src || undefined}
+        title="Música de fondo"
+        aria-hidden="true"
+        tabIndex={-1}
+        referrerPolicy="origin"
+        className="pointer-events-none fixed left-0 top-0 -z-10 h-[270px] w-[480px] opacity-0"
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+      />
+      {showSkipNotice && (
+        <div className="pointer-events-none fixed bottom-6 right-6 z-50 rounded-lg bg-[#E6007E] px-4 py-2 text-sm font-bold text-white shadow-lg">
+          Siguiente canción
+        </div>
+      )}
+    </>
   );
 };

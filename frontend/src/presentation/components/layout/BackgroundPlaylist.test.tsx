@@ -8,7 +8,6 @@ type FakePlayer = {
   unMute: ReturnType<typeof vi.fn>;
   setVolume: ReturnType<typeof vi.fn>;
   playVideo: ReturnType<typeof vi.fn>;
-  nextVideo: ReturnType<typeof vi.fn>;
   setLoop: ReturnType<typeof vi.fn>;
   getPlayerState: ReturnType<typeof vi.fn>;
   destroy: ReturnType<typeof vi.fn>;
@@ -24,7 +23,6 @@ describe('BackgroundPlaylist', () => {
       unMute: vi.fn(),
       setVolume: vi.fn(),
       playVideo: vi.fn(),
-      nextVideo: vi.fn(),
       setLoop: vi.fn(),
       getPlayerState: vi.fn(() => 1),
       destroy: vi.fn(),
@@ -61,6 +59,7 @@ describe('BackgroundPlaylist', () => {
     expect(src).toContain('autoplay=1');
     expect(src).toContain('loop=1');
     expect(src).toContain('enablejsapi=1');
+    expect(src).toContain('index=0');
     expect(iframe.className).toContain('opacity-0');
     expect(iframe.className).toContain('w-[480px]');
     expect(iframe.className).toContain('h-[270px]');
@@ -86,13 +85,17 @@ describe('BackgroundPlaylist', () => {
   });
 
   it('pasa a la siguiente canción cuando el mando pide saltar', () => {
-    render(<BackgroundPlaylist />);
-    expect(player.nextVideo).not.toHaveBeenCalled();
+    const { container } = render(<BackgroundPlaylist />);
+    const iframe = container.querySelector('iframe') as HTMLIFrameElement;
+    expect(iframe.getAttribute('src')).toContain('index=0');
+    expect(container.textContent).not.toContain('Siguiente canción');
 
     act(() => {
       useScreenPlayerStore.getState().skipPlaylistSong();
     });
 
-    expect(player.nextVideo).toHaveBeenCalledTimes(1);
+    const updated = container.querySelector('iframe') as HTMLIFrameElement;
+    expect(updated.getAttribute('src')).toContain('index=1');
+    expect(container.textContent).toContain('Siguiente canción');
   });
 });
