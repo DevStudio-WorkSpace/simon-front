@@ -28,6 +28,7 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
     showTicker,
     refreshDemoServices,
     refreshAnnouncements,
+    syncControl,
   } = useScreenPlayerStore(
     useShallow((state) => ({
       initialize: state.initialize,
@@ -38,6 +39,7 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
       showTicker: selectCurrentView(state).tipo !== 'actividades',
       refreshDemoServices: state.refreshDemoServices,
       refreshAnnouncements: state.refreshAnnouncements,
+      syncControl: state.syncControl,
     })),
   );
 
@@ -80,6 +82,15 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
     }
 
     // Anuncios vienen de Supabase: la TV los relee cada 5 s para ver cambios del admin.
+    // Control remoto (pausa, vista, orden): la TV lo relee cada 2 s para reflejar el admin.
+    let controlTimer: ReturnType<typeof setTimeout> | undefined;
+    const pollControl = async () => {
+      await syncControl();
+      if (!stopped) controlTimer = setTimeout(pollControl, 2000);
+    };
+    void syncControl(true);
+    controlTimer = setTimeout(pollControl, 2000);
+
     let announcementTimer: ReturnType<typeof setTimeout> | undefined;
     const pollAnnouncements = async () => {
       await refreshAnnouncements();
@@ -93,8 +104,9 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
       clearTimeout(rotationTimer);
       clearTimeout(pollTimer);
       clearTimeout(announcementTimer);
+      clearTimeout(controlTimer);
     };
-  }, [initialize, tick, refreshDemoServices, refreshAnnouncements]);
+  }, [initialize, tick, refreshDemoServices, refreshAnnouncements, syncControl]);
 
   return (
     <>

@@ -52,6 +52,7 @@ export default function AdminPage() {
     getActiveViews,
     getCurrentView,
     data,
+    syncControl,
   } = useScreenPlayerStore();
 
   const [activeTab, setActiveTab] = useState<
@@ -72,6 +73,13 @@ export default function AdminPage() {
     checkAuth();
     setIsAuthChecked(true);
   }, [checkAuth]);
+
+  // Carga el estado de la TV desde Supabase y lo relee cada 2 s (incluye cambios hechos desde la TV).
+  useEffect(() => {
+    void syncControl(true);
+    const timer = setInterval(() => void syncControl(), 2000);
+    return () => clearInterval(timer);
+  }, [syncControl]);
 
   // Set initial global time input once on mount from stored views
   useEffect(() => {
@@ -204,17 +212,6 @@ export default function AdminPage() {
             <span>Control de TV</span>
           </button>
           <button
-            onClick={() => setActiveTab('actividades')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm transition-colors ${
-              activeTab === 'actividades'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <ClipboardList className="w-4 h-4" />
-            <span>Actividades & Bitácora</span>
-          </button>
-          <button
             onClick={() => setActiveTab('servicios')}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm transition-colors ${
               activeTab === 'servicios'
@@ -235,6 +232,17 @@ export default function AdminPage() {
           >
             <Megaphone className="w-4 h-4" />
             <span>Anuncio de hoy</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('actividades')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm transition-colors ${
+              activeTab === 'actividades'
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <ClipboardList className="w-4 h-4" />
+            <span>Actividades & Bitácora</span>
           </button>
           <button
             onClick={() => setActiveTab('meta')}

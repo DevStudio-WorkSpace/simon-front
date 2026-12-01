@@ -1,34 +1,31 @@
 import { create } from 'zustand';
 import { ScreenAllData, SlideViewConfig, DEFAULT_VIEWS_CONFIG } from '../../domain/models';
 import { ScreenRepositoryFactory } from '../../infrastructure/repositories/ScreenRepositoryFactory';
+import { isSupabaseConfigured } from '../../infrastructure/supabase/client';
+import {
+  getScreenControl,
+  saveScreenControl,
+  type ScreenControlState,
+} from '../../infrastructure/supabase/screenControlApi';
 
 const screenRepository = ScreenRepositoryFactory.getRepository();
-const STORAGE_KEY = 'simon_views_config';
 
-function loadStoredViewsConfig(): SlideViewConfig[] {
-  if (typeof window === 'undefined') return DEFAULT_VIEWS_CONFIG;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_VIEWS_CONFIG;
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed;
-    }
-  } catch (e) {
-    console.error('Error reading simon_views_config from localStorage', e);
-  }
-  return DEFAULT_VIEWS_CONFIG;
-}
+// Mientras se aplica un cambio que llegó de Supabase no se vuelve a publicar.
+let applyingRemote = false;
+// Tras publicar, ignoramos lecturas que podrían ser anteriores a nuestra escritura.
+let lastPublishedAt = 0;
+const REMOTE_GUARD_MS = 4000;
+// Nada se publica hasta cargar el estado remoto, para no pisar la configuración guardada.
+let controlLoaded = false;
 
-function saveStoredViewsConfig(configs: SlideViewConfig[]) {
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(configs));
-      window.dispatchEvent(new CustomEvent('simon_views_updated', { detail: configs }));
-    } catch (e) {
-      console.error('Error saving simon_views_config to localStorage', e);
-    }
-  }
+function publishControl(state: ScreenPlayerState) {
+  if (!isSupabaseConfigured || !controlLoaded || applyingRemote) return;
+  lastPublishedAt = Date.now();
+  saveScreenControl(state.screenCode, {
+    isPaused: state.isPaused,
+    currentViewId: selectCurrentView(state).id,
+    viewsConfig: state.viewsConfig,
+  }).catch((err: unknown) => console.error('No se pudo publicar el control de pantalla', err));
 }
 
 interface RotationClock {
@@ -79,6 +76,7 @@ interface ScreenPlayerState {
   refreshData: () => Promise<void>;
   refreshDemoServices: () => Promise<void>;
   refreshAnnouncements: () => Promise<void>;
+  syncControl: (initial?: boolean) => Promise<void>;
 
   // Views & Duration Management
   reorderViews: (sourceId: number, targetId: number) => void;
@@ -92,7 +90,7 @@ interface ScreenPlayerState {
 }
 
 export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
-  const initialViews = loadStoredViewsConfig();
+  const initialViews = DEFAULT_VIEWS_CONFIG;
   const initialActive = getActiveViews(initialViews);
 
   function updatePlayback(patch: Partial<ScreenPlayerState>, restart = false) {
@@ -123,6 +121,37 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
     });
   }
 
+  // Aplica el estado de control remoto sin volver a publicarlo.
+  function applyRemoteControl(remote: ScreenControlState) {
+    const state = get();
+    const active = getActiveViews(remote.viewsConfig);
+    const index = Math.max(
+      0,
+      active.findIndex((view) => view.id === remote.currentViewId),
+    );
+    const unchanged =
+      remote.isPaused === state.isPaused &&
+      index === state.currentViewIndex &&
+      JSON.stringify(remote.viewsConfig) === JSON.stringify(state.viewsConfig);
+    if (unchanged) return;
+
+    applyingRemote = true;
+    try {
+      updatePlayback(
+        {
+          viewsConfig: remote.viewsConfig,
+          totalSlides: active.length || 1,
+          isPaused: remote.isPaused,
+          currentViewIndex: index,
+          currentSlide: index + 1,
+        },
+        index !== state.currentViewIndex,
+      );
+    } finally {
+      applyingRemote = false;
+    }
+  }
+
   return {
     screenCode: 'TV-SALA-01',
     data: null,
@@ -147,42 +176,18 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
       try {
         updatePlayback({ isLoading: true, screenCode: code });
         const initialData = await screenRepository.getAllScreenData(code);
-        const storedViews = loadStoredViewsConfig();
-        const active = getActiveViews(storedViews);
 
         updatePlayback(
           {
             data: initialData,
-            viewsConfig: storedViews,
-            totalSlides: active.length || 6,
-            currentSlide: 1,
-            currentViewIndex: 0,
-            isPaused: initialData.screenState.isPaused,
             isLoading: false,
             error: null,
           },
           true,
         );
 
-        // Setup sync across tabs and local events if in browser
-        if (typeof window !== 'undefined') {
-          const syncHandler = (_e: StorageEvent | CustomEvent) => {
-            const updatedViews = loadStoredViewsConfig();
-            const activeNow = getActiveViews(updatedViews);
-            const { currentViewIndex } = get();
-            const safeIndex = currentViewIndex >= activeNow.length ? 0 : currentViewIndex;
-
-            updatePlayback({
-              viewsConfig: updatedViews,
-              totalSlides: activeNow.length || 1,
-              currentViewIndex: safeIndex,
-              currentSlide: safeIndex + 1,
-            });
-          };
-
-          window.addEventListener('storage', syncHandler as EventListener);
-          window.addEventListener('simon_views_updated', syncHandler as EventListener);
-        }
+        // Estado de control (pausa, vista, orden y tiempos) desde Supabase.
+        await get().syncControl(true);
       } catch (err: unknown) {
         set({
           isLoading: false,
@@ -194,19 +199,17 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
     nextSlide: () => {
       const active = get().getActiveViews();
       if (active.length === 0) return;
-      const { currentViewIndex, screenCode } = get();
+      const { currentViewIndex } = get();
       const nextIndex = (currentViewIndex + 1) % active.length;
       updatePlayback({ currentViewIndex: nextIndex, currentSlide: nextIndex + 1 }, true);
-      screenRepository.sendOrder(screenCode, 'siguiente');
     },
 
     prevSlide: () => {
       const active = get().getActiveViews();
       if (active.length === 0) return;
-      const { currentViewIndex, screenCode } = get();
+      const { currentViewIndex } = get();
       const prevIndex = currentViewIndex <= 0 ? active.length - 1 : currentViewIndex - 1;
       updatePlayback({ currentViewIndex: prevIndex, currentSlide: prevIndex + 1 }, true);
-      screenRepository.sendOrder(screenCode, 'anterior');
     },
 
     togglePause: () => {
@@ -214,9 +217,7 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
     },
 
     setPause: (paused: boolean) => {
-      const { screenCode } = get();
       updatePlayback({ isPaused: paused });
-      screenRepository.sendOrder(screenCode, paused ? 'pausa' : 'play');
     },
 
     setEditingServices: (editing) => {
@@ -226,10 +227,8 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
     goToSlide: (index: number) => {
       const active = get().getActiveViews();
       if (active.length === 0) return;
-      const { screenCode } = get();
       const targetIndex = Math.max(0, Math.min(index - 1, active.length - 1));
       updatePlayback({ currentViewIndex: targetIndex, currentSlide: targetIndex + 1 }, true);
-      screenRepository.sendOrder(screenCode, 'ir_a', targetIndex + 1);
     },
 
     goToViewId: (id: number) => {
@@ -289,6 +288,22 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
       }
     },
 
+    syncControl: async (initial = false) => {
+      if (!isSupabaseConfigured) {
+        if (initial) controlLoaded = true;
+        return;
+      }
+      // Tras publicar, no aplicamos lecturas que podrían ser anteriores a nuestra escritura.
+      if (!initial && Date.now() - lastPublishedAt < REMOTE_GUARD_MS) return;
+      try {
+        const remote = await getScreenControl(get().screenCode);
+        if (remote) applyRemoteControl(remote);
+        if (initial) controlLoaded = true;
+      } catch (err: unknown) {
+        console.error('No se pudo leer el control de pantalla', err);
+      }
+    },
+
     reorderViews: (sourceId: number, targetId: number) => {
       if (sourceId === targetId) return;
       const { viewsConfig } = get();
@@ -307,7 +322,6 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
         order: idx + 1,
       }));
 
-      saveStoredViewsConfig(reordered);
       const active = getActiveViews(reordered);
       updatePlayback({
         viewsConfig: reordered,
@@ -335,7 +349,6 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
         order: idx + 1,
       }));
 
-      saveStoredViewsConfig(reordered);
       const active = getActiveViews(reordered);
       updatePlayback({
         viewsConfig: reordered,
@@ -349,7 +362,6 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
       const { viewsConfig } = get();
       const updated = viewsConfig.map((v) => (v.id === id ? { ...v, seconds: safe } : v));
 
-      saveStoredViewsConfig(updated);
       updatePlayback({ viewsConfig: updated });
     },
 
@@ -366,7 +378,6 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
 
       const updated = viewsConfig.map((v) => (v.id === id ? { ...v, active: !v.active } : v));
 
-      saveStoredViewsConfig(updated);
       updatePlayback(
         {
           viewsConfig: updated,
@@ -384,13 +395,11 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
       const { viewsConfig } = get();
       const updated = viewsConfig.map((v) => ({ ...v, seconds: clamped }));
 
-      saveStoredViewsConfig(updated);
       updatePlayback({ viewsConfig: updated });
     },
 
     resetToDefaultViews: () => {
       const defaults = DEFAULT_VIEWS_CONFIG.map((v) => ({ ...v }));
-      saveStoredViewsConfig(defaults);
       updatePlayback(
         {
           viewsConfig: defaults,
@@ -402,4 +411,16 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
       );
     },
   };
+});
+
+// Cualquier cambio local de pausa, vista o configuración se publica en Supabase.
+useScreenPlayerStore.subscribe((state, previous) => {
+  if (
+    state.isPaused === previous.isPaused &&
+    state.currentViewIndex === previous.currentViewIndex &&
+    state.viewsConfig === previous.viewsConfig
+  ) {
+    return;
+  }
+  publishControl(state);
 });
