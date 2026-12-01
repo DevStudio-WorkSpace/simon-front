@@ -6,6 +6,7 @@ import type {
   ServicesData,
 } from '../../domain/models';
 import { getSupabase } from './client';
+import { dayGroupOf, todayKey } from '../../lib/serviceDays';
 
 const TABLE = 'services';
 const BOARD_TABLE = 'service_board';
@@ -22,6 +23,7 @@ interface ServiceRow {
   machine_model: string;
   state: ServiceState;
   wait_reason: string | null;
+  service_date: string;
   closed: boolean;
   cancelled: boolean;
 }
@@ -39,6 +41,7 @@ function toModel(row: ServiceRow): ServiceItem {
     machineModel: row.machine_model,
     state: row.state,
     waitReason: row.wait_reason ?? undefined,
+    serviceDate: row.service_date,
     closed: row.closed,
     cancelled: row.cancelled,
   };
@@ -57,6 +60,7 @@ function toRow(item: ServiceItem): ServiceRow {
     machine_model: item.machineModel,
     state: item.state,
     wait_reason: item.waitReason ?? null,
+    service_date: item.serviceDate ?? todayKey(),
     closed: item.closed,
     cancelled: item.cancelled,
   };
@@ -99,7 +103,9 @@ export async function deleteService(id: string): Promise<void> {
 /** Arma el contrato ServicesData que consume la vista 1; las métricas salen de los servicios vigentes. */
 export async function fetchServicesData(): Promise<ServicesData> {
   const [all, pendingFollowupCount] = await Promise.all([listServices(), getPendingFollowup()]);
-  const today = all.filter((item) => !item.closed && !item.cancelled);
+  const today = all.filter(
+    (item) => !item.closed && !item.cancelled && dayGroupOf(item.serviceDate, todayKey()) === 'hoy',
+  );
   return {
     metrics: {
       totalToday: today.length,

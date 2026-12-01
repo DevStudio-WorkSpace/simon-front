@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { dayGroupLabel, dayGroupOf, todayKey } from '../../../lib/serviceDays';
 import { useScreenPlayerStore } from '../../../application/store/screenPlayerStore';
 import { ServiceEditor } from './ServiceEditor';
 import {
@@ -57,6 +58,7 @@ export function newService(items: (ServiceItem | undefined)[]): ServiceItem {
     machineModel: '',
     state: 'programado',
     modality: 'visita',
+    serviceDate: todayKey(),
     closed: false,
     cancelled: false,
   };
@@ -106,16 +108,24 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
     return { items, totalToday, urgentCount, inProgressCount, unassignedCount };
   }, [metrics, services, serviceEdits, deletedServiceIds]);
 
+  const today = todayKey();
+  // Primero los de hoy (por prioridad y hora), luego mañana y las fechas posteriores.
   const ordered = useMemo(
     () =>
       [...items].sort((a, b) => {
+        const day = (item: ServiceItem) => {
+          const group = dayGroupOf(item.serviceDate, today);
+          return group === 'hoy' ? '' : group;
+        };
         const group = (item: ServiceItem) =>
           item.state === 'terminado' ? 2 : item.priority === 'urgente' ? 0 : 1;
         return (
-          group(a) - group(b) || a.time.padStart(5, '0').localeCompare(b.time.padStart(5, '0'))
+          day(a).localeCompare(day(b)) ||
+          group(a) - group(b) ||
+          a.time.padStart(5, '0').localeCompare(b.time.padStart(5, '0'))
         );
       }),
-    [items],
+    [items, today],
   );
   const pages = Math.max(1, Math.ceil(ordered.length / pageSize));
   const activePage = useScreenPlayerStore((state) =>
@@ -253,71 +263,95 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs leading-tight text-slate-800 xl:text-lg">
-              {rows.map((item) => {
+              {rows.map((item, rowIndex) => {
                 const isUrgent = item.priority === 'urgente';
                 const stateConfig = stateVariantMap[item.state] || {
                   label: item.state,
                   variant: 'neutral' as BadgeVariant,
                 };
 
-                return (
-                  <tr
-                    key={item.id}
-                    className={`transition-colors hover:bg-slate-100 ${
-                      isUrgent
-                        ? 'border-l-4 border-l-red-600 bg-red-50/30'
-                        : item.state === 'sin_tecnico'
-                          ? 'border-l-4 border-l-purple-500'
-                          : 'even:bg-slate-50'
-                    }`}
-                  >
-                    <td className="break-words font-mono font-bold text-slate-900">
-                      {item.orderNumber}
-                    </td>
-                    <td className="font-bold">
-                      {isUrgent ? (
-                        <span className="text-red-600 font-extrabold">Urgente</span>
-                      ) : (
-                        <span className="text-slate-600">Programado</span>
-                      )}
-                    </td>
-                    <td className="font-semibold text-slate-700">{item.time}</td>
-                    <td className="break-words font-bold text-slate-900">{item.technicianName}</td>
-                    <td className="font-medium">
-                      <span className="flex items-center">
-                        {modalityIcons[item.modality]}
-                        <span className="min-w-0 break-words">{item.clientName}</span>
-                      </span>
-                    </td>
-                    <td className="break-words text-slate-700">{item.serviceDescription}</td>
-                    <td className="break-words font-medium text-slate-700">{item.machineModel}</td>
-                    <td className="text-center">
-                      <Badge
-                        variant={stateConfig.variant}
-                        size="sm"
-                        className="w-full justify-center !border-0 !px-1 !py-0.5 !text-[11px] !leading-tight xl:!text-base"
+                const group = dayGroupOf(item.serviceDate, today);
+                const previous = ordered[page * pageSize + rowIndex - 1];
+                const previousGroup = previous
+                  ? dayGroupOf(previous.serviceDate, today)
+                  : undefined;
+                const separator =
+                  group !== 'hoy' && group !== previousGroup ? (
+                    <tr key={`day-${group}`} className="bg-blue-50">
+                      <td
+                        colSpan={editorEnabled ? 9 : 8}
+                        className="px-2 py-1 text-left text-xs font-extrabold tracking-wide text-blue-800 xl:text-base"
                       >
-                        {item.state === 'espera_repuesto'
-                          ? item.waitReason || stateConfig.label
-                          : stateConfig.label}
-                      </Badge>
-                    </td>
-                    {editorEnabled && (
-                      <td className="text-center">
-                        <button
-                          type="button"
-                          data-service-editor
-                          data-service-action
-                          data-service-row-editor={item.id}
-                          aria-label={`Editar servicio ${item.orderNumber}`}
-                          onClick={() => setEditing({ service: item, creating: false })}
-                          className={actionStyle}
-                        >
-                          <Pencil aria-hidden="true" className="h-3.5 w-3.5 xl:h-5 xl:w-5" />
-                        </button>
+                        {dayGroupLabel(group, today)}
                       </td>
-                    )}
-                  </tr>
+                    </tr>
+                  ) : null;
+
+                return (
+                  <Fragment key={item.id}>
+                    {separator}
+                    <tr
+                      key={item.id}
+                      className={`transition-colors hover:bg-slate-100 ${
+                        isUrgent
+                          ? 'border-l-4 border-l-red-600 bg-red-50/30'
+                          : item.state === 'sin_tecnico'
+                            ? 'border-l-4 border-l-purple-500'
+                            : 'even:bg-slate-50'
+                      }`}
+                    >
+                      <td className="break-words font-mono font-bold text-slate-900">
+                        {item.orderNumber}
+                      </td>
+                      <td className="font-bold">
+                        {isUrgent ? (
+                          <span className="text-red-600 font-extrabold">Urgente</span>
+                        ) : (
+                          <span className="text-slate-600">Programado</span>
+                        )}
+                      </td>
+                      <td className="font-semibold text-slate-700">{item.time}</td>
+                      <td className="break-words font-bold text-slate-900">
+                        {item.technicianName}
+                      </td>
+                      <td className="font-medium">
+                        <span className="flex items-center">
+                          {modalityIcons[item.modality]}
+                          <span className="min-w-0 break-words">{item.clientName}</span>
+                        </span>
+                      </td>
+                      <td className="break-words text-slate-700">{item.serviceDescription}</td>
+                      <td className="break-words font-medium text-slate-700">
+                        {item.machineModel}
+                      </td>
+                      <td className="text-center">
+                        <Badge
+                          variant={stateConfig.variant}
+                          size="sm"
+                          className="w-full justify-center !border-0 !px-1 !py-0.5 !text-[11px] !leading-tight xl:!text-base"
+                        >
+                          {item.state === 'espera_repuesto'
+                            ? item.waitReason || stateConfig.label
+                            : stateConfig.label}
+                        </Badge>
+                      </td>
+                      {editorEnabled && (
+                        <td className="text-center">
+                          <button
+                            type="button"
+                            data-service-editor
+                            data-service-action
+                            data-service-row-editor={item.id}
+                            aria-label={`Editar servicio ${item.orderNumber}`}
+                            onClick={() => setEditing({ service: item, creating: false })}
+                            className={actionStyle}
+                          >
+                            <Pencil aria-hidden="true" className="h-3.5 w-3.5 xl:h-5 xl:w-5" />
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  </Fragment>
                 );
               })}
               {rows.length === 0 && (

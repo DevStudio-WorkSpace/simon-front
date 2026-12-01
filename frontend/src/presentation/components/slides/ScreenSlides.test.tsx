@@ -21,6 +21,7 @@ import { mockServices, mockServicesMetrics } from '../../../infrastructure/mocks
 import { AnnouncementSlide } from './AnnouncementSlide';
 import { ServicesSlide } from './ServicesSlide';
 import { ServiceEditor } from './ServiceEditor';
+import { todayKey } from '../../../lib/serviceDays';
 
 function stubDialog() {
   const prototype = HTMLDialogElement.prototype;
@@ -153,7 +154,7 @@ describe('Vistas de TV', () => {
       />,
     );
     try {
-      expect(screen.getAllByRole('textbox')).toHaveLength(6);
+      expect(screen.getAllByRole('textbox')).toHaveLength(5);
       const editor = within(screen.getByRole('dialog'));
       const heading = editor.getByRole('heading', { name: 'Editar servicio #0151' });
       expect(within(heading).getByText('#0151')).toBeVisible();
@@ -198,6 +199,7 @@ describe('Vistas de TV', () => {
       expect(onSave).toHaveBeenCalledWith({
         ...mockServices[0],
         clientName: 'Cliente demo',
+        serviceDate: todayKey(),
         priority: 'programado',
         modality: 'remoto',
         waitReason: undefined,
@@ -238,7 +240,7 @@ describe('Vistas de TV', () => {
       const createEditor = within(screen.getByRole('dialog'));
       expect(createEditor.getByText('#0158', { exact: true })).toBeVisible();
       expect(createEditor.getByText('Asignación automática')).toBeVisible();
-      expect(createEditor.getAllByRole('textbox')).toHaveLength(6);
+      expect(createEditor.getAllByRole('textbox')).toHaveLength(5);
       expect(createEditor.getByRole('combobox', { name: 'Prioridad' })).toHaveValue('programado');
       const modality = createEditor.getByRole('combobox', { name: 'Tipo de cliente' });
       expect(modality).toHaveValue('visita');
@@ -249,13 +251,15 @@ describe('Vistas de TV', () => {
         Cliente: 'Cliente demo',
         Servicio: 'Revisión demo',
         Máquina: 'DTF',
-        Estado: 'Terminado',
       })) {
         const input = screen.getByRole('textbox', { name }) as HTMLInputElement;
         fireEvent.click(input);
         fireEvent.change(input, { target: { value } });
         fireEvent.submit(input.form!);
       }
+      fireEvent.change(createEditor.getByRole('combobox', { name: 'Estado' }), {
+        target: { value: 'terminado' },
+      });
       fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
 
       expect(screen.getByText('Página 2/2')).toBeInTheDocument();

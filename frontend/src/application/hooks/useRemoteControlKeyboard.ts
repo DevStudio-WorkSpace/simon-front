@@ -4,51 +4,18 @@ import { useEffect } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useScreenPlayerStore } from '../store/screenPlayerStore';
 
-const TRIPLE_UP_WINDOW_MS = 1500;
-const TRIPLE_UP_COUNT = 3;
-
-// Some TV WebViews report the remote's up key as "Up" or keyCode 38.
-const isUpKey = (event: KeyboardEvent): boolean =>
-  event.key === 'ArrowUp' || event.key === 'Up' || event.keyCode === 38;
-
 export function useRemoteControlKeyboard() {
-  const { nextSlide, prevSlide, togglePause, goToSlide, skipPlaylistSong } = useScreenPlayerStore(
+  const { nextSlide, prevSlide, togglePause, goToSlide } = useScreenPlayerStore(
     useShallow((state) => ({
       nextSlide: state.nextSlide,
       prevSlide: state.prevSlide,
       togglePause: state.togglePause,
       goToSlide: state.goToSlide,
-      skipPlaylistSong: state.skipPlaylistSong,
     })),
   );
 
   useEffect(() => {
-    let upPresses: number[] = [];
-
     const handleKeyDown = (event: KeyboardEvent) => {
-      // Detect the gesture before any other listener can consume the key.
-      if (isUpKey(event)) {
-        if (event.repeat) {
-          upPresses = [];
-          return;
-        }
-        const state = useScreenPlayerStore.getState();
-        const view = state.getCurrentView();
-        if (view?.id !== 1 && view?.tipo !== 'servicios' && state.currentSlide !== 1) {
-          upPresses = [];
-          return;
-        }
-        event.preventDefault();
-        const now = Date.now();
-        upPresses = [...upPresses, now].filter((pressAt) => now - pressAt <= TRIPLE_UP_WINDOW_MS);
-        if (upPresses.length >= TRIPLE_UP_COUNT) {
-          upPresses = [];
-          skipPlaylistSong();
-        }
-        return;
-      }
-      upPresses = [];
-
       if (event.defaultPrevented || useScreenPlayerStore.getState().isEditingServices) return;
       const target = event.target;
 
@@ -113,5 +80,5 @@ export function useRemoteControlKeyboard() {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [nextSlide, prevSlide, togglePause, goToSlide, skipPlaylistSong]);
+  }, [nextSlide, prevSlide, togglePause, goToSlide]);
 }

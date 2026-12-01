@@ -7,6 +7,7 @@ import { useAuthStore } from '../../application/store/authStore';
 import { AdminLogin } from '../../presentation/components/admin/AdminLogin';
 import { AnnouncementsEditor } from '../../presentation/components/admin/AnnouncementsEditor';
 import { ServicesEditor } from '../../presentation/components/admin/ServicesEditor';
+import { MusicControl } from '../../presentation/components/admin/MusicControl';
 import {
   Tv,
   Play,
@@ -269,6 +270,7 @@ export default function AdminPage() {
         {/* Tab Content: Control de Pantalla */}
         {activeTab === 'control' && (
           <div className="space-y-6">
+            <MusicControl />
             {/* Top grid: TV Status & Remote */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* TV State card */}

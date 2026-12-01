@@ -2,20 +2,22 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useScreenPlayerStore } from '../../../application/store/screenPlayerStore';
+import { getMusicState } from '../../../infrastructure/supabase/musicApi';
+import { isSupabaseConfigured } from '../../../infrastructure/supabase/client';
 
-// Playlist fija de SIMON: se reproduce sola, sin pedir link al usuario.
-const PLAYLIST_URL = 'https://youtube.com/playlist?list=PLA-LqkMtzdc4&si=ic4ErnniAkBptMqE';
-const PLAYLIST_ID = new URL(PLAYLIST_URL).searchParams.get('list') ?? '';
+// La playlist, el play/pausa y el "siguiente" los controla solo el panel de admin (Supabase).
 const VOLUME = 60;
 const AUTO_UNMUTE_DELAY_MS = 1200;
 const PLAY_RETRY_MS = 1000;
 const MAX_PLAY_RETRIES = 60;
+const MUSIC_POLL_MS = 2000;
 
 type YTPlayer = {
   mute(): void;
   unMute(): void;
   setVolume(volume: number): void;
   playVideo(): void;
+  pauseVideo(): void;
   setLoop(loop: boolean): void;
   getPlayerState(): number;
   destroy(): void;
@@ -44,15 +46,15 @@ declare global {
   }
 }
 
-const buildEmbedUrl = (): string => {
+const buildEmbedUrl = (playlistId: string): string => {
   const url = new URL('https://www.youtube.com/embed');
   url.search = new URLSearchParams({
     listType: 'playlist',
-    list: PLAYLIST_ID,
+    list: playlistId,
     autoplay: '1',
     controls: '0',
     loop: '1',
-    playlist: PLAYLIST_ID,
+    playlist: playlistId,
     playsinline: '1',
     disablekb: '1',
     rel: '0',
@@ -86,23 +88,74 @@ export const BackgroundPlaylist: React.FC = () => {
   const autoUnmuteRef = useRef(false);
   const mountedRef = useRef(true);
   const endedRef = useRef(false);
+  const wantPlayingRef = useRef(true);
+  const lastSkipRef = useRef<string | null | undefined>(undefined);
+  const playlistRef = useRef('');
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const playlistSkipRequest = useScreenPlayerStore((state) => state.playlistSkipRequest);
+  const [playlistId, setPlaylistId] = useState('');
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [skipTick, setSkipTick] = useState(0);
   const [showSkipNotice, setShowSkipNotice] = useState(false);
   const [src, setSrc] = useState('');
 
+  // Lee la música desde Supabase: lo que cambie el admin llega a la TV en pocos segundos.
   useEffect(() => {
-    setSrc(buildEmbedUrl());
+    if (!isSupabaseConfigured) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const code = useScreenPlayerStore.getState().screenCode;
+
+    const poll = async () => {
+      try {
+        const music = await getMusicState(code);
+        if (!stopped && music) {
+          playlistRef.current = music.playlistId;
+          setPlaylistId(music.playlistId);
+          setIsPlaying(music.isPlaying);
+          // La primera lectura solo fija la referencia; un cambio posterior es un "siguiente".
+          if (lastSkipRef.current !== undefined && music.skipRequestedAt !== lastSkipRef.current) {
+            setSkipTick((tick) => tick + 1);
+          }
+          lastSkipRef.current = music.skipRequestedAt;
+        }
+      } catch (err: unknown) {
+        console.error('No se pudo leer la música de fondo', err);
+      }
+      if (!stopped) timer = setTimeout(poll, MUSIC_POLL_MS);
+    };
+    void poll();
+
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+    };
   }, []);
 
+  // Sin playlist configurada no hay iframe: la TV funciona sin música.
   useEffect(() => {
-    if (playlistSkipRequest === 0) return;
+    setSrc(playlistId ? buildEmbedUrl(playlistId) : '');
+  }, [playlistId]);
+
+  // Play/pausa desde el admin.
+  useEffect(() => {
+    wantPlayingRef.current = isPlaying;
+    const player = playerRef.current;
+    if (readyRef.current && player) {
+      if (isPlaying) player.playVideo();
+      else player.pauseVideo();
+    }
+    sendCommand(iframeRef.current, isPlaying ? 'playVideo' : 'pauseVideo');
+  }, [isPlaying]);
+
+  // "Siguiente canción" desde el admin.
+  useEffect(() => {
+    if (skipTick === 0) return;
 
     if (endedRef.current) {
       // The last song finished: start the playlist again from the first one.
       sendCommand(iframeRef.current, 'loadPlaylist', {
         listType: 'playlist',
-        list: PLAYLIST_ID,
+        list: playlistRef.current,
         index: 0,
       });
       endedRef.current = false;
@@ -110,15 +163,15 @@ export const BackgroundPlaylist: React.FC = () => {
       sendCommand(iframeRef.current, 'nextVideo');
     }
 
-    // A skip is a real user gesture, so sound can be restored here.
+    // The admin request is a deliberate action, so sound can be restored here.
     sendCommand(iframeRef.current, 'setVolume', VOLUME);
     sendCommand(iframeRef.current, 'unMute');
-    sendCommand(iframeRef.current, 'playVideo');
+    if (wantPlayingRef.current) sendCommand(iframeRef.current, 'playVideo');
 
     setShowSkipNotice(true);
     if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
     noticeTimerRef.current = setTimeout(() => setShowSkipNotice(false), 2000);
-  }, [playlistSkipRequest]);
+  }, [skipTick]);
 
   useEffect(
     () => () => {
@@ -139,7 +192,7 @@ export const BackgroundPlaylist: React.FC = () => {
 
     const unmute = () => {
       const player = playerRef.current;
-      if (!player || !readyRef.current) return;
+      if (!player || !readyRef.current || !wantPlayingRef.current) return;
       player.unMute();
       player.setVolume(VOLUME);
       player.playVideo();
@@ -147,7 +200,7 @@ export const BackgroundPlaylist: React.FC = () => {
 
     const keepPlaying = () => {
       const player = playerRef.current;
-      if (!player || !readyRef.current) return;
+      if (!player || !readyRef.current || !wantPlayingRef.current) return;
       if (player.getPlayerState() !== 1) player.playVideo();
       if (interactedRef.current || autoUnmuteRef.current) unmute();
       retries += 1;
@@ -187,7 +240,8 @@ export const BackgroundPlaylist: React.FC = () => {
             event.target.setLoop(true);
             event.target.mute();
             event.target.setVolume(VOLUME);
-            event.target.playVideo();
+            if (wantPlayingRef.current) event.target.playVideo();
+            else event.target.pauseVideo();
 
             // En kiosco no siempre llega una tecla: se intenta activar el sonido
             // automáticamente y se reintentan play/unmute si el navegador frena.
@@ -246,16 +300,18 @@ export const BackgroundPlaylist: React.FC = () => {
 
   return (
     <>
-      <iframe
-        ref={iframeRef}
-        src={src || undefined}
-        title="Música de fondo"
-        aria-hidden="true"
-        tabIndex={-1}
-        referrerPolicy="origin"
-        className="pointer-events-none fixed left-0 top-0 -z-10 h-[270px] w-[480px] opacity-0"
-        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-      />
+      {src && (
+        <iframe
+          ref={iframeRef}
+          src={src}
+          title="Música de fondo"
+          aria-hidden="true"
+          tabIndex={-1}
+          referrerPolicy="origin"
+          className="pointer-events-none fixed left-0 top-0 -z-10 h-[270px] w-[480px] opacity-0"
+          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+        />
+      )}
       {showSkipNotice && (
         <div className="pointer-events-none fixed bottom-6 right-6 z-50 rounded-lg bg-[#E6007E] px-4 py-2 text-sm font-bold text-white shadow-lg">
           Siguiente canción

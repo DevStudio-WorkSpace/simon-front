@@ -1,5 +1,19 @@
 import type { Config } from 'tailwindcss';
 import animate from 'tailwindcss-animate';
+import defaultTheme from 'tailwindcss/defaultTheme';
+
+// Texto de la app un 10% más grande: escala todas las clases text-* sin tocar espacios ni colores.
+const TEXT_SCALE = 1.1;
+const scaleRem = (value: string) => `${(parseFloat(value) * TEXT_SCALE).toFixed(4)}rem`;
+const scaledFontSize = Object.fromEntries(
+  Object.entries(defaultTheme.fontSize).map(([name, [size, options]]) => {
+    const { lineHeight, ...rest } = options as { lineHeight?: string; letterSpacing?: string };
+    return [
+      name,
+      [scaleRem(size), { ...rest, lineHeight: lineHeight ? scaleRem(lineHeight) : undefined }],
+    ];
+  }),
+) as Record<string, [string, { lineHeight?: string }]>;
 
 const config: Config = {
   content: [
@@ -9,6 +23,7 @@ const config: Config = {
     './src/presentation/**/*.{js,ts,jsx,tsx,mdx}',
   ],
   theme: {
+    fontSize: scaledFontSize,
     extend: {
       colors: {
         brand: {

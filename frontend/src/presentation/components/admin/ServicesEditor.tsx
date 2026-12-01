@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Fragment, useCallback, useEffect, useState } from 'react';
 import { Pencil, Plus } from 'lucide-react';
 import type { ServiceItem } from '../../../domain/models';
 import {
@@ -13,6 +13,7 @@ import {
 import { isSupabaseConfigured } from '../../../infrastructure/supabase/client';
 import { ServiceEditor } from '../slides/ServiceEditor';
 import { newService, stateVariantMap } from '../slides/ServicesSlide';
+import { dayGroupLabel, dayGroupOf, todayKey } from '../../../lib/serviceDays';
 
 interface ServicesEditorProps {
   onNotify: (message: string) => void;
@@ -85,7 +86,15 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
     }
   };
 
-  const sorted = [...items].sort((a, b) => a.time.localeCompare(b.time));
+  const today = todayKey();
+  // Hoy primero, luego mañana y las fechas posteriores; dentro de cada día, por hora.
+  const dayOf = (item: ServiceItem) => {
+    const group = dayGroupOf(item.serviceDate, today);
+    return group === 'hoy' ? '' : group;
+  };
+  const sorted = [...items].sort(
+    (a, b) => dayOf(a).localeCompare(dayOf(b)) || a.time.localeCompare(b.time),
+  );
 
   return (
     <div className="glass-panel neumorph-shadow rounded-2xl p-6 border border-slate-200 space-y-5">
@@ -142,6 +151,7 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
             <thead>
               <tr className="text-left text-xs uppercase text-slate-500">
                 <th className="py-2 pr-3">Nº</th>
+                <th className="py-2 pr-3">Día</th>
                 <th className="py-2 pr-3">Hora</th>
                 <th className="py-2 pr-3">Prioridad</th>
                 <th className="py-2 pr-3">Técnico</th>
@@ -152,35 +162,57 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
               </tr>
             </thead>
             <tbody>
-              {sorted.map((item) => (
-                <tr key={item.id} className="border-t border-slate-200">
-                  <td className="py-2 pr-3 font-mono font-bold">{item.orderNumber}</td>
-                  <td className="py-2 pr-3 tabular-nums">{item.time || '—'}</td>
-                  <td className="py-2 pr-3">
-                    {item.priority === 'urgente' ? 'Urgente' : 'Programado'}
-                  </td>
-                  <td className="py-2 pr-3 font-semibold">{item.technicianName || '—'}</td>
-                  <td className="py-2 pr-3">{item.clientName}</td>
-                  <td className="py-2 pr-3">{item.serviceDescription}</td>
-                  <td className="py-2 pr-3">
-                    {stateVariantMap[item.state].label}
-                    {(item.closed || item.cancelled) && (
-                      <span className="ml-2 text-xs text-slate-500">
-                        {item.cancelled ? '(anulado)' : '(cerrado)'}
-                      </span>
+              {sorted.map((item, index) => {
+                const group = dayGroupOf(item.serviceDate, today);
+                const previous = sorted[index - 1];
+                const previousGroup = previous
+                  ? dayGroupOf(previous.serviceDate, today)
+                  : undefined;
+                return (
+                  <Fragment key={item.id}>
+                    {group !== 'hoy' && group !== previousGroup && (
+                      <tr className="bg-blue-50">
+                        <td
+                          colSpan={8}
+                          className="py-1 pr-3 text-xs font-extrabold tracking-wide text-blue-800"
+                        >
+                          {dayGroupLabel(group, today)}
+                        </td>
+                      </tr>
                     )}
-                  </td>
-                  <td className="py-2 text-right">
-                    <button
-                      onClick={() => setEditing({ service: item, creating: false })}
-                      title="Editar"
-                      className="p-2 rounded-lg bg-blue-700 text-white hover:bg-blue-800"
-                    >
-                      <Pencil className="w-4 h-4" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
+                    <tr className="border-t border-slate-200">
+                      <td className="py-2 pr-3 text-xs text-slate-500">
+                        {dayGroupLabel(group, today)}
+                      </td>
+                      <td className="py-2 pr-3 font-mono font-bold">{item.orderNumber}</td>
+                      <td className="py-2 pr-3 tabular-nums">{item.time || '—'}</td>
+                      <td className="py-2 pr-3">
+                        {item.priority === 'urgente' ? 'Urgente' : 'Programado'}
+                      </td>
+                      <td className="py-2 pr-3 font-semibold">{item.technicianName || '—'}</td>
+                      <td className="py-2 pr-3">{item.clientName}</td>
+                      <td className="py-2 pr-3">{item.serviceDescription}</td>
+                      <td className="py-2 pr-3">
+                        {stateVariantMap[item.state].label}
+                        {(item.closed || item.cancelled) && (
+                          <span className="ml-2 text-xs text-slate-500">
+                            {item.cancelled ? '(anulado)' : '(cerrado)'}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2 text-right">
+                        <button
+                          onClick={() => setEditing({ service: item, creating: false })}
+                          title="Editar"
+                          className="p-2 rounded-lg bg-blue-700 text-white hover:bg-blue-800"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  </Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>

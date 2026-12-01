@@ -9,40 +9,38 @@ import type {
   ServicePriority,
   ServiceState,
 } from '../../../domain/models';
+import { dayOptions, todayKey } from '../../../lib/serviceDays';
 
 const fields = [
   { name: 'priority', label: 'Prioridad' },
   { name: 'time', label: 'Hora', maxLength: 5 },
   { name: 'technicianName', label: 'Técnico', maxLength: 45 },
-  { name: 'state', label: 'Estado', maxLength: 30 },
+  { name: 'state', label: 'Estado' },
   { name: 'modality', label: 'Tipo de cliente' },
   { name: 'clientName', label: 'Cliente', maxLength: 45 },
   { name: 'serviceDescription', label: 'Servicio', maxLength: 120 },
   { name: 'machineModel', label: 'Máquina', maxLength: 45 },
+  { name: 'serviceDate', label: 'Día' },
 ] as const;
 
-type SelectValues = { priority: ServicePriority; modality: ServiceModality };
+type SelectValues = {
+  priority: ServicePriority;
+  modality: ServiceModality;
+  state: ServiceState;
+  serviceDate: string;
+};
 type FieldName = Exclude<(typeof fields)[number]['name'], keyof SelectValues>;
 type Draft = Record<FieldName, string> & SelectValues;
 
-const selectOptions = {
-  priority: { urgente: 'Urgente', programado: 'Programado' },
-  modality: { visita: 'Visita', remoto: 'Remoto', taller: 'Taller' },
-} satisfies { [Field in keyof SelectValues]: Record<SelectValues[Field], string> };
-const normalize = (value: string) =>
-  value
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .replace(/[\s_]+/g, ' ');
-
-function matchOption<T extends string>(value: string, options: Record<T, string>): T | undefined {
-  const candidate = normalize(value);
-  return (Object.keys(options) as T[]).find(
-    (key) => normalize(options[key]) === candidate || normalize(key) === candidate,
-  );
-}
+const priorityOptions: Record<ServicePriority, string> = {
+  urgente: 'Urgente',
+  programado: 'Programado',
+};
+const modalityOptions: Record<ServiceModality, string> = {
+  visita: 'Visita',
+  remoto: 'Remoto',
+  taller: 'Taller',
+};
 
 interface ServiceEditorProps {
   service: ServiceItem;
@@ -74,9 +72,23 @@ export function ServiceEditor({
     clientName: service.clientName,
     serviceDescription: service.serviceDescription,
     machineModel: service.machineModel,
-    state: states[service.state].label,
+    state: service.state,
     modality: service.modality,
+    serviceDate: service.serviceDate ?? todayKey(),
   });
+
+  const today = todayKey();
+  const stateOptions = Object.fromEntries(
+    (Object.keys(states) as ServiceState[]).map((key) => [key, states[key].label]),
+  ) as Record<ServiceState, string>;
+  const optionsFor = (name: keyof SelectValues): Record<string, string> =>
+    name === 'priority'
+      ? priorityOptions
+      : name === 'modality'
+        ? modalityOptions
+        : name === 'state'
+          ? stateOptions
+          : dayOptions(today);
 
   const inputs = useRef<Partial<Record<FieldName, HTMLInputElement>>>({});
 
@@ -179,12 +191,8 @@ export function ServiceEditor({
   }, [confirmDelete]);
 
   const focusStyle = 'outline-none focus:ring-2 focus:ring-inset focus:ring-yellow-400';
-  const stateLabels = Object.fromEntries(
-    (Object.keys(states) as ServiceState[]).map((state) => [state, states[state].label]),
-  ) as Record<ServiceState, string>;
   const help: Partial<Record<FieldName, string>> = {
     time: 'Formato de 24 horas, por ejemplo 09:30.',
-    state: Object.values(stateLabels).join(' · '),
   };
 
   function reject(field: FieldName, message: string) {
@@ -193,7 +201,7 @@ export function ServiceEditor({
   }
 
   function save() {
-    const state = matchOption(draft.state, stateLabels);
+    const state = draft.state;
     const missing = fields.find(
       (field) =>
         'maxLength' in field &&
@@ -206,7 +214,6 @@ export function ServiceEditor({
     const time = draft.time.trim().padStart(5, '0');
     if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time))
       return reject('time', 'Escribe una hora válida, por ejemplo 09:30.');
-    if (!state) return reject('state', `Estado válido: ${help.state}.`);
 
     onSave({
       ...service,
@@ -215,6 +222,7 @@ export function ServiceEditor({
       technicianName: draft.technicianName.trim() || '—',
       clientName: draft.clientName.trim(),
       modality: draft.modality,
+      serviceDate: draft.serviceDate,
       serviceDescription: draft.serviceDescription.trim(),
       machineModel: draft.machineModel.trim(),
       state,
@@ -302,7 +310,7 @@ export function ServiceEditor({
               {fields.map((field) => {
                 if (!('maxLength' in field)) {
                   const { name, label } = field;
-                  const options = selectOptions[name];
+                  const options = optionsFor(name);
                   return (
                     <label key={name} className="block min-w-0 text-xs font-semibold xl:text-sm">
                       {label}

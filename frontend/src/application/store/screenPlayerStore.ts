@@ -54,7 +54,6 @@ interface ScreenPlayerState {
   viewsConfig: SlideViewConfig[];
   isPaused: boolean;
   isEditingServices: boolean;
-  playlistSkipRequest: number; // increments once per requested playlist skip
   totalSlides: number;
   secondsPerSlide: number;
   progressPercent: number; // 0 to 100
@@ -71,7 +70,6 @@ interface ScreenPlayerState {
   setEditingServices: (editing: boolean) => void;
   goToSlide: (index: number) => void;
   goToViewId: (id: number) => void;
-  skipPlaylistSong: () => void;
   tick: () => void;
   refreshData: () => Promise<void>;
   refreshDemoServices: () => Promise<void>;
@@ -160,7 +158,6 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
     viewsConfig: initialViews,
     isPaused: false,
     isEditingServices: false,
-    playlistSkipRequest: 0,
     totalSlides: initialActive.length || 6,
     secondsPerSlide: initialActive[0]?.seconds || 10,
     progressPercent: 0,
@@ -237,10 +234,6 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
       if (index !== -1) {
         get().goToSlide(index + 1);
       }
-    },
-
-    skipPlaylistSong: () => {
-      set((state) => ({ playlistSkipRequest: state.playlistSkipRequest + 1 }));
     },
 
     tick: () => {

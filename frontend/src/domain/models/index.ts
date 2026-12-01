@@ -30,6 +30,8 @@ export interface ServiceItem {
   machineModel: string;
   state: ServiceState;
   waitReason?: string;
+  /** Día del servicio en YYYY-MM-DD (hora Lima). Sin valor = hoy. */
+  serviceDate?: string;
   closed: boolean;
   cancelled: boolean;
 }
