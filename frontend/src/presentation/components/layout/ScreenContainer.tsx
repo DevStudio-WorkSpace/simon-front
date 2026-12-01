@@ -72,14 +72,23 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
     let stopped = false;
     let pollTimer: ReturnType<typeof setTimeout>;
 
-    if (process.env.NEXT_PUBLIC_DATA_SOURCE !== 'api') {
-      // Servicios vienen de Supabase: relectura cada 3 s para ver cambios del admin.
-      const poll = async () => {
+    // Servicios: en modo demo se releen cada 3 s para ver los cambios del admin.
+    // En modo api vienen de simon-back (copia de RP-TECH) y se releen cada
+    // NEXT_PUBLIC_SERVICES_REFRESH_SECONDS (30 por defecto): un servicio nuevo
+    // aparece en menos de un minuto, como pide el manual.
+    const esApi = process.env.NEXT_PUBLIC_DATA_SOURCE === 'api';
+    const segundosServicios = Number(process.env.NEXT_PUBLIC_SERVICES_REFRESH_SECONDS) || 30;
+    const intervaloServicios = esApi ? segundosServicios * 1000 : 3000;
+    const poll = async () => {
+      try {
         await refreshDemoServices();
-        if (!stopped) pollTimer = setTimeout(poll, 3000);
-      };
-      pollTimer = setTimeout(poll, 3000);
-    }
+      } catch (error) {
+        // Sin red se conserva lo último mostrado y se reintenta en el siguiente ciclo.
+        console.error('No se pudieron actualizar los servicios:', error);
+      }
+      if (!stopped) pollTimer = setTimeout(poll, intervaloServicios);
+    };
+    pollTimer = setTimeout(poll, intervaloServicios);
 
     // Anuncios vienen de Supabase: la TV los relee cada 5 s para ver cambios del admin.
     // Control remoto (pausa, vista, orden): la TV lo relee cada 2 s para reflejar el admin.

@@ -39,6 +39,7 @@ No existe una credencial demo. El acceso al administrador debe provenir del back
 | ------------------------------------ | ----------------------------------------------------- | --------------------------------- |
 | `NEXT_PUBLIC_DATA_SOURCE`            | Selecciona `mock` o `api`                             | `mock`                            |
 | `NEXT_PUBLIC_API_BASE_URL`           | Base del backend cuando se usa `api`                  | `https://api.example.invalid/api` |
+| `NEXT_PUBLIC_SERVICES_REFRESH_SECONDS` | Segundos entre relecturas de servicios y marquesina en modo `api` | `30`                              |
 | `NEXT_PUBLIC_DEFAULT_SCREEN_CODE`    | Codigo de pantalla de prueba                          | `TV-EJEMPLO-01`                   |
 | `NEXT_PUBLIC_SLIDE_DURATION_SECONDS` | Segundos por vista si la API no entrega configuracion | `10`                              |
 | `NEXT_PUBLIC_AUTO_RESUME_MINUTES`    | Minutos de pausa antes de reanudar                    | `10`                              |

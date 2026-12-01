@@ -251,7 +251,21 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
 
     refreshDemoServices: async () => {
       const { screenCode, data } = get();
-      if (!data || process.env.NEXT_PUBLIC_DATA_SOURCE === 'api') return;
+      if (!data) return;
+      if (process.env.NEXT_PUBLIC_DATA_SOURCE === 'api') {
+        // Los servicios llegan de simon-back, que los copia de RP-TECH. La
+        // marquesina se arma con esos servicios (urgentes, sin técnico), así
+        // que se actualiza junto con ellos. Los anuncios tienen su propia relectura.
+        const all = await screenRepository.getAllScreenData(screenCode);
+        const current = get();
+        if (!current.data || current.screenCode !== screenCode) return;
+        const sinCambios =
+          JSON.stringify(current.data.services) === JSON.stringify(all.services) &&
+          JSON.stringify(current.data.tickerItems) === JSON.stringify(all.tickerItems);
+        if (sinCambios) return;
+        set({ data: { ...current.data, services: all.services, tickerItems: all.tickerItems } });
+        return;
+      }
       const services = await screenRepository.getServices(screenCode);
       const current = get();
       if (!current.data || current.screenCode !== screenCode) return;
