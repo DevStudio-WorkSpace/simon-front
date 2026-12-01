@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useScreenPlayerStore } from '../../application/store/screenPlayerStore';
 import { useAuthStore } from '../../application/store/authStore';
 import { AdminLogin } from '../../presentation/components/admin/AdminLogin';
+import { AnnouncementsEditor } from '../../presentation/components/admin/AnnouncementsEditor';
+import { ServicesEditor } from '../../presentation/components/admin/ServicesEditor';
 import {
   Tv,
   Play,
@@ -53,7 +55,7 @@ export default function AdminPage() {
   } = useScreenPlayerStore();
 
   const [activeTab, setActiveTab] = useState<
-    'control' | 'anuncios' | 'meta' | 'actividades' | 'marquesina'
+    'control' | 'servicios' | 'anuncios' | 'meta' | 'actividades' | 'marquesina'
   >('control');
   const [globalTimeInput, setGlobalTimeInput] = useState<number>(10);
   const [draggedViewId, setDraggedViewId] = useState<number | null>(null);
@@ -211,6 +213,17 @@ export default function AdminPage() {
           >
             <ClipboardList className="w-4 h-4" />
             <span>Actividades & Bitácora</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('servicios')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm transition-colors ${
+              activeTab === 'servicios'
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <ClipboardList className="w-4 h-4" />
+            <span>Servicios de hoy</span>
           </button>
           <button
             onClick={() => setActiveTab('anuncios')}
@@ -650,51 +663,24 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* Tab Content: Anuncios */}
+        {/* Tab Content: Servicios de hoy (vista 1, datos en Supabase) */}
+        {activeTab === 'servicios' && (
+          <ServicesEditor
+            onNotify={(message) => {
+              setNotification(message);
+              setTimeout(() => setNotification(null), 3000);
+            }}
+          />
+        )}
+
+        {/* Tab Content: Anuncios (datos en Supabase) */}
         {activeTab === 'anuncios' && (
-          <div className="glass-panel neumorph-shadow rounded-2xl p-6 border border-slate-200 space-y-4">
-            <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-              <Megaphone className="w-5 h-5 text-[#E6007E]" />
-              <span>Publicar Anuncio del Día</span>
-            </h2>
-            <p className="text-sm text-slate-500">
-              Este mensaje aparecerá destacado en la vista rotativa de Anuncios en la TV.
-            </p>
-            <div className="space-y-4 max-w-xl">
-              <div>
-                <label className="text-xs uppercase font-bold text-slate-500 block mb-1">
-                  Título
-                </label>
-                <input
-                  type="text"
-                  defaultValue={data?.announcement.title || 'Capacitación en Mantenimiento UV'}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-semibold"
-                />
-              </div>
-              <div>
-                <label className="text-xs uppercase font-bold text-slate-500 block mb-1">
-                  Mensaje
-                </label>
-                <textarea
-                  rows={4}
-                  defaultValue={
-                    data?.announcement.description ||
-                    'Se realizará este viernes a las 15:00 en la sala principal.'
-                  }
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-semibold"
-                />
-              </div>
-              <button
-                onClick={() => {
-                  setNotification('Anuncio actualizado para la pantalla de sala');
-                  setTimeout(() => setNotification(null), 3000);
-                }}
-                className="px-6 py-2.5 rounded-xl bg-[#E6007E] hover:bg-[#C9006E] text-white font-bold text-sm shadow transition-all active:scale-95"
-              >
-                Actualizar Anuncio
-              </button>
-            </div>
-          </div>
+          <AnnouncementsEditor
+            onNotify={(message) => {
+              setNotification(message);
+              setTimeout(() => setNotification(null), 3000);
+            }}
+          />
         )}
 
         {/* Tab Content: Meta Comercial */}

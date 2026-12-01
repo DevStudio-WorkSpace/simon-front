@@ -19,21 +19,33 @@ import {
   ScreenStateListener,
   Unsubscribe,
 } from '../../domain/repositories';
-import {
-  mockActivities,
-  mockAnnouncement,
-  mockAnnouncements,
-  mockGoal,
-  mockPunctuality,
-  mockRanking,
-  mockTickerItems,
-} from '../mocks';
+import { mockActivities, mockGoal, mockPunctuality, mockRanking, mockTickerItems } from '../mocks';
 import { formatSimonDateTime } from '../../application/hooks/useCurrentDateTime';
+import { isSupabaseConfigured } from '../supabase/client';
+import { listAnnouncements } from '../supabase/announcementsApi';
+import { fetchServicesData } from '../supabase/servicesApi';
 
 const STORAGE_KEY = 'simon_mock_screen_data';
 
+/** Placeholder vacío (sin texto de ejemplo): los anuncios reales vienen de Supabase. */
+const EMPTY_ANNOUNCEMENT: AnnouncementData = {
+  id: '',
+  timeTag: '',
+  title: '',
+  description: '',
+  responsibleGuides: [],
+  startsAt: '',
+  endsAt: '',
+  active: false,
+};
+
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function defaultFetchAnnouncements(): Promise<AnnouncementData[]> {
+  if (!isSupabaseConfigured) return Promise.resolve([]);
+  return listAnnouncements();
 }
 
 function nowLabel(): string {
@@ -44,16 +56,24 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
-async function fetchDemoServices(): Promise<ServicesData> {
-  const response = await fetch('/demo/services.json', { cache: 'no-store' });
-  if (!response.ok) throw new Error(`HTTP ${response.status} al cargar servicios de ejemplo`);
-  const data = (await response.json()) as ServicesData;
-  if (!data?.metrics || !Array.isArray(data.items)) throw new Error('Datos de servicios inválidos');
-  return data;
+const EMPTY_SERVICES: ServicesData = {
+  metrics: {
+    totalToday: 0,
+    urgentCount: 0,
+    inProgressCount: 0,
+    unassignedCount: 0,
+    pendingFollowupCount: 0,
+  },
+  items: [],
+};
+
+function defaultLoadServices(): Promise<ServicesData> {
+  if (!isSupabaseConfigured) return Promise.resolve(EMPTY_SERVICES);
+  return fetchServicesData();
 }
 
 function activeAnnouncement(items: AnnouncementData[]): AnnouncementData {
-  return items.find((item) => item.active) ?? items[0] ?? mockAnnouncement;
+  return items.find((item) => item.active) ?? items[0] ?? EMPTY_ANNOUNCEMENT;
 }
 
 export class MockScreenRepository implements IScreenRepository {
@@ -62,7 +82,12 @@ export class MockScreenRepository implements IScreenRepository {
   private readonly storageListener?: (event: StorageEvent) => void;
   private readonly serviceSourceVersions = new Map<string, string>();
 
-  constructor(private readonly loadServices: () => Promise<ServicesData> = fetchDemoServices) {
+  constructor(
+    private readonly loadServices: () => Promise<ServicesData> = defaultLoadServices,
+    private readonly fetchAnnouncements: () => Promise<
+      AnnouncementData[]
+    > = defaultFetchAnnouncements,
+  ) {
     if (typeof window === 'undefined') return;
 
     this.storageListener = (event: StorageEvent) => {
@@ -107,8 +132,8 @@ export class MockScreenRepository implements IScreenRepository {
       punctuality: clone(mockPunctuality),
       ranking: clone(mockRanking),
       goal: clone(mockGoal),
-      announcement: clone(mockAnnouncement),
-      announcements: clone(mockAnnouncements),
+      announcement: clone(EMPTY_ANNOUNCEMENT),
+      announcements: [],
       activities: clone(mockActivities),
       tickerItems: clone(mockTickerItems),
       lastDataAt: timestamp,
@@ -158,8 +183,20 @@ export class MockScreenRepository implements IScreenRepository {
     listeners.forEach((listener) => listener(state));
   }
 
+  /** Lee los anuncios desde Supabase; si falla, conserva la última versión válida. */
+  private async refreshAnnouncements(screenCode: string): Promise<void> {
+    try {
+      const announcements = await this.fetchAnnouncements();
+      const data = this.getData(screenCode);
+      this.dataByScreen.set(screenCode, { ...data, announcements });
+    } catch (err) {
+      console.error('No se pudieron cargar los anuncios desde Supabase', err);
+    }
+  }
+
   async getAllScreenData(screenCode: string): Promise<ScreenAllData> {
     await this.getServices(screenCode);
+    await this.refreshAnnouncements(screenCode);
     return this.sanitize(this.getData(screenCode));
   }
 
@@ -199,10 +236,12 @@ export class MockScreenRepository implements IScreenRepository {
   }
 
   async getAnnouncement(screenCode: string): Promise<AnnouncementData> {
+    await this.refreshAnnouncements(screenCode);
     return activeAnnouncement(this.getData(screenCode).announcements);
   }
 
   async getAnnouncements(screenCode: string): Promise<AnnouncementData[]> {
+    await this.refreshAnnouncements(screenCode);
     return this.getData(screenCode).announcements.filter((item) => item.active);
   }
 

@@ -19,18 +19,27 @@ interface ScreenContainerProps {
 }
 
 export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, title }) => {
-  const { initialize, tick, data, isLoading, error, showTicker, refreshDemoServices } =
-    useScreenPlayerStore(
-      useShallow((state) => ({
-        initialize: state.initialize,
-        tick: state.tick,
-        data: state.data,
-        isLoading: state.isLoading,
-        error: state.error,
-        showTicker: selectCurrentView(state).tipo !== 'actividades',
-        refreshDemoServices: state.refreshDemoServices,
-      })),
-    );
+  const {
+    initialize,
+    tick,
+    data,
+    isLoading,
+    error,
+    showTicker,
+    refreshDemoServices,
+    refreshAnnouncements,
+  } = useScreenPlayerStore(
+    useShallow((state) => ({
+      initialize: state.initialize,
+      tick: state.tick,
+      data: state.data,
+      isLoading: state.isLoading,
+      error: state.error,
+      showTicker: selectCurrentView(state).tipo !== 'actividades',
+      refreshDemoServices: state.refreshDemoServices,
+      refreshAnnouncements: state.refreshAnnouncements,
+    })),
+  );
 
   // Listen to remote control and keyboard events
   useRemoteControlKeyboard();
@@ -62,20 +71,30 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
     let pollTimer: ReturnType<typeof setTimeout>;
 
     if (process.env.NEXT_PUBLIC_DATA_SOURCE !== 'api') {
+      // Servicios vienen de Supabase: relectura cada 3 s para ver cambios del admin.
       const poll = async () => {
         await refreshDemoServices();
-        if (!stopped) pollTimer = setTimeout(poll, 1000);
+        if (!stopped) pollTimer = setTimeout(poll, 3000);
       };
-      pollTimer = setTimeout(poll, 1000);
+      pollTimer = setTimeout(poll, 3000);
     }
+
+    // Anuncios vienen de Supabase: la TV los relee cada 5 s para ver cambios del admin.
+    let announcementTimer: ReturnType<typeof setTimeout> | undefined;
+    const pollAnnouncements = async () => {
+      await refreshAnnouncements();
+      if (!stopped) announcementTimer = setTimeout(pollAnnouncements, 5000);
+    };
+    announcementTimer = setTimeout(pollAnnouncements, 5000);
 
     return () => {
       stopped = true;
       unsubscribeRotation();
       clearTimeout(rotationTimer);
       clearTimeout(pollTimer);
+      clearTimeout(announcementTimer);
     };
-  }, [initialize, tick, refreshDemoServices]);
+  }, [initialize, tick, refreshDemoServices, refreshAnnouncements]);
 
   return (
     <>

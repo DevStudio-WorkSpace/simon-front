@@ -22,7 +22,7 @@ interface ServicesSlideProps {
   onDeleteService?: (id: string) => void;
 }
 
-const stateVariantMap: Record<ServiceState, { label: string; variant: BadgeVariant }> = {
+export const stateVariantMap: Record<ServiceState, { label: string; variant: BadgeVariant }> = {
   atendiendo: { label: 'Atendiendo', variant: 'scheduled' },
   programado: { label: 'Programado', variant: 'neutral' },
   espera_repuesto: { label: 'Espera repuesto', variant: 'waiting' },
@@ -40,7 +40,7 @@ const pageSize = 9;
 const actionStyle =
   'inline-grid h-5 w-6 place-items-center rounded-md bg-blue-700 text-white outline-none transition-shadow hover:ring-2 hover:ring-inset hover:ring-yellow-300 focus:ring-2 focus:ring-inset focus:ring-yellow-300 xl:h-9 xl:w-9';
 
-function newService(items: (ServiceItem | undefined)[]): ServiceItem {
+export function newService(items: (ServiceItem | undefined)[]): ServiceItem {
   const highest = items.reduce((max, item) => {
     const number = Number(item?.orderNumber.match(/^#?(\d+)$/)?.[1]);
     return Number.isSafeInteger(number) ? Math.max(max, number) : max;

@@ -1,10 +1,22 @@
 import { useState } from 'react';
-import type { ServiceItem } from '../../../domain/models';
+import type { AnnouncementData, ServiceItem } from '../../../domain/models';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useRemoteControlKeyboard } from '../../../application/hooks/useRemoteControlKeyboard';
 import { useScreenPlayerStore } from '../../../application/store/screenPlayerStore';
-import { mockAnnouncement } from '../../../infrastructure/mocks/announcements.mock';
+
+// Fixture de test para AnnouncementSlide (no son datos de producción).
+const mockAnnouncement: AnnouncementData = {
+  id: 'test-1',
+  timeTag: 'Hoy · 10:00',
+  title: 'Evaluación de prueba',
+  description: 'Descripción de prueba',
+  responsibleGuides: ['Coordinación'],
+  remainingSeconds: 10,
+  startsAt: '2026-12-01T08:00:00Z',
+  endsAt: '2026-12-01T18:00:00Z',
+  active: true,
+};
 import { mockServices, mockServicesMetrics } from '../../../infrastructure/mocks/services.mock';
 import { AnnouncementSlide } from './AnnouncementSlide';
 import { ServicesSlide } from './ServicesSlide';

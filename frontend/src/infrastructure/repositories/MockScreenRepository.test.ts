@@ -1,9 +1,21 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ScreenState, ServiceItem } from '../../domain/models';
+import { AnnouncementData, ScreenState, ServiceItem } from '../../domain/models';
 import { MockScreenRepository } from './MockScreenRepository';
 import { mockServices, mockServicesMetrics } from '../mocks/services.mock';
 
 const loadServices = async () => ({ metrics: mockServicesMetrics, items: mockServices });
+
+// Fixture de test: simula la respuesta de Supabase sin depender de la base real.
+const announcementFixture: AnnouncementData = {
+  id: 'test-1',
+  timeTag: 'Hoy · 10:00',
+  title: 'Anuncio de prueba',
+  description: 'Descripción de prueba',
+  responsibleGuides: ['Coordinación'],
+  startsAt: '2026-12-01T08:00:00Z',
+  endsAt: '2026-12-01T18:00:00Z',
+  active: true,
+};
 
 const flush = () => Promise.resolve();
 
@@ -13,7 +25,7 @@ describe('MockScreenRepository', () => {
   });
 
   it('entrega el contrato completo y oculta servicios cerrados o anulados', async () => {
-    const repository = new MockScreenRepository(loadServices);
+    const repository = new MockScreenRepository(loadServices, async () => [announcementFixture]);
     const data = await repository.getAllScreenData('TV-1');
 
     expect(data.lastDataAt).toEqual(expect.any(String));

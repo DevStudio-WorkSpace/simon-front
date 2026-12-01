@@ -78,6 +78,7 @@ interface ScreenPlayerState {
   tick: () => void;
   refreshData: () => Promise<void>;
   refreshDemoServices: () => Promise<void>;
+  refreshAnnouncements: () => Promise<void>;
 
   // Views & Duration Management
   reorderViews: (sourceId: number, targetId: number) => void;
@@ -273,6 +274,18 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
         set({ data: refreshed });
       } catch (err: unknown) {
         console.error('Error refreshing data:', err);
+      }
+    },
+
+    refreshAnnouncements: async () => {
+      const { screenCode, data } = get();
+      if (!data) return;
+      try {
+        const announcements = await screenRepository.getAnnouncements(screenCode);
+        const announcement = announcements[0] ?? data.announcement;
+        set({ data: { ...data, announcements, announcement } });
+      } catch (err: unknown) {
+        console.error('Error refreshing announcements:', err);
       }
     },
 
