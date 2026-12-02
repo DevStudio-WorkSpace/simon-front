@@ -2,16 +2,35 @@
 
 import React from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import type { PunctualityPeriodData } from '../../../domain/models';
 import {
   selectCurrentView,
   useScreenPlayerStore,
 } from '../../../application/store/screenPlayerStore';
 import { ServicesSlide } from './ServicesSlide';
 import { PunctualitySlide } from './PunctualitySlide';
+import { PunctualityPeriodSlide } from './PunctualityPeriodSlide';
 import { RankingSlide } from './RankingSlide';
 import { GoalSlide } from './GoalSlide';
 import { AnnouncementSlide } from './AnnouncementSlide';
 import { ActivitiesSlide } from './ActivitiesSlide';
+
+function emptyPeriod(periodLabel: string): PunctualityPeriodData {
+  return {
+    periodLabel,
+    summary: {
+      periodLabel,
+      onTimeCount: 0,
+      tardinessCount: 0,
+      absenceCount: 0,
+      totalScheduled: 0,
+      attendanceRate: 0,
+      punctualityRate: 0,
+    },
+    people: [],
+    trend: [],
+  };
+}
 
 export function getSlideTitle(_slideIndex?: number): string {
   const store = useScreenPlayerStore.getState();
@@ -32,6 +51,10 @@ export const SlideRenderer: React.FC = () => {
       return <ServicesSlide metrics={data.services.metrics} services={data.services.items} />;
     case 'puntualidad':
       return <PunctualitySlide data={data.punctuality} />;
+    case 'puntualidad_semana':
+      return <PunctualityPeriodSlide data={data.punctualityWeek ?? emptyPeriod('Semana')} />;
+    case 'puntualidad_mes':
+      return <PunctualityPeriodSlide data={data.punctualityMonth ?? emptyPeriod('Mes')} />;
     case 'ranking':
       return (
         <RankingSlide monthName={data.ranking.monthName} contributors={data.ranking.contributors} />

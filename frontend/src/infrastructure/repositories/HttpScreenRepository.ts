@@ -5,6 +5,7 @@ import {
   InternalActivitiesData,
   MonthlyGoalData,
   PunctualityData,
+  PunctualityPeriodData,
   RankingData,
   RealtimeConnectionOptions,
   ScreenAllData,
@@ -20,6 +21,23 @@ import {
   ScreenStateListener,
   Unsubscribe,
 } from '../../domain/repositories';
+
+function emptyPunctualityPeriod(periodLabel: string): PunctualityPeriodData {
+  return {
+    periodLabel,
+    summary: {
+      periodLabel,
+      onTimeCount: 0,
+      tardinessCount: 0,
+      absenceCount: 0,
+      totalScheduled: 0,
+      attendanceRate: 0,
+      punctualityRate: 0,
+    },
+    people: [],
+    trend: [],
+  };
+}
 
 export class HttpScreenRepository implements IScreenRepository {
   private readonly baseUrl: string;
@@ -56,8 +74,10 @@ export class HttpScreenRepository implements IScreenRepository {
     return {
       ...data,
       services: this.visibleServices(data.services),
-      announcements: data.announcements.filter((item) => item.active),
-      tickerItems: data.tickerItems.filter((item) => item.active),
+      punctualityWeek: data.punctualityWeek ?? emptyPunctualityPeriod('Semana'),
+      punctualityMonth: data.punctualityMonth ?? emptyPunctualityPeriod('Mes'),
+      announcements: (data.announcements ?? []).filter((item) => item.active),
+      tickerItems: (data.tickerItems ?? []).filter((item) => item.active),
     };
   }
 
@@ -78,6 +98,26 @@ export class HttpScreenRepository implements IScreenRepository {
 
   async getPunctuality(screenCode: string): Promise<PunctualityData> {
     return this.fetchJson<PunctualityData>(`/pantallas/${screenCode}/vistas/puntualidad`);
+  }
+
+  async getPunctualityWeek(screenCode: string): Promise<PunctualityPeriodData> {
+    try {
+      return await this.fetchJson<PunctualityPeriodData>(
+        `/pantallas/${screenCode}/vistas/puntualidad-semana`,
+      );
+    } catch {
+      return emptyPunctualityPeriod('Semana');
+    }
+  }
+
+  async getPunctualityMonth(screenCode: string): Promise<PunctualityPeriodData> {
+    try {
+      return await this.fetchJson<PunctualityPeriodData>(
+        `/pantallas/${screenCode}/vistas/puntualidad-mes`,
+      );
+    } catch {
+      return emptyPunctualityPeriod('Mes');
+    }
   }
 
   async getRanking(screenCode: string): Promise<RankingData> {

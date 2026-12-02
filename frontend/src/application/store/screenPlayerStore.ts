@@ -140,20 +140,31 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
     });
   }
 
+  function mergeMissingDefaultViews(remoteViews: SlideViewConfig[]): SlideViewConfig[] {
+    const presentTipos = new Set(remoteViews.map((view) => view.tipo));
+    const missing = DEFAULT_VIEWS_CONFIG.filter((view) => !presentTipos.has(view.tipo));
+    if (missing.length === 0) return remoteViews;
+    const maxOrder = remoteViews.reduce((max, view) => Math.max(max, view.order), 0);
+    const appended = missing.map((view, index) => ({ ...view, order: maxOrder + index + 1 }));
+    return [...remoteViews, ...appended];
+  }
+
   // Aplica el estado de control remoto sin volver a publicarlo.
   function applyRemoteControl(remote: ScreenControlState) {
     const state = get();
-    const active = getActiveViews(remote.viewsConfig);
+    const viewsConfig = mergeMissingDefaultViews(remote.viewsConfig);
+    const active = getActiveViews(viewsConfig);
     const index = Math.max(
       0,
       active.findIndex((view) => view.id === remote.currentViewId),
     );
     const theme = remote.theme ?? state.theme;
+    const mergedNewViews = viewsConfig !== remote.viewsConfig;
     const unchanged =
       remote.isPaused === state.isPaused &&
       index === state.currentViewIndex &&
       theme === state.theme &&
-      JSON.stringify(remote.viewsConfig) === JSON.stringify(state.viewsConfig);
+      JSON.stringify(viewsConfig) === JSON.stringify(state.viewsConfig);
     if (unchanged) return;
 
     applyingRemote = true;
@@ -161,7 +172,7 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
       if (theme !== state.theme) storeScreenTheme(theme);
       updatePlayback(
         {
-          viewsConfig: remote.viewsConfig,
+          viewsConfig,
           totalSlides: active.length || 1,
           isPaused: remote.isPaused,
           currentViewIndex: index,
@@ -172,6 +183,19 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
       );
     } finally {
       applyingRemote = false;
+    }
+    // Si agregamos vistas nuevas por defecto, persistimos la config fusionada.
+    if (mergedNewViews && isSupabaseConfigured) {
+      lastPublishedAt = Date.now();
+      const current = get();
+      saveScreenControl(current.screenCode, {
+        isPaused: current.isPaused,
+        currentViewId: selectCurrentView(current).id,
+        viewsConfig: current.viewsConfig,
+        theme: current.theme,
+      }).catch((err: unknown) =>
+        console.error('No se pudo publicar la configuración fusionada de pantalla', err),
+      );
     }
   }
 

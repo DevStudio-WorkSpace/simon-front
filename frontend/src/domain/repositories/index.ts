@@ -4,6 +4,7 @@ import {
   InternalActivitiesData,
   MonthlyGoalData,
   PunctualityData,
+  PunctualityPeriodData,
   RankingData,
   RealtimeConnectionOptions,
   ScreenAllData,
@@ -24,6 +25,8 @@ export interface IScreenRepository {
   getSyncStatus(screenCode: string): Promise<ScreenSyncStatus>;
   getServices(screenCode: string): Promise<ServicesData>;
   getPunctuality(screenCode: string): Promise<PunctualityData>;
+  getPunctualityWeek(screenCode: string): Promise<PunctualityPeriodData>;
+  getPunctualityMonth(screenCode: string): Promise<PunctualityPeriodData>;
   getRanking(screenCode: string): Promise<RankingData>;
   getGoal(screenCode: string): Promise<MonthlyGoalData>;
   getAnnouncement(screenCode: string): Promise<AnnouncementData>;

@@ -4,6 +4,7 @@ import {
   InternalActivitiesData,
   MonthlyGoalData,
   PunctualityData,
+  PunctualityPeriodData,
   RankingData,
   RealtimeConnectionOptions,
   ScreenAllData,
@@ -19,7 +20,15 @@ import {
   ScreenStateListener,
   Unsubscribe,
 } from '../../domain/repositories';
-import { mockActivities, mockGoal, mockPunctuality, mockRanking, mockTickerItems } from '../mocks';
+import {
+  mockActivities,
+  mockGoal,
+  mockPunctuality,
+  mockPunctualityMonth,
+  mockPunctualityWeek,
+  mockRanking,
+  mockTickerItems,
+} from '../mocks';
 import { formatSimonDateTime } from '../../application/hooks/useCurrentDateTime';
 import { isSupabaseConfigured } from '../supabase/client';
 import { listAnnouncements } from '../supabase/announcementsApi';
@@ -95,7 +104,7 @@ export class MockScreenRepository implements IScreenRepository {
       try {
         const stored = JSON.parse(event.newValue) as Record<string, ScreenAllData>;
         for (const [screenCode, data] of Object.entries(stored)) {
-          this.dataByScreen.set(screenCode, data);
+          this.dataByScreen.set(screenCode, this.normalize(data));
           this.notify(screenCode);
         }
       } catch {
@@ -113,7 +122,7 @@ export class MockScreenRepository implements IScreenRepository {
       screenState: {
         currentSlide: 1,
         isPaused: false,
-        totalSlides: 6,
+        totalSlides: 8,
         secondsPerSlide: 10,
         lastUpdated: nowLabel(),
         lastDataAt: timestamp,
@@ -130,6 +139,8 @@ export class MockScreenRepository implements IScreenRepository {
         items: [],
       },
       punctuality: clone(mockPunctuality),
+      punctualityWeek: clone(mockPunctualityWeek),
+      punctualityMonth: clone(mockPunctualityMonth),
       ranking: clone(mockRanking),
       goal: clone(mockGoal),
       announcement: clone(EMPTY_ANNOUNCEMENT),
@@ -145,9 +156,32 @@ export class MockScreenRepository implements IScreenRepository {
     };
   }
 
+  private normalize(data: ScreenAllData): ScreenAllData {
+    const defaults = this.createScreenData();
+    return {
+      ...defaults,
+      ...data,
+      screenState: { ...defaults.screenState, ...data.screenState },
+      services: { ...defaults.services, ...data.services },
+      punctuality: { ...defaults.punctuality, ...data.punctuality },
+      punctualityWeek: { ...defaults.punctualityWeek, ...data.punctualityWeek },
+      punctualityMonth: { ...defaults.punctualityMonth, ...data.punctualityMonth },
+      ranking: { ...defaults.ranking, ...data.ranking },
+      goal: { ...defaults.goal, ...data.goal },
+      activities: { ...defaults.activities, ...data.activities },
+      syncStatus: { ...defaults.syncStatus, ...data.syncStatus },
+      announcements: data.announcements ?? defaults.announcements,
+      tickerItems: data.tickerItems ?? defaults.tickerItems,
+    };
+  }
+
   private getData(screenCode: string): ScreenAllData {
     const existing = this.dataByScreen.get(screenCode);
-    if (existing) return existing;
+    if (existing) {
+      const normalized = this.normalize(existing);
+      this.dataByScreen.set(screenCode, normalized);
+      return normalized;
+    }
 
     const created = this.createScreenData();
     this.dataByScreen.set(screenCode, created);
@@ -225,6 +259,14 @@ export class MockScreenRepository implements IScreenRepository {
 
   async getPunctuality(screenCode: string): Promise<PunctualityData> {
     return clone(this.getData(screenCode).punctuality);
+  }
+
+  async getPunctualityWeek(screenCode: string): Promise<PunctualityPeriodData> {
+    return clone(this.getData(screenCode).punctualityWeek);
+  }
+
+  async getPunctualityMonth(screenCode: string): Promise<PunctualityPeriodData> {
+    return clone(this.getData(screenCode).punctualityMonth);
   }
 
   async getRanking(screenCode: string): Promise<RankingData> {
@@ -329,6 +371,8 @@ export class MockScreenRepository implements IScreenRepository {
       },
       services: { ...current.services, ...patch.services },
       punctuality: { ...current.punctuality, ...patch.punctuality },
+      punctualityWeek: { ...current.punctualityWeek, ...patch.punctualityWeek },
+      punctualityMonth: { ...current.punctualityMonth, ...patch.punctualityMonth },
       ranking: { ...current.ranking, ...patch.ranking },
       goal: { ...current.goal, ...patch.goal },
       announcement: { ...current.announcement, ...patch.announcement },

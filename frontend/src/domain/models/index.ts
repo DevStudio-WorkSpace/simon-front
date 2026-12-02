@@ -82,6 +82,43 @@ export interface PunctualityData {
   };
 }
 
+/** Resumen de puntualidad/asistencia para un periodo (semana o mes). */
+export interface PunctualityPeriodSummary {
+  periodLabel: string;
+  onTimeCount: number;
+  tardinessCount: number;
+  absenceCount: number;
+  totalScheduled: number;
+  /** Porcentaje de asistencia sobre lo programado (0-100). */
+  attendanceRate: number;
+  /** Porcentaje de puntualidad sobre las asistencias registradas (0-100). */
+  punctualityRate: number;
+}
+
+export interface PunctualityPersonPeriodStat {
+  technicianName: string;
+  onTimeDays: number;
+  tardyDays: number;
+  absentDays: number;
+  scheduledDays: number;
+  attendanceRate: number;
+  punctualityRate: number;
+}
+
+export interface PunctualityTrendPoint {
+  label: string;
+  onTime: number;
+  tardy: number;
+  absent: number;
+}
+
+export interface PunctualityPeriodData {
+  periodLabel: string;
+  summary: PunctualityPeriodSummary;
+  people: PunctualityPersonPeriodStat[];
+  trend: PunctualityTrendPoint[];
+}
+
 export interface RankingContributor {
   position: 1 | 2 | 3;
   technicianName: string;
@@ -196,6 +233,8 @@ export interface ScreenAllData {
   screenState: ScreenState;
   services: ServicesData;
   punctuality: PunctualityData;
+  punctualityWeek: PunctualityPeriodData;
+  punctualityMonth: PunctualityPeriodData;
   ranking: RankingData;
   goal: MonthlyGoalData;
   announcement: AnnouncementData;
@@ -226,6 +265,8 @@ export interface ScreenDataUpdate {
   screenState?: Partial<ScreenState>;
   services?: Partial<ServicesData>;
   punctuality?: Partial<PunctualityData>;
+  punctualityWeek?: Partial<PunctualityPeriodData>;
+  punctualityMonth?: Partial<PunctualityPeriodData>;
   ranking?: Partial<RankingData>;
   goal?: Partial<MonthlyGoalData>;
   announcement?: Partial<AnnouncementData>;
@@ -235,7 +276,14 @@ export interface ScreenDataUpdate {
 }
 
 export type SlideViewType =
-  'servicios' | 'puntualidad' | 'ranking' | 'meta' | 'anuncio' | 'actividades';
+  | 'servicios'
+  | 'puntualidad'
+  | 'puntualidad_semana'
+  | 'puntualidad_mes'
+  | 'ranking'
+  | 'meta'
+  | 'anuncio'
+  | 'actividades';
 
 export interface SlideViewConfig {
   id: number;
@@ -249,14 +297,30 @@ export interface SlideViewConfig {
 export const DEFAULT_VIEWS_CONFIG: SlideViewConfig[] = [
   { id: 1, tipo: 'servicios', title: 'Servicios de hoy', order: 1, seconds: 10, active: true },
   { id: 2, tipo: 'puntualidad', title: 'Puntualidad de hoy', order: 2, seconds: 10, active: true },
-  { id: 3, tipo: 'ranking', title: 'Ranking del mes', order: 3, seconds: 10, active: true },
-  { id: 4, tipo: 'meta', title: 'Meta del mes', order: 4, seconds: 10, active: true },
-  { id: 5, tipo: 'anuncio', title: 'Anuncio de hoy', order: 5, seconds: 10, active: true },
+  {
+    id: 7,
+    tipo: 'puntualidad_semana',
+    title: 'Puntualidad de la semana',
+    order: 3,
+    seconds: 10,
+    active: true,
+  },
+  {
+    id: 8,
+    tipo: 'puntualidad_mes',
+    title: 'Puntualidad del mes',
+    order: 4,
+    seconds: 10,
+    active: true,
+  },
+  { id: 3, tipo: 'ranking', title: 'Ranking del mes', order: 5, seconds: 10, active: true },
+  { id: 4, tipo: 'meta', title: 'Meta del mes', order: 6, seconds: 10, active: true },
+  { id: 5, tipo: 'anuncio', title: 'Anuncio de hoy', order: 7, seconds: 10, active: true },
   {
     id: 6,
     tipo: 'actividades',
     title: 'Actividades internas',
-    order: 6,
+    order: 8,
     seconds: 10,
     active: true,
   },
