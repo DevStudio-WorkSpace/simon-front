@@ -27,7 +27,13 @@ export default function RootLayout({
   return (
     <html lang="es" className={montserrat.variable} suppressHydrationWarning>
       <head>
-        <meta name="color-scheme" content="only light" />
+        <meta name="color-scheme" content="light dark" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var p=window.location.pathname;if((p==='/'||p.indexOf('/pantalla')===0)&&window.localStorage.getItem('simon-screen-theme')==='dark'){document.documentElement.setAttribute('data-screen-theme','dark');}}catch(e){}})();",
+          }}
+        />
       </head>
       <body className="antialiased min-h-screen">{children}</body>
     </html>

@@ -53,4 +53,14 @@ describe('Reloj de rotación de TV', () => {
     expect(useScreenPlayerStore.getState().rotationClock.startedAt).toBeNull();
     expect(useScreenPlayerStore.getState().progressPercent).toBe(0);
   });
+
+  it('guarda el tema de la pantalla principal en localStorage', () => {
+    useScreenPlayerStore.getState().setTheme('dark');
+    expect(useScreenPlayerStore.getState().theme).toBe('dark');
+    expect(localStorage.getItem('simon-screen-theme')).toBe('dark');
+
+    useScreenPlayerStore.getState().setTheme('light');
+    expect(useScreenPlayerStore.getState().theme).toBe('light');
+    expect(localStorage.getItem('simon-screen-theme')).toBe('light');
+  });
 });

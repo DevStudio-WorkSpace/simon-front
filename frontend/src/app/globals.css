@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: only light;
+  color-scheme: light;
   --background: #ffffff;
   --foreground: #0f172a;
   --card-bg: #ffffff;
@@ -99,4 +99,274 @@ body {
 
 .animate-float-reverse {
   animation: float-reverse 10s ease-in-out infinite;
+}
+
+/* ==========================================================================
+   Tema oscuro de la pantalla principal (/ y /pantalla/*)
+   El atributo lo activa ScreenContainer; /admin queda siempre en tema claro.
+   ========================================================================== */
+
+html[data-screen-theme='dark'] {
+  color-scheme: dark;
+  --background: #0b1120;
+  --foreground: #e6edf7;
+  --card-bg: rgba(17, 28, 48, 0.92);
+  --card-border: rgba(148, 163, 184, 0.22);
+  --brand-magenta-glow: rgba(230, 0, 126, 0.28);
+  background-color: #0b1120;
+}
+
+html[data-screen-theme='dark'] body {
+  background-color: #0b1120;
+  color: var(--foreground);
+}
+
+/* Superficies base */
+html[data-screen-theme='dark'] .bg-white,
+html[data-screen-theme='dark'] .bg-white\/50,
+html[data-screen-theme='dark'] .bg-white\/60,
+html[data-screen-theme='dark'] .bg-white\/80 {
+  background-color: #111c30;
+}
+
+html[data-screen-theme='dark'] .bg-white\/70 {
+  background-color: rgba(17, 28, 48, 0.7);
+}
+
+html[data-screen-theme='dark'] .bg-slate-50 {
+  background-color: #0f1a2c;
+}
+
+html[data-screen-theme='dark'] .bg-slate-50\/50,
+html[data-screen-theme='dark'] .bg-slate-50\/80 {
+  background-color: rgba(15, 26, 44, 0.65);
+}
+
+html[data-screen-theme='dark'] .bg-slate-100 {
+  background-color: #18263c;
+}
+
+html[data-screen-theme='dark'] .bg-slate-100\/50,
+html[data-screen-theme='dark'] .bg-slate-100\/75,
+html[data-screen-theme='dark'] .bg-slate-100\/80 {
+  background-color: rgba(24, 38, 60, 0.8);
+}
+
+html[data-screen-theme='dark'] .bg-slate-200 {
+  background-color: #24344d;
+}
+
+html[data-screen-theme='dark'] .bg-slate-300 {
+  background-color: #3b4d6b;
+}
+
+/* Superficies de color suave */
+html[data-screen-theme='dark'] .bg-red-50,
+html[data-screen-theme='dark'] .bg-red-50\/30,
+html[data-screen-theme='dark'] .bg-red-50\/50,
+html[data-screen-theme='dark'] .bg-red-50\/70 {
+  background-color: rgba(220, 38, 38, 0.14);
+}
+
+html[data-screen-theme='dark'] .bg-blue-50,
+html[data-screen-theme='dark'] .bg-blue-50\/70,
+html[data-screen-theme='dark'] .bg-blue-50\/90 {
+  background-color: rgba(37, 99, 235, 0.16);
+}
+
+html[data-screen-theme='dark'] .bg-blue-100 {
+  background-color: rgba(37, 99, 235, 0.28);
+}
+
+html[data-screen-theme='dark'] .bg-blue-200 {
+  background-color: rgba(37, 99, 235, 0.38);
+}
+
+html[data-screen-theme='dark'] .bg-emerald-50,
+html[data-screen-theme='dark'] .bg-emerald-50\/70 {
+  background-color: rgba(5, 150, 105, 0.18);
+}
+
+html[data-screen-theme='dark'] .bg-amber-50,
+html[data-screen-theme='dark'] .bg-amber-50\/70 {
+  background-color: rgba(217, 119, 6, 0.18);
+}
+
+html[data-screen-theme='dark'] .bg-amber-100 {
+  background-color: rgba(217, 119, 6, 0.3);
+}
+
+html[data-screen-theme='dark'] .bg-purple-50,
+html[data-screen-theme='dark'] .bg-purple-50\/70 {
+  background-color: rgba(124, 58, 237, 0.2);
+}
+
+html[data-screen-theme='dark'] .bg-pink-50 {
+  background-color: rgba(230, 0, 126, 0.16);
+}
+
+html[data-screen-theme='dark'] .bg-orange-100 {
+  background-color: rgba(234, 88, 12, 0.3);
+}
+
+html[data-screen-theme='dark'] .bg-\[\#fff1ee\] {
+  background-color: rgba(162, 52, 45, 0.2);
+}
+
+/* Textos */
+html[data-screen-theme='dark'] .text-slate-900 {
+  color: #f8fafc;
+}
+
+html[data-screen-theme='dark'] .text-slate-800 {
+  color: #e2e8f0;
+}
+
+html[data-screen-theme='dark'] .text-slate-700 {
+  color: #cbd5e1;
+}
+
+html[data-screen-theme='dark'] .text-slate-600 {
+  color: #a9b7c9;
+}
+
+html[data-screen-theme='dark'] .text-slate-500 {
+  color: #94a3b8;
+}
+
+html[data-screen-theme='dark'] .text-slate-400 {
+  color: #7c8aa0;
+}
+
+html[data-screen-theme='dark'] .text-slate-300 {
+  color: #64748b;
+}
+
+html[data-screen-theme='dark'] .text-blue-800,
+html[data-screen-theme='dark'] .text-blue-700 {
+  color: #93c5fd;
+}
+
+html[data-screen-theme='dark'] .text-blue-600 {
+  color: #60a5fa;
+}
+
+html[data-screen-theme='dark'] .text-emerald-800,
+html[data-screen-theme='dark'] .text-emerald-700 {
+  color: #6ee7b7;
+}
+
+html[data-screen-theme='dark'] .text-emerald-600 {
+  color: #34d399;
+}
+
+html[data-screen-theme='dark'] .text-amber-900,
+html[data-screen-theme='dark'] .text-amber-800,
+html[data-screen-theme='dark'] .text-amber-700 {
+  color: #fcd34d;
+}
+
+html[data-screen-theme='dark'] .text-amber-600 {
+  color: #fbbf24;
+}
+
+html[data-screen-theme='dark'] .text-red-800,
+html[data-screen-theme='dark'] .text-red-700,
+html[data-screen-theme='dark'] .text-red-600 {
+  color: #fca5a5;
+}
+
+html[data-screen-theme='dark'] .text-purple-700,
+html[data-screen-theme='dark'] .text-purple-600 {
+  color: #c4b5fd;
+}
+
+html[data-screen-theme='dark'] .text-orange-900 {
+  color: #fdba74;
+}
+
+html[data-screen-theme='dark'] .text-\[\#a2342d\] {
+  color: #fca5a5;
+}
+
+/* Bordes y separadores */
+html[data-screen-theme='dark'] .border-slate-100,
+html[data-screen-theme='dark'] .border-slate-200,
+html[data-screen-theme='dark'] .border-slate-200\/80,
+html[data-screen-theme='dark'] .border-slate-300 {
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+html[data-screen-theme='dark'] .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(148, 163, 184, 0.16);
+}
+
+html[data-screen-theme='dark'] .border-blue-100,
+html[data-screen-theme='dark'] .border-blue-200,
+html[data-screen-theme='dark'] .border-blue-200\/70 {
+  border-color: rgba(96, 165, 250, 0.4);
+}
+
+html[data-screen-theme='dark'] .border-emerald-200,
+html[data-screen-theme='dark'] .border-emerald-200\/70 {
+  border-color: rgba(52, 211, 153, 0.4);
+}
+
+html[data-screen-theme='dark'] .border-amber-200,
+html[data-screen-theme='dark'] .border-amber-200\/70 {
+  border-color: rgba(251, 191, 36, 0.4);
+}
+
+html[data-screen-theme='dark'] .border-purple-200,
+html[data-screen-theme='dark'] .border-purple-200\/70 {
+  border-color: rgba(167, 139, 250, 0.4);
+}
+
+html[data-screen-theme='dark'] .border-red-200,
+html[data-screen-theme='dark'] .border-red-200\/70,
+html[data-screen-theme='dark'] .border-red-300 {
+  border-color: rgba(248, 113, 113, 0.4);
+}
+
+html[data-screen-theme='dark'] .border-pink-200,
+html[data-screen-theme='dark'] .border-\[\#f7c8c2\] {
+  border-color: rgba(244, 114, 182, 0.45);
+}
+
+/* Interacciones */
+html[data-screen-theme='dark'] .hover\:bg-slate-100:hover,
+html[data-screen-theme='dark'] .hover\:bg-slate-200:hover {
+  background-color: #22324b;
+}
+
+html[data-screen-theme='dark'] .even\:bg-slate-50:nth-child(even) {
+  background-color: rgba(30, 41, 59, 0.5);
+}
+
+html[data-screen-theme='dark'] .even\:bg-white\/70:nth-child(even) {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+html[data-screen-theme='dark'] .neumorph-shadow {
+  box-shadow:
+    0 4px 18px 0 rgba(0, 0, 0, 0.35),
+    0 1px 3px 0 rgba(0, 0, 0, 0.25);
+}
+
+/* Formularios del editor de servicios en la TV */
+html[data-screen-theme='dark'] select,
+html[data-screen-theme='dark'] input {
+  color: var(--foreground);
+}
+
+html[data-screen-theme='dark'] ::selection {
+  background-color: rgba(230, 0, 126, 0.4);
+  color: #ffffff;
+}
+
+/* El logo está pensado para fondo claro: se le deja una placa blanca en la TV. */
+html[data-screen-theme='dark'] img[src='/go-service-latam.png'] {
+  border-radius: 0.5rem;
+  background-color: #ffffff;
+  padding: 0.15rem 0.35rem;
 }

@@ -92,6 +92,12 @@ docs/                      arquitectura, verificacion y entrega
 - `InternalActivitiesData.activityLog` contiene la bitácora con autor, accion, pendiente, motivo y siguiente paso.
 - `ServiceItem.closed` y `ServiceItem.cancelled` permiten ocultar servicios cerrados o anulados antes de pintar la vista 1.
 
+## Tema claro / oscuro
+
+En `/admin`, dentro de **Control de TV**, se elige el tema de la pantalla principal (`/`) y de la TV en vivo. El cambio se aplica al instante y se guarda en `localStorage` para sincronizar las pestañas del mismo navegador.
+
+El tema también llega a la TV u otros dispositivos sin pasos manuales: se publica en una fila oculta de `music_control` (`<codigo>__theme`) y la pantalla lo lee en su sondeo de control cada 2 segundos. `docs/migracion-tema-oscuro.sql` es opcional; si se ejecuta, `screen_control.theme` pasa a ser la fuente principal y la fila oculta queda como respaldo.
+
 ## Reglas visibles
 
 - No se muestran nombres de tardanzas, ultimo lugar del ranking ni montos en soles.

@@ -43,8 +43,19 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
     })),
   );
 
+  const theme = useScreenPlayerStore((state) => state.theme);
+
   // Listen to remote control and keyboard events
   useRemoteControlKeyboard();
+
+  // El atributo en <html> permite que todo el CSS del tema oscuro aplique a la TV.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute('data-screen-theme', theme);
+    return () => {
+      root.removeAttribute('data-screen-theme');
+    };
+  }, [theme]);
 
   useEffect(() => {
     initialize('TV-SALA-01');

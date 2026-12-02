@@ -7,6 +7,14 @@ import {
   saveScreenControl,
   type ScreenControlState,
 } from '../../infrastructure/supabase/screenControlApi';
+import { saveScreenTheme } from '../../infrastructure/supabase/screenThemeApi';
+import {
+  normalizeScreenTheme,
+  readStoredScreenTheme,
+  SCREEN_THEME_STORAGE_KEY,
+  storeScreenTheme,
+  type ScreenTheme,
+} from '../../lib/screenTheme';
 
 const screenRepository = ScreenRepositoryFactory.getRepository();
 
@@ -25,7 +33,18 @@ function publishControl(state: ScreenPlayerState) {
     isPaused: state.isPaused,
     currentViewId: selectCurrentView(state).id,
     viewsConfig: state.viewsConfig,
+    theme: state.theme,
   }).catch((err: unknown) => console.error('No se pudo publicar el control de pantalla', err));
+}
+
+// El tema viaja por una fila oculta de music_control para que la TV lo reciba
+// con su sondeo de control aunque screen_control no tenga la columna theme.
+function publishTheme(state: ScreenPlayerState) {
+  if (!isSupabaseConfigured || !controlLoaded || applyingRemote) return;
+  lastPublishedAt = Date.now();
+  saveScreenTheme(state.screenCode, state.theme).catch((err: unknown) =>
+    console.error('No se pudo publicar el tema de pantalla', err),
+  );
 }
 
 interface RotationClock {
@@ -54,6 +73,7 @@ interface ScreenPlayerState {
   viewsConfig: SlideViewConfig[];
   isPaused: boolean;
   isEditingServices: boolean;
+  theme: ScreenTheme;
   totalSlides: number;
   secondsPerSlide: number;
   progressPercent: number; // 0 to 100
@@ -68,6 +88,7 @@ interface ScreenPlayerState {
   togglePause: () => void;
   setPause: (paused: boolean) => void;
   setEditingServices: (editing: boolean) => void;
+  setTheme: (theme: ScreenTheme) => void;
   goToSlide: (index: number) => void;
   goToViewId: (id: number) => void;
   tick: () => void;
@@ -127,14 +148,17 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
       0,
       active.findIndex((view) => view.id === remote.currentViewId),
     );
+    const theme = remote.theme ?? state.theme;
     const unchanged =
       remote.isPaused === state.isPaused &&
       index === state.currentViewIndex &&
+      theme === state.theme &&
       JSON.stringify(remote.viewsConfig) === JSON.stringify(state.viewsConfig);
     if (unchanged) return;
 
     applyingRemote = true;
     try {
+      if (theme !== state.theme) storeScreenTheme(theme);
       updatePlayback(
         {
           viewsConfig: remote.viewsConfig,
@@ -142,6 +166,7 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
           isPaused: remote.isPaused,
           currentViewIndex: index,
           currentSlide: index + 1,
+          theme,
         },
         index !== state.currentViewIndex,
       );
@@ -158,6 +183,7 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
     viewsConfig: initialViews,
     isPaused: false,
     isEditingServices: false,
+    theme: readStoredScreenTheme(),
     totalSlides: initialActive.length || 6,
     secondsPerSlide: initialActive[0]?.seconds || 10,
     progressPercent: 0,
@@ -219,6 +245,12 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
 
     setEditingServices: (editing) => {
       if (editing !== get().isEditingServices) updatePlayback({ isEditingServices: editing });
+    },
+
+    setTheme: (theme) => {
+      if (theme === get().theme) return;
+      storeScreenTheme(theme);
+      set({ theme });
     },
 
     goToSlide: (index: number) => {
@@ -408,12 +440,27 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
 
 // Cualquier cambio local de pausa, vista o configuración se publica en Supabase.
 useScreenPlayerStore.subscribe((state, previous) => {
-  if (
-    state.isPaused === previous.isPaused &&
-    state.currentViewIndex === previous.currentViewIndex &&
-    state.viewsConfig === previous.viewsConfig
-  ) {
-    return;
-  }
-  publishControl(state);
+  const themeChanged = state.theme !== previous.theme;
+  const controlChanged =
+    state.isPaused !== previous.isPaused ||
+    state.currentViewIndex !== previous.currentViewIndex ||
+    state.viewsConfig !== previous.viewsConfig;
+  if (!themeChanged && !controlChanged) return;
+  if (controlChanged) publishControl(state);
+  if (themeChanged) publishTheme(state);
 });
+
+// El admin cambia el tema en otra pestaña: se aplica aquí sin volver a publicarlo.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== SCREEN_THEME_STORAGE_KEY) return;
+    const theme = normalizeScreenTheme(event.newValue);
+    if (!theme || theme === useScreenPlayerStore.getState().theme) return;
+    applyingRemote = true;
+    try {
+      useScreenPlayerStore.setState({ theme });
+    } finally {
+      applyingRemote = false;
+    }
+  });
+}

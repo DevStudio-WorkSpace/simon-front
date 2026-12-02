@@ -29,6 +29,9 @@ import {
   EyeOff,
   CheckCircle2,
   GripVertical,
+  Sun,
+  Moon,
+  Palette,
 } from 'lucide-react';
 
 export default function AdminPage() {
@@ -54,6 +57,8 @@ export default function AdminPage() {
     getCurrentView,
     data,
     syncControl,
+    theme,
+    setTheme,
   } = useScreenPlayerStore();
 
   const [activeTab, setActiveTab] = useState<
@@ -135,6 +140,16 @@ export default function AdminPage() {
     },
   ];
 
+  const changeScreenTheme = (nextTheme: 'light' | 'dark') => {
+    setTheme(nextTheme);
+    setNotification(
+      nextTheme === 'dark'
+        ? 'Tema oscuro aplicado a la pantalla principal'
+        : 'Tema claro aplicado a la pantalla principal',
+    );
+    setTimeout(() => setNotification(null), 3000);
+  };
+
   return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] p-4 md:p-8">
       <div className="max-w-6xl mx-auto space-y-6">
@@ -176,6 +191,27 @@ export default function AdminPage() {
                 <span className="text-slate-400 capitalize">({user.role})</span>
               </div>
             )}
+
+            <button
+              type="button"
+              onClick={() => changeScreenTheme(theme === 'dark' ? 'light' : 'dark')}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm shadow-sm transition-all active:scale-95"
+              title={
+                theme === 'dark'
+                  ? 'Cambiar la pantalla principal a tema claro'
+                  : 'Cambiar la pantalla principal a tema oscuro'
+              }
+              aria-pressed={theme === 'dark'}
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4 text-amber-500" />
+              ) : (
+                <Moon className="w-4 h-4 text-indigo-600" />
+              )}
+              <span className="hidden lg:inline">
+                {theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}
+              </span>
+            </button>
 
             <Link
               href="/pantalla/TV-SALA-01"
@@ -271,6 +307,71 @@ export default function AdminPage() {
         {activeTab === 'control' && (
           <div className="space-y-6">
             <MusicControl />
+
+            {/* Tema visual de la pantalla principal */}
+            <div className="glass-panel neumorph-shadow rounded-2xl p-6 border border-slate-200 space-y-4">
+              <div className="flex items-start gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#E6007E]/10 text-[#E6007E]">
+                  <Palette className="w-5 h-5" />
+                </span>
+                <div>
+                  <h2 className="text-xl font-black text-slate-900">
+                    Tema de la pantalla principal
+                  </h2>
+                  <p className="text-sm text-slate-500 mt-1">
+                    Elegí cómo se ve la pantalla principal (<code>/</code>) y la TV en vivo. El
+                    cambio se aplica al instante y se sincroniza con Supabase para el televisor.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl">
+                <button
+                  type="button"
+                  onClick={() => changeScreenTheme('light')}
+                  aria-pressed={theme === 'light'}
+                  className={`flex items-center gap-3 rounded-xl border-2 p-4 text-left transition-all ${
+                    theme === 'light'
+                      ? 'border-[#E6007E] bg-[#E6007E]/5 shadow-sm'
+                      : 'border-slate-200 bg-white hover:border-slate-300'
+                  }`}
+                >
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border border-slate-200 bg-white text-amber-500 shadow-inner">
+                    <Sun className="w-6 h-6" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block font-bold text-slate-900">Tema claro</span>
+                    <span className="block text-xs text-slate-500">Fondo blanco clásico</span>
+                  </span>
+                  {theme === 'light' && (
+                    <CheckCircle2 className="w-5 h-5 ml-auto text-[#E6007E] shrink-0" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => changeScreenTheme('dark')}
+                  aria-pressed={theme === 'dark'}
+                  className={`flex items-center gap-3 rounded-xl border-2 p-4 text-left transition-all ${
+                    theme === 'dark'
+                      ? 'border-[#E6007E] bg-[#E6007E]/5 shadow-sm'
+                      : 'border-slate-200 bg-white hover:border-slate-300'
+                  }`}
+                >
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border border-slate-700 bg-slate-900 text-indigo-300 shadow-inner">
+                    <Moon className="w-6 h-6" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block font-bold text-slate-900">Tema oscuro</span>
+                    <span className="block text-xs text-slate-500">Fondo azul noche</span>
+                  </span>
+                  {theme === 'dark' && (
+                    <CheckCircle2 className="w-5 h-5 ml-auto text-[#E6007E] shrink-0" />
+                  )}
+                </button>
+              </div>
+            </div>
+
             {/* Top grid: TV Status & Remote */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* TV State card */}
