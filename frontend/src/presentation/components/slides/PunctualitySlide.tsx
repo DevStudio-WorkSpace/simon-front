@@ -1,4 +1,5 @@
 import type { PunctualityData } from '../../../domain/models';
+import { dateParts, timeToMinutes, todayKey } from '../../../lib/serviceDays';
 
 const positions = [
   'bg-amber-100 text-amber-900',
@@ -9,27 +10,73 @@ const positions = [
 export function PunctualitySlide({ data }: { data: PunctualityData }) {
   const weeks = data.weeklyTardinessHistory.slice(-3);
   const maxTardiness = Math.max(1, ...weeks.map((week) => week.count));
+  const today = todayKey();
+  // Orden por hora de llegada; el puesto mostrado siempre va de 1 a N.
+  const onTimeRows = [...data.onTimeList]
+    .sort(
+      (a, b) =>
+        timeToMinutes(a.arrivalTime) - timeToMinutes(b.arrivalTime) || a.position - b.position,
+    )
+    .map((record, index) => ({ ...record, position: index + 1 }));
 
   return (
     <section className="grid w-full gap-2.5 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] xl:gap-5">
       <div className="rounded-lg bg-slate-100/75 p-3 xl:p-5">
         <h2 className="mb-2 text-lg font-extrabold xl:text-3xl">Llegaron a tiempo</h2>
-        <ol className="space-y-0.5 text-sm xl:space-y-1 xl:text-xl">
-          {data.onTimeList.map(({ position, technicianName, arrivalTime }) => (
-            <li
-              key={position}
-              className="flex items-center gap-2 rounded-md px-2 py-1.5 even:bg-white/70 xl:py-2"
-            >
-              <span
-                className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-bold xl:h-8 xl:w-8 xl:text-lg ${positions[position - 1] ?? 'bg-slate-200 text-slate-700'}`}
-              >
-                {position}
-              </span>
-              <strong className="min-w-0 flex-1 break-words">{technicianName}</strong>
-              <time className="shrink-0 tabular-nums text-slate-600">{arrivalTime}</time>
-            </li>
-          ))}
-        </ol>
+        <table className="w-full border-collapse text-sm xl:text-xl">
+          <caption className="sr-only">
+            Técnicos que llegaron a tiempo, ordenados por hora de llegada
+          </caption>
+          <thead>
+            <tr className="text-left text-[11px] uppercase tracking-wide text-slate-500 xl:text-sm">
+              <th scope="col" className="w-6 pb-1 pl-2 xl:w-8">
+                N°
+              </th>
+              <th scope="col" className="pb-1">
+                Técnico
+              </th>
+              <th scope="col" className="pb-1">
+                Día
+              </th>
+              <th scope="col" className="pb-1">
+                Fecha
+              </th>
+              <th scope="col" className="pb-1">
+                Mes
+              </th>
+              <th scope="col" className="pb-1 pr-2 text-right">
+                Hora
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {onTimeRows.map(({ position, technicianName, arrivalTime, arrivalDate }) => {
+              const { weekday, day, month } = dateParts(arrivalDate, today);
+              return (
+                <tr key={`${technicianName}-${arrivalTime}`} className="even:bg-white/70">
+                  <td className="py-1.5 pl-2 xl:py-2">
+                    <span
+                      className={`grid h-5 w-5 place-items-center rounded-full text-xs font-bold xl:h-8 xl:w-8 xl:text-lg ${positions[position - 1] ?? 'bg-slate-200 text-slate-700'}`}
+                    >
+                      {position}
+                    </span>
+                  </td>
+                  <td className="max-w-0 break-words py-1.5 pr-2 font-bold xl:py-2">
+                    {technicianName}
+                  </td>
+                  <td className="whitespace-nowrap py-1.5 pr-2 text-slate-600 xl:py-2">
+                    {weekday}
+                  </td>
+                  <td className="whitespace-nowrap py-1.5 pr-2 text-slate-600 xl:py-2">{day}</td>
+                  <td className="whitespace-nowrap py-1.5 pr-2 text-slate-600 xl:py-2">{month}</td>
+                  <td className="whitespace-nowrap py-1.5 pr-2 text-right tabular-nums text-slate-600 xl:py-2">
+                    <time>{arrivalTime}</time>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
         {!data.onTimeList.length && (
           <p className="text-sm text-slate-600">Aún no hay llegadas a tiempo registradas.</p>
         )}

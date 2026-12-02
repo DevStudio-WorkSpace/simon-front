@@ -18,10 +18,12 @@ const mockAnnouncement: AnnouncementData = {
   active: true,
 };
 import { mockServices, mockServicesMetrics } from '../../../infrastructure/mocks/services.mock';
+import { mockPunctuality } from '../../../infrastructure/mocks/punctuality.mock';
 import { AnnouncementSlide } from './AnnouncementSlide';
 import { ServicesSlide } from './ServicesSlide';
 import { ServiceEditor } from './ServiceEditor';
-import { todayKey } from '../../../lib/serviceDays';
+import { PunctualitySlide } from './PunctualitySlide';
+import { dateParts, shortDateLabel, todayKey } from '../../../lib/serviceDays';
 
 function stubDialog() {
   const prototype = HTMLDialogElement.prototype;
@@ -68,7 +70,7 @@ describe('Vistas de TV', () => {
 
     const table = within(screen.getByRole('table'));
     expect(table.getAllByRole('row')).toHaveLength(10);
-    expect(table.getAllByRole('row')[1]).toHaveTextContent('#0151');
+    expect(table.getAllByRole('row')[1]).toHaveTextContent('#9999');
     expect(screen.getByText('Página 1/2')).toBeInTheDocument();
     expect(table.queryByText('Terminado')).not.toBeInTheDocument();
 
@@ -77,6 +79,60 @@ describe('Vistas de TV', () => {
     expect(screen.getByText('Página 2/2')).toBeInTheDocument();
     expect(table.getAllByRole('row')).toHaveLength(2);
     expect(table.getByText('Terminado')).toBeInTheDocument();
+  });
+
+  it('ordena por hora y muestra el día de la semana y el mes', () => {
+    const today = todayKey();
+    const base = mockServices[2];
+    const services = [
+      { ...base, id: 'late', orderNumber: '#9003', time: '18:00', serviceDate: today },
+      { ...base, id: 'early', orderNumber: '#9001', time: '08:00', serviceDate: today },
+      { ...base, id: 'middle', orderNumber: '#9002', time: '09:00', serviceDate: today },
+    ];
+    render(<ServicesSlide metrics={mockServicesMetrics} services={services} />);
+
+    const table = within(screen.getByRole('table'));
+    const rows = table.getAllByRole('row');
+    expect(table.getByRole('columnheader', { name: 'Día' })).toBeInTheDocument();
+    expect(rows).toHaveLength(4);
+    expect(rows[1]).toHaveTextContent('#9001');
+    expect(rows[2]).toHaveTextContent('#9002');
+    expect(rows[3]).toHaveTextContent('#9003');
+    expect(rows[1]).toHaveTextContent(shortDateLabel(today, today));
+  });
+
+  it('ordena las llegadas por hora y muestra el día de la semana y el mes', () => {
+    const today = todayKey();
+    const punctuality = {
+      ...mockPunctuality,
+      onTimeList: [
+        { position: 3, technicianName: 'Último', arrivalTime: '9:10' },
+        { position: 1, technicianName: 'Primero', arrivalTime: '8:40' },
+        { position: 2, technicianName: 'Medio', arrivalTime: '8:55' },
+      ],
+    };
+    render(<PunctualitySlide data={punctuality} />);
+
+    const table = within(screen.getByRole('table'));
+    for (const name of ['Día', 'Fecha', 'Mes', 'Hora']) {
+      expect(table.getByRole('columnheader', { name })).toBeInTheDocument();
+    }
+    const rows = table.getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(3);
+    expect(rows.map((row) => row.querySelector('td:nth-child(2)')?.textContent)).toEqual([
+      'Primero',
+      'Medio',
+      'Último',
+    ]);
+    expect(rows.map((row) => row.querySelector('td:first-child')?.textContent)).toEqual([
+      '1',
+      '2',
+      '3',
+    ]);
+    const { weekday, day, month } = dateParts(today, today);
+    expect(rows[0].querySelector('td:nth-child(3)')?.textContent).toBe(weekday);
+    expect(rows[0].querySelector('td:nth-child(4)')?.textContent).toBe(day);
+    expect(rows[0].querySelector('td:nth-child(5)')?.textContent).toBe(month);
   });
 
   it('recorre las filas con abajo y arriba sin cambiar de vista al editar', () => {
@@ -108,12 +164,12 @@ describe('Vistas de TV', () => {
       fireEvent.keyDown(window, { key: 'ArrowDown' });
       expect(screen.getByRole('button', { name: 'Añadir servicio' })).toHaveFocus();
       fireEvent.keyDown(window, { key: 'ArrowDown' });
-      expect(screen.getByRole('button', { name: 'Editar servicio #0151' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Editar servicio #0148' })).toHaveFocus();
       expect(useScreenPlayerStore.getState().isEditingServices).toBe(true);
       useScreenPlayerStore.getState().tick();
       expect(useScreenPlayerStore.getState().progressPercent).toBe(30);
       fireEvent.keyDown(window, { key: 'ArrowDown' });
-      expect(screen.getByRole('button', { name: 'Editar servicio #0152' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Editar servicio #0151' })).toHaveFocus();
       fireEvent.keyDown(window, { key: 'ArrowRight' });
       expect(nextSlide).not.toHaveBeenCalled();
 

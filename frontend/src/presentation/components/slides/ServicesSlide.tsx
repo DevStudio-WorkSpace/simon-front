@@ -1,7 +1,13 @@
 'use client';
 
 import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { dayGroupLabel, dayGroupOf, todayKey } from '../../../lib/serviceDays';
+import {
+  dayGroupLabel,
+  dayGroupOf,
+  shortDateLabel,
+  timeToMinutes,
+  todayKey,
+} from '../../../lib/serviceDays';
 import { useScreenPlayerStore } from '../../../application/store/screenPlayerStore';
 import { ServiceEditor } from './ServiceEditor';
 import {
@@ -109,7 +115,7 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
   }, [metrics, services, serviceEdits, deletedServiceIds]);
 
   const today = todayKey();
-  // Primero los de hoy (por prioridad y hora), luego mañana y las fechas posteriores.
+  // Hoy primero; dentro de cada día, por hora. Los terminados quedan al final.
   const ordered = useMemo(
     () =>
       [...items].sort((a, b) => {
@@ -117,12 +123,14 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
           const group = dayGroupOf(item.serviceDate, today);
           return group === 'hoy' ? '' : group;
         };
-        const group = (item: ServiceItem) =>
-          item.state === 'terminado' ? 2 : item.priority === 'urgente' ? 0 : 1;
+        const finished = (item: ServiceItem) => Number(item.state === 'terminado');
+        const urgent = (item: ServiceItem) => Number(item.priority === 'urgente');
         return (
           day(a).localeCompare(day(b)) ||
-          group(a) - group(b) ||
-          a.time.padStart(5, '0').localeCompare(b.time.padStart(5, '0'))
+          finished(a) - finished(b) ||
+          timeToMinutes(a.time) - timeToMinutes(b.time) ||
+          urgent(b) - urgent(a) ||
+          a.orderNumber.localeCompare(b.orderNumber)
         );
       }),
     [items, today],
@@ -219,23 +227,25 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
       {/* Main Services Table */}
       <div className="flex flex-col overflow-hidden rounded-lg border border-slate-200">
         <div className="overflow-x-auto w-full">
-          <table className="w-full min-w-[680px] table-fixed border-collapse text-left [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:py-1.5 xl:[&_td]:px-3 xl:[&_td]:py-2 xl:[&_th]:px-3 xl:[&_th]:py-2">
+          <table className="w-full min-w-[760px] table-fixed border-collapse text-left [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:py-1.5 xl:[&_td]:px-3 xl:[&_td]:py-2 xl:[&_th]:px-3 xl:[&_th]:py-2">
             <colgroup>
+              <col className="w-[6%]" />
+              <col className="w-[11%]" />
               <col className="w-[7%]" />
+              <col className="w-[10%]" />
+              <col className="w-[11%]" />
               <col className="w-[12%]" />
-              <col className="w-[7%]" />
-              <col className="w-[12%]" />
-              <col className="w-[14%]" />
               <col />
-              <col className="w-[12%]" />
-              <col className="w-[14%]" />
+              <col className="w-[11%]" />
+              <col className="w-[11%]" />
               {editorEnabled && <col className="w-11 xl:w-16" />}
             </colgroup>
             <thead>
               <tr className="border-b border-slate-200 text-slate-500 text-xs font-bold xl:text-lg">
                 <th>N°</th>
-                <th>Prioridad</th>
+                <th>Día</th>
                 <th>Hora</th>
+                <th>Prioridad</th>
                 <th>Técnico</th>
                 <th>Cliente</th>
                 <th>Servicio</th>
@@ -279,7 +289,7 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
                   group !== 'hoy' && group !== previousGroup ? (
                     <tr key={`day-${group}`} className="bg-blue-50">
                       <td
-                        colSpan={editorEnabled ? 9 : 8}
+                        colSpan={editorEnabled ? 10 : 9}
                         className="px-2 py-1 text-left text-xs font-extrabold tracking-wide text-blue-800 xl:text-base"
                       >
                         {dayGroupLabel(group, today)}
@@ -303,6 +313,12 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
                       <td className="break-words font-mono font-bold text-slate-900">
                         {item.orderNumber}
                       </td>
+                      <td className="whitespace-nowrap font-semibold text-slate-700">
+                        {shortDateLabel(item.serviceDate, today)}
+                      </td>
+                      <td className="font-semibold tabular-nums text-slate-700">
+                        {item.time || '—'}
+                      </td>
                       <td className="font-bold">
                         {isUrgent ? (
                           <span className="text-red-600 font-extrabold">Urgente</span>
@@ -310,7 +326,6 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
                           <span className="text-slate-600">Programado</span>
                         )}
                       </td>
-                      <td className="font-semibold text-slate-700">{item.time}</td>
                       <td className="break-words font-bold text-slate-900">
                         {item.technicianName}
                       </td>
@@ -356,7 +371,7 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
               })}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={editorEnabled ? 9 : 8} className="text-center text-slate-600">
+                  <td colSpan={editorEnabled ? 10 : 9} className="text-center text-slate-600">
                     No hay servicios para mostrar.
                   </td>
                 </tr>

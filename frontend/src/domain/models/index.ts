@@ -53,6 +53,8 @@ export interface OnTimeRecord {
   position: number;
   technicianName: string;
   arrivalTime: string;
+  /** Fecha de la llegada en YYYY-MM-DD (hora Lima). Sin valor = hoy. */
+  arrivalDate?: string;
 }
 
 export interface WeeklyTardiness {

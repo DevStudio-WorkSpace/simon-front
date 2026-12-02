@@ -26,6 +26,51 @@ export function dayGroupOf(serviceDate: string | undefined, today: string): stri
   return serviceDate;
 }
 
+export interface DateParts {
+  /** Día de la semana, por ejemplo "Mié". */
+  weekday: string;
+  /** Número de día, por ejemplo "03". */
+  day: string;
+  /** Mes abreviado, por ejemplo "Dic". */
+  month: string;
+}
+
+/** Partes de una fecha para tablas: día de la semana, número de día y mes. */
+export function dateParts(serviceDate: string | undefined, today: string): DateParts {
+  const key = serviceDate || today;
+  const date = new Date(`${key}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return { weekday: key, day: '', month: '' };
+  const weekday = new Intl.DateTimeFormat('es-PE', {
+    weekday: 'short',
+    timeZone: SERVICE_TIME_ZONE,
+  })
+    .format(date)
+    .replace('.', '');
+  const month = new Intl.DateTimeFormat('es-PE', {
+    month: 'short',
+    timeZone: SERVICE_TIME_ZONE,
+  })
+    .format(date)
+    .replace('.', '');
+  const [, , day] = key.split('-');
+  const capitalize = (value: string) =>
+    value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
+  return { weekday: capitalize(weekday), day, month: capitalize(month) };
+}
+
+/** Etiqueta corta de día para tablas: "Mié 03 dic" (día de la semana, día y mes). */
+export function shortDateLabel(serviceDate: string | undefined, today: string): string {
+  const { weekday, day, month } = dateParts(serviceDate, today);
+  return `${weekday} ${day} ${month}`.trim();
+}
+
+/** Minutos desde medianoche para ordenar horas; vacías o inválidas quedan al final. */
+export function timeToMinutes(time: string): number {
+  const match = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(time.trim());
+  if (!match) return Number.MAX_SAFE_INTEGER;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
 /** Etiqueta de separador: HOY, MAÑANA o la fecha (por ejemplo "Vie 04/12"). */
 export function dayGroupLabel(group: string, today: string): string {
   if (group === 'hoy') return 'HOY';
