@@ -95,6 +95,7 @@ interface ScreenPlayerState {
   refreshData: () => Promise<void>;
   refreshDemoServices: () => Promise<void>;
   refreshAnnouncements: () => Promise<void>;
+  refreshPunctuality: () => Promise<void>;
   syncControl: (initial?: boolean) => Promise<void>;
 
   // Views & Duration Management
@@ -144,9 +145,22 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
     const presentTipos = new Set(remoteViews.map((view) => view.tipo));
     const missing = DEFAULT_VIEWS_CONFIG.filter((view) => !presentTipos.has(view.tipo));
     if (missing.length === 0) return remoteViews;
-    const maxOrder = remoteViews.reduce((max, view) => Math.max(max, view.order), 0);
-    const appended = missing.map((view, index) => ({ ...view, order: maxOrder + index + 1 }));
-    return [...remoteViews, ...appended];
+
+    const merged = [...remoteViews].sort((a, b) => a.order - b.order);
+    for (const view of missing) {
+      const defaultIndex = DEFAULT_VIEWS_CONFIG.findIndex((item) => item.tipo === view.tipo);
+      let insertAt = merged.length;
+      for (let i = defaultIndex - 1; i >= 0; i -= 1) {
+        const anchorTipo = DEFAULT_VIEWS_CONFIG[i].tipo;
+        const anchorIndex = merged.findIndex((item) => item.tipo === anchorTipo);
+        if (anchorIndex !== -1) {
+          insertAt = anchorIndex + 1;
+          break;
+        }
+      }
+      merged.splice(insertAt, 0, { ...view });
+    }
+    return merged.map((view, index) => ({ ...view, order: index + 1 }));
   }
 
   // Aplica el estado de control remoto sin volver a publicarlo.
@@ -334,6 +348,37 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
         set({ data: { ...data, announcements, announcement } });
       } catch (err: unknown) {
         console.error('Error refreshing announcements:', err);
+      }
+    },
+
+    refreshPunctuality: async () => {
+      const { screenCode, data } = get();
+      if (!data) return;
+      try {
+        const [punctuality, punctualityWeek, punctualityMonth] = await Promise.all([
+          screenRepository.getPunctuality(screenCode),
+          screenRepository.getPunctualityWeek(screenCode),
+          screenRepository.getPunctualityMonth(screenCode),
+        ]);
+        const current = get();
+        if (!current.data || current.screenCode !== screenCode) return;
+        if (
+          JSON.stringify(current.data.punctuality) === JSON.stringify(punctuality) &&
+          JSON.stringify(current.data.punctualityWeek) === JSON.stringify(punctualityWeek) &&
+          JSON.stringify(current.data.punctualityMonth) === JSON.stringify(punctualityMonth)
+        ) {
+          return;
+        }
+        set({
+          data: {
+            ...current.data,
+            punctuality,
+            punctualityWeek,
+            punctualityMonth,
+          },
+        });
+      } catch (err: unknown) {
+        console.error('Error refreshing punctuality:', err);
       }
     },
 

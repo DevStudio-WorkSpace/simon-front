@@ -8,6 +8,7 @@ import { AdminLogin } from '../../presentation/components/admin/AdminLogin';
 import { AnnouncementsEditor } from '../../presentation/components/admin/AnnouncementsEditor';
 import { ServicesEditor } from '../../presentation/components/admin/ServicesEditor';
 import { MusicControl } from '../../presentation/components/admin/MusicControl';
+import { PunctualityEditor } from '../../presentation/components/admin/PunctualityEditor';
 import {
   Tv,
   Play,
@@ -62,7 +63,7 @@ export default function AdminPage() {
   } = useScreenPlayerStore();
 
   const [activeTab, setActiveTab] = useState<
-    'control' | 'servicios' | 'anuncios' | 'meta' | 'actividades' | 'marquesina'
+    'control' | 'servicios' | 'puntualidad' | 'anuncios' | 'meta' | 'actividades' | 'marquesina'
   >('control');
   const [globalTimeInput, setGlobalTimeInput] = useState<number>(10);
   const [draggedViewId, setDraggedViewId] = useState<number | null>(null);
@@ -258,6 +259,17 @@ export default function AdminPage() {
           >
             <ClipboardList className="w-4 h-4" />
             <span>Servicios de hoy</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('puntualidad')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm transition-colors ${
+              activeTab === 'puntualidad'
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <Clock className="w-4 h-4" />
+            <span>Puntualidad</span>
           </button>
           <button
             onClick={() => setActiveTab('anuncios')}
@@ -473,7 +485,17 @@ export default function AdminPage() {
                         }`}
                       >
                         <span className="truncate">
-                          {idx + 1}. {v.title.split(' ')[0]}
+                          {idx + 1}.{' '}
+                          {{
+                            servicios: 'Servicios',
+                            puntualidad: 'Punt. hoy',
+                            puntualidad_semana: 'Punt. semana',
+                            puntualidad_mes: 'Punt. mes',
+                            ranking: 'Ranking',
+                            meta: 'Meta',
+                            anuncio: 'Anuncio',
+                            actividades: 'Actividades',
+                          }[v.tipo] ?? v.title}
                         </span>
                         {currentView?.id === v.id && (
                           <ArrowRight className="w-3.5 h-3.5 shrink-0 ml-1" />
@@ -777,6 +799,16 @@ export default function AdminPage() {
         {/* Tab Content: Servicios de hoy (vista 1, datos en Supabase) */}
         {activeTab === 'servicios' && (
           <ServicesEditor
+            onNotify={(message) => {
+              setNotification(message);
+              setTimeout(() => setNotification(null), 3000);
+            }}
+          />
+        )}
+
+        {/* Tab Content: Puntualidad (hoy, semana y mes) */}
+        {activeTab === 'puntualidad' && (
+          <PunctualityEditor
             onNotify={(message) => {
               setNotification(message);
               setTimeout(() => setNotification(null), 3000);

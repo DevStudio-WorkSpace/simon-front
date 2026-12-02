@@ -33,6 +33,7 @@ import { formatSimonDateTime } from '../../application/hooks/useCurrentDateTime'
 import { isSupabaseConfigured } from '../supabase/client';
 import { listAnnouncements } from '../supabase/announcementsApi';
 import { fetchServicesData } from '../supabase/servicesApi';
+import { getPunctualityPayload } from '../supabase/punctualityApi';
 
 const STORAGE_KEY = 'simon_mock_screen_data';
 
@@ -90,6 +91,7 @@ export class MockScreenRepository implements IScreenRepository {
   private readonly listenersByScreen = new Map<string, Set<ScreenStateListener>>();
   private readonly storageListener?: (event: StorageEvent) => void;
   private readonly serviceSourceVersions = new Map<string, string>();
+  private readonly punctualitySourceVersions = new Map<string, string>();
 
   constructor(
     private readonly loadServices: () => Promise<ServicesData> = defaultLoadServices,
@@ -228,9 +230,31 @@ export class MockScreenRepository implements IScreenRepository {
     }
   }
 
+  /** Lee puntualidad desde Supabase; si no hay fila, conserva mock/default actual. */
+  private async refreshPunctuality(screenCode: string): Promise<void> {
+    if (!isSupabaseConfigured) return;
+    try {
+      const payload = await getPunctualityPayload(screenCode);
+      if (!payload) return;
+      const version = JSON.stringify(payload);
+      if (this.punctualitySourceVersions.get(screenCode) === version) return;
+      const data = this.getData(screenCode);
+      this.punctualitySourceVersions.set(screenCode, version);
+      this.dataByScreen.set(screenCode, {
+        ...data,
+        punctuality: clone(payload.punctuality),
+        punctualityWeek: clone(payload.punctualityWeek),
+        punctualityMonth: clone(payload.punctualityMonth),
+      });
+    } catch (err) {
+      console.error('No se pudo cargar la puntualidad desde Supabase', err);
+    }
+  }
+
   async getAllScreenData(screenCode: string): Promise<ScreenAllData> {
     await this.getServices(screenCode);
     await this.refreshAnnouncements(screenCode);
+    await this.refreshPunctuality(screenCode);
     return this.sanitize(this.getData(screenCode));
   }
 
@@ -258,14 +282,17 @@ export class MockScreenRepository implements IScreenRepository {
   }
 
   async getPunctuality(screenCode: string): Promise<PunctualityData> {
+    await this.refreshPunctuality(screenCode);
     return clone(this.getData(screenCode).punctuality);
   }
 
   async getPunctualityWeek(screenCode: string): Promise<PunctualityPeriodData> {
+    await this.refreshPunctuality(screenCode);
     return clone(this.getData(screenCode).punctualityWeek);
   }
 
   async getPunctualityMonth(screenCode: string): Promise<PunctualityPeriodData> {
+    await this.refreshPunctuality(screenCode);
     return clone(this.getData(screenCode).punctualityMonth);
   }
 

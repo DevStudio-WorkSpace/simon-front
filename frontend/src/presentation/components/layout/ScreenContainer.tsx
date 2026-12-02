@@ -28,6 +28,7 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
     showTicker,
     refreshDemoServices,
     refreshAnnouncements,
+    refreshPunctuality,
     syncControl,
   } = useScreenPlayerStore(
     useShallow((state) => ({
@@ -39,6 +40,7 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
       showTicker: selectCurrentView(state).tipo !== 'actividades',
       refreshDemoServices: state.refreshDemoServices,
       refreshAnnouncements: state.refreshAnnouncements,
+      refreshPunctuality: state.refreshPunctuality,
       syncControl: state.syncControl,
     })),
   );
@@ -109,15 +111,30 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
     };
     announcementTimer = setTimeout(pollAnnouncements, 5000);
 
+    let punctualityTimer: ReturnType<typeof setTimeout> | undefined;
+    const pollPunctuality = async () => {
+      await refreshPunctuality();
+      if (!stopped) punctualityTimer = setTimeout(pollPunctuality, 5000);
+    };
+    punctualityTimer = setTimeout(pollPunctuality, 5000);
+
     return () => {
       stopped = true;
       unsubscribeRotation();
       clearTimeout(rotationTimer);
       clearTimeout(pollTimer);
       clearTimeout(announcementTimer);
+      clearTimeout(punctualityTimer);
       clearTimeout(controlTimer);
     };
-  }, [initialize, tick, refreshDemoServices, refreshAnnouncements, syncControl]);
+  }, [
+    initialize,
+    tick,
+    refreshDemoServices,
+    refreshAnnouncements,
+    refreshPunctuality,
+    syncControl,
+  ]);
 
   return (
     <>
