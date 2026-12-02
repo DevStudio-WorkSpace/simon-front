@@ -58,6 +58,7 @@ export default function AdminPage() {
     getCurrentView,
     data,
     syncControl,
+    initialize,
     theme,
     setTheme,
   } = useScreenPlayerStore();
@@ -81,12 +82,12 @@ export default function AdminPage() {
     setIsAuthChecked(true);
   }, [checkAuth]);
 
-  // Carga el estado de la TV desde Supabase y lo relee cada 2 s (incluye cambios hechos desde la TV).
+  // Carga datos y control de la TV desde Supabase y relee control cada 2 s.
   useEffect(() => {
-    void syncControl(true);
+    void initialize('TV-SALA-01');
     const timer = setInterval(() => void syncControl(), 2000);
     return () => clearInterval(timer);
-  }, [syncControl]);
+  }, [initialize, syncControl]);
 
   // Set initial global time input once on mount from stored views
   useEffect(() => {

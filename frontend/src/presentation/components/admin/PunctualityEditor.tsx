@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus, Save, Trash2 } from 'lucide-react';
 import type {
   PunctualityData,
@@ -101,6 +101,7 @@ const labelClass = 'block text-xs font-bold uppercase tracking-wide text-slate-5
 
 export function PunctualityEditor({ onNotify }: PunctualityEditorProps) {
   const storeData = useScreenPlayerStore((s) => s.data);
+  const screenCode = useScreenPlayerStore((s) => s.screenCode);
   const refreshPunctuality = useScreenPlayerStore((s) => s.refreshPunctuality);
   const [tab, setTab] = useState<Tab>('hoy');
   const [loading, setLoading] = useState(true);
@@ -109,26 +110,32 @@ export function PunctualityEditor({ onNotify }: PunctualityEditorProps) {
   const [today, setToday] = useState<PunctualityData | null>(null);
   const [week, setWeek] = useState<PunctualityPeriodData | null>(null);
   const [month, setMonth] = useState<PunctualityPeriodData | null>(null);
+  const hasLoadedRef = useRef(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const payload = isSupabaseConfigured ? await getPunctualityPayload('TV-SALA-01') : null;
-      const source = payload ?? storeData;
-      if (source) {
-        setToday(structuredClone(source.punctuality));
-        setWeek(recalcPeriod(structuredClone(source.punctualityWeek)));
-        setMonth(recalcPeriod(structuredClone(source.punctualityMonth)));
-        setError(null);
-      } else {
-        setError('No se pudieron cargar los datos de puntualidad.');
+  const load = useCallback(
+    async (force = false) => {
+      if (hasLoadedRef.current && !force) return;
+      setLoading(true);
+      try {
+        const payload = isSupabaseConfigured ? await getPunctualityPayload(screenCode) : null;
+        const source = payload ?? storeData;
+        if (source) {
+          setToday(structuredClone(source.punctuality));
+          setWeek(recalcPeriod(structuredClone(source.punctualityWeek)));
+          setMonth(recalcPeriod(structuredClone(source.punctualityMonth)));
+          setError(null);
+          hasLoadedRef.current = true;
+        } else if (force) {
+          setError('No se pudieron cargar los datos de puntualidad.');
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'No se pudo cargar la puntualidad');
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo cargar la puntualidad');
-    } finally {
-      setLoading(false);
-    }
-  }, [storeData]);
+    },
+    [screenCode, storeData],
+  );
 
   useEffect(() => {
     void load();
@@ -165,7 +172,7 @@ export function PunctualityEditor({ onNotify }: PunctualityEditorProps) {
         punctualityMonth: cleanPeriod(month),
       };
       if (isSupabaseConfigured) {
-        await savePunctualityPayload('TV-SALA-01', payload);
+        await savePunctualityPayload(screenCode, payload);
       }
       useScreenPlayerStore.setState((state) =>
         state.data
