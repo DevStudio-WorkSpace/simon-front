@@ -1,14 +1,25 @@
 // Fechas de servicios en zona horaria de Lima (YYYY-MM-DD).
 export const SERVICE_TIME_ZONE = 'America/Lima';
 
+// Los formateadores de Intl son costosos de crear: se reutilizan entre renders.
+const dayKeyFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: SERVICE_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+const weekdayFormatter = new Intl.DateTimeFormat('es-PE', {
+  weekday: 'short',
+  timeZone: SERVICE_TIME_ZONE,
+});
+const monthFormatter = new Intl.DateTimeFormat('es-PE', {
+  month: 'short',
+  timeZone: SERVICE_TIME_ZONE,
+});
+
 /** Fecha de hoy en Lima como YYYY-MM-DD. */
 export function todayKey(now: Date = new Date()): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: SERVICE_TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(now);
+  const parts = dayKeyFormatter.formatToParts(now);
   const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
@@ -40,18 +51,8 @@ export function dateParts(serviceDate: string | undefined, today: string): DateP
   const key = serviceDate || today;
   const date = new Date(`${key}T12:00:00Z`);
   if (Number.isNaN(date.getTime())) return { weekday: key, day: '', month: '' };
-  const weekday = new Intl.DateTimeFormat('es-PE', {
-    weekday: 'short',
-    timeZone: SERVICE_TIME_ZONE,
-  })
-    .format(date)
-    .replace('.', '');
-  const month = new Intl.DateTimeFormat('es-PE', {
-    month: 'short',
-    timeZone: SERVICE_TIME_ZONE,
-  })
-    .format(date)
-    .replace('.', '');
+  const weekday = weekdayFormatter.format(date).replace('.', '');
+  const month = monthFormatter.format(date).replace('.', '');
   const [, , day] = key.split('-');
   const capitalize = (value: string) =>
     value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
@@ -76,10 +77,7 @@ export function dayGroupLabel(group: string, today: string): string {
   if (group === 'hoy') return 'HOY';
   if (group === addDays(today, 1)) return 'MAÑANA';
   const date = new Date(`${group}T12:00:00Z`);
-  const weekday = new Intl.DateTimeFormat('es-PE', {
-    weekday: 'short',
-    timeZone: SERVICE_TIME_ZONE,
-  }).format(date);
+  const weekday = weekdayFormatter.format(date);
   const [, month, day] = group.split('-');
   return `${weekday.replace('.', '')} ${day}/${month}`.toUpperCase();
 }
