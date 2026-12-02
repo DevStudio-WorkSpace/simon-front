@@ -1,5 +1,10 @@
 import { create } from 'zustand';
-import { ScreenAllData, SlideViewConfig, DEFAULT_VIEWS_CONFIG } from '../../domain/models';
+import {
+  ScreenAllData,
+  SlideViewConfig,
+  SlideViewType,
+  DEFAULT_VIEWS_CONFIG,
+} from '../../domain/models';
 import { ScreenRepositoryFactory } from '../../infrastructure/repositories/ScreenRepositoryFactory';
 import { isSupabaseConfigured } from '../../infrastructure/supabase/client';
 import {
@@ -144,23 +149,50 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
   function mergeMissingDefaultViews(remoteViews: SlideViewConfig[]): SlideViewConfig[] {
     const presentTipos = new Set(remoteViews.map((view) => view.tipo));
     const missing = DEFAULT_VIEWS_CONFIG.filter((view) => !presentTipos.has(view.tipo));
-    if (missing.length === 0) return remoteViews;
+    let merged = [...remoteViews].sort((a, b) => a.order - b.order);
 
-    const merged = [...remoteViews].sort((a, b) => a.order - b.order);
-    for (const view of missing) {
-      const defaultIndex = DEFAULT_VIEWS_CONFIG.findIndex((item) => item.tipo === view.tipo);
-      let insertAt = merged.length;
-      for (let i = defaultIndex - 1; i >= 0; i -= 1) {
-        const anchorTipo = DEFAULT_VIEWS_CONFIG[i].tipo;
-        const anchorIndex = merged.findIndex((item) => item.tipo === anchorTipo);
-        if (anchorIndex !== -1) {
-          insertAt = anchorIndex + 1;
-          break;
+    if (missing.length > 0) {
+      for (const view of missing) {
+        const defaultIndex = DEFAULT_VIEWS_CONFIG.findIndex((item) => item.tipo === view.tipo);
+        let insertAt = merged.length;
+        for (let i = defaultIndex - 1; i >= 0; i -= 1) {
+          const anchorTipo = DEFAULT_VIEWS_CONFIG[i].tipo;
+          const anchorIndex = merged.findIndex((item) => item.tipo === anchorTipo);
+          if (anchorIndex !== -1) {
+            insertAt = anchorIndex + 1;
+            break;
+          }
         }
+        merged.splice(insertAt, 0, { ...view });
       }
-      merged.splice(insertAt, 0, { ...view });
     }
-    return merged.map((view, index) => ({ ...view, order: index + 1 }));
+
+    // Garantiza el orden solicitado: hoy -> semana -> mes, consecutivos.
+    const punctualityOrder: SlideViewType[] = [
+      'puntualidad',
+      'puntualidad_semana',
+      'puntualidad_mes',
+    ];
+    const group = punctualityOrder
+      .map((tipo) => merged.find((view) => view.tipo === tipo))
+      .filter((view): view is SlideViewConfig => Boolean(view));
+    if (group.length > 1) {
+      const firstIndex = merged.findIndex((view) => punctualityOrder.includes(view.tipo));
+      merged = merged.filter((view) => !punctualityOrder.includes(view.tipo));
+      merged.splice(firstIndex, 0, ...group);
+    }
+
+    const original = [...remoteViews].sort((a, b) => a.order - b.order);
+    const normalized = merged.map((view, index) => ({ ...view, order: index + 1 }));
+    const changed =
+      normalized.length !== original.length ||
+      normalized.some(
+        (view, index) =>
+          view.id !== original[index]?.id ||
+          view.order !== original[index]?.order ||
+          view.tipo !== original[index]?.tipo,
+      );
+    return changed ? normalized : remoteViews;
   }
 
   // Aplica el estado de control remoto sin volver a publicarlo.
