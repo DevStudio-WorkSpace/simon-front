@@ -90,82 +90,81 @@ export function MusicControl() {
   };
 
   return (
-    <div className="glass-panel neumorph-shadow rounded-2xl p-6 border border-slate-200 space-y-4">
-      <div className="flex items-center justify-between gap-4">
-        <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-          <Music className="w-5 h-5 text-[#E6007E]" />
-          <span>Música de fondo de la TV</span>
-        </h2>
-        <span
-          className={`text-xs font-bold px-2.5 py-1 rounded-full ${
-            !loaded
-              ? 'bg-slate-100 text-slate-500'
+    <div className="glass-panel neumorph-shadow rounded-xl p-4 border border-slate-200 space-y-3 h-full flex flex-col justify-between">
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+            <Music className="w-4 h-4 text-[#E6007E]" />
+            <span>Música de fondo</span>
+          </h2>
+          <span
+            className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
+              !loaded
+                ? 'bg-slate-100 text-slate-500'
+                : !playlistId
+                  ? 'bg-slate-100 text-slate-600'
+                  : isPlaying
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : 'bg-amber-100 text-amber-800'
+            }`}
+          >
+            {!loaded
+              ? 'Cargando…'
               : !playlistId
-                ? 'bg-slate-100 text-slate-600'
+                ? 'Sin playlist'
                 : isPlaying
-                  ? 'bg-emerald-100 text-emerald-800'
-                  : 'bg-amber-100 text-amber-800'
-          }`}
-        >
-          {!loaded
-            ? 'Cargando…'
-            : !playlistId
-              ? 'Sin playlist'
-              : isPlaying
-                ? 'Sonando'
-                : 'En pausa'}
-        </span>
-      </div>
-
-      <p className="text-sm text-slate-500">
-        La TV no tiene música propia: solo suena la playlist que cargues aquí.
-        {playlistId && (
-          <span className="block font-mono text-xs text-slate-700 mt-1">
-            Playlist actual: {playlistId}
+                  ? 'Sonando'
+                  : 'En pausa'}
           </span>
+        </div>
+
+        {playlistId && (
+          <p className="font-mono text-[11px] text-slate-500 truncate">Playlist: {playlistId}</p>
         )}
-      </p>
 
-      <div className="flex flex-col sm:flex-row gap-3 max-w-2xl">
-        <input
-          type="text"
-          value={playlistInput}
-          onChange={(e) => setPlaylistInput(e.target.value)}
-          placeholder="Link o ID de la playlist de YouTube (vacío para quitar la música)"
-          className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold"
-        />
-        <button
-          onClick={() => void savePlaylist()}
-          className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-700 text-white font-bold text-sm"
-        >
-          Guardar playlist
-        </button>
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={playlistInput}
+            onChange={(e) => setPlaylistInput(e.target.value)}
+            placeholder="Link o ID de playlist de YouTube"
+            className="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium"
+          />
+          <button
+            onClick={() => void savePlaylist()}
+            className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-white font-medium text-xs shrink-0"
+          >
+            Guardar
+          </button>
+        </div>
       </div>
 
-      <div className="flex flex-wrap gap-3">
-        <button
-          onClick={() => void togglePlaying()}
-          disabled={!playlistId}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E6007E] hover:bg-[#C9006E] disabled:opacity-50 text-white font-bold text-sm shadow"
-        >
-          {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-          {isPlaying ? 'Pausar música' : 'Reproducir música'}
-        </button>
-        <button
-          onClick={() => void skip()}
-          disabled={!playlistId}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 disabled:opacity-50 text-slate-800 font-bold text-sm"
-        >
-          <SkipForward className="w-4 h-4" /> Siguiente canción
-        </button>
-      </div>
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => void togglePlaying()}
+            disabled={!playlistId}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E6007E] hover:bg-[#C9006E] disabled:opacity-50 text-white font-semibold text-xs"
+          >
+            {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+            {isPlaying ? 'Pausar' : 'Reproducir'}
+          </button>
+          <button
+            onClick={() => void skip()}
+            disabled={!playlistId}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-700 font-medium text-xs"
+          >
+            <SkipForward className="w-3.5 h-3.5" /> Siguiente
+          </button>
+        </div>
 
-      {error && (
-        <p role="alert" className="text-sm font-semibold text-red-600">
-          {error}
-        </p>
-      )}
-      {!error && message && <p className="text-sm font-semibold text-emerald-700">{message}</p>}
+        {error && (
+          <p role="alert" className="text-xs font-semibold text-red-600">
+            {error}
+          </p>
+        )}
+        {!error && message && <p className="text-xs font-semibold text-emerald-700">{message}</p>}
+      </div>
     </div>
   );
 }

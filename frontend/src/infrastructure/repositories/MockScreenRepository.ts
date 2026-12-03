@@ -54,7 +54,6 @@ function clone<T>(value: T): T {
 }
 
 function defaultFetchAnnouncements(): Promise<AnnouncementData[]> {
-  if (!isSupabaseConfigured) return Promise.resolve([]);
   return listAnnouncements();
 }
 
@@ -66,19 +65,7 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
-const EMPTY_SERVICES: ServicesData = {
-  metrics: {
-    totalToday: 0,
-    urgentCount: 0,
-    inProgressCount: 0,
-    unassignedCount: 0,
-    pendingFollowupCount: 0,
-  },
-  items: [],
-};
-
 function defaultLoadServices(): Promise<ServicesData> {
-  if (!isSupabaseConfigured) return Promise.resolve(EMPTY_SERVICES);
   return fetchServicesData();
 }
 
