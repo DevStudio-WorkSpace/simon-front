@@ -1,97 +1,5 @@
 import type { PunctualityPeriodData } from '../../../domain/models';
-
-function clampPercent(value: number) {
-  return Math.max(0, Math.min(100, Math.round(value)));
-}
-
-function DonutChart({
-  value,
-  label,
-  color,
-  trackColor = '#e2e8f0',
-  size = 132,
-  stroke = 14,
-}: {
-  value: number;
-  label: string;
-  color: string;
-  trackColor?: string;
-  size?: number;
-  stroke?: number;
-}) {
-  const pct = clampPercent(value);
-  const radius = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const offset = circumference - (pct / 100) * circumference;
-
-  return (
-    <div className="flex flex-col items-center gap-1">
-      <div className="relative" style={{ width: size, height: size }}>
-        <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
-          <circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            fill="none"
-            stroke={trackColor}
-            strokeWidth={stroke}
-          />
-          <circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            fill="none"
-            stroke={color}
-            strokeWidth={stroke}
-            strokeLinecap="round"
-            strokeDasharray={circumference}
-            strokeDashoffset={offset}
-          />
-        </svg>
-        <div className="absolute inset-0 grid place-items-center">
-          <div className="text-center leading-none">
-            <strong className="block text-2xl font-black text-slate-900 xl:text-4xl">{pct}%</strong>
-          </div>
-        </div>
-      </div>
-      <span className="text-xs font-bold uppercase tracking-wide text-slate-500 xl:text-sm">
-        {label}
-      </span>
-    </div>
-  );
-}
-
-function SplitBar({ onTime, tardy, absent }: { onTime: number; tardy: number; absent: number }) {
-  const total = Math.max(1, onTime + tardy + absent);
-  const onTimePct = (onTime / total) * 100;
-  const tardyPct = (tardy / total) * 100;
-  const absentPct = (absent / total) * 100;
-
-  return (
-    <div>
-      <div
-        className="flex h-5 w-full overflow-hidden rounded-full bg-slate-200 xl:h-7"
-        role="img"
-        aria-label={`A tiempo ${onTime}, tardanzas ${tardy}, ausencias ${absent}`}
-      >
-        <div className="bg-emerald-500" style={{ width: `${onTimePct}%` }} />
-        <div className="bg-amber-400" style={{ width: `${tardyPct}%` }} />
-        <div className="bg-rose-400" style={{ width: `${absentPct}%` }} />
-      </div>
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-slate-600 xl:text-sm">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> A tiempo: {onTime}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-amber-400" /> Tardanzas: {tardy}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-rose-400" /> Ausencias: {absent}
-        </span>
-      </div>
-    </div>
-  );
-}
+import { clampPercent, DonutChart, SplitBar } from './PunctualityCharts';
 
 export function PunctualityPeriodSlide({ data }: { data: PunctualityPeriodData }) {
   const { summary, people, trend } = data;
@@ -112,7 +20,7 @@ export function PunctualityPeriodSlide({ data }: { data: PunctualityPeriodData }
 
   return (
     <section className="grid w-full gap-2.5 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] xl:gap-5">
-      <div className="rounded-lg bg-slate-100/75 p-3 xl:p-5">
+      <div className="flex flex-col rounded-lg bg-slate-100/75 p-3 xl:p-5">
         <div className="mb-2 flex items-end justify-between gap-2">
           <div>
             <h2 className="text-lg font-extrabold xl:text-3xl">Detalle por técnico</h2>
@@ -126,9 +34,17 @@ export function PunctualityPeriodSlide({ data }: { data: PunctualityPeriodData }
         </div>
 
         {sortedPeople.length > 0 ? (
-          <div className="overflow-hidden rounded-md border border-slate-200/70 bg-white/60">
-            <table className="w-full border-collapse text-sm xl:text-lg">
+          <div className="flex-1 overflow-hidden rounded-md border border-slate-200/70 bg-white/60">
+            <table className="h-full w-full table-fixed border-collapse text-sm leading-snug xl:text-lg">
               <caption className="sr-only">Puntualidad y asistencia por técnico</caption>
+              <colgroup>
+                <col className="w-[38%]" />
+                <col className="w-[12%]" />
+                <col className="w-[10%]" />
+                <col className="w-[10%]" />
+                <col className="w-[15%]" />
+                <col className="w-[15%]" />
+              </colgroup>
               <thead>
                 <tr className="bg-slate-50/80 text-left text-[11px] uppercase tracking-wide text-slate-500 xl:text-sm">
                   <th scope="col" className="px-2 py-2">
@@ -157,22 +73,22 @@ export function PunctualityPeriodSlide({ data }: { data: PunctualityPeriodData }
                     key={person.technicianName}
                     className="border-t border-slate-200/60 even:bg-white/70"
                   >
-                    <td className="max-w-0 break-words px-2 py-1.5 font-bold text-slate-800 xl:py-2">
+                    <td className="break-words px-2 py-2 font-bold leading-snug text-slate-800 xl:py-2.5">
                       {person.technicianName}
                     </td>
-                    <td className="px-2 py-1.5 text-center tabular-nums text-emerald-700 xl:py-2">
+                    <td className="px-1 py-2 text-center tabular-nums text-emerald-700 xl:py-2.5">
                       {person.onTimeDays}
                     </td>
-                    <td className="px-2 py-1.5 text-center tabular-nums text-amber-700 xl:py-2">
+                    <td className="px-1 py-2 text-center tabular-nums text-amber-700 xl:py-2.5">
                       {person.tardyDays}
                     </td>
-                    <td className="px-2 py-1.5 text-center tabular-nums text-rose-600 xl:py-2">
+                    <td className="px-1 py-2 text-center tabular-nums text-rose-600 xl:py-2.5">
                       {person.absentDays}
                     </td>
-                    <td className="px-2 py-1.5 text-right tabular-nums font-semibold text-slate-700 xl:py-2">
+                    <td className="px-1 py-2 text-right tabular-nums font-semibold text-slate-700 xl:py-2.5">
                       {clampPercent(person.attendanceRate)}%
                     </td>
-                    <td className="px-2 py-1.5 text-right tabular-nums font-semibold text-slate-700 xl:py-2">
+                    <td className="px-2 py-2 text-right tabular-nums font-semibold text-slate-700 xl:py-2.5">
                       {clampPercent(person.punctualityRate)}%
                     </td>
                   </tr>

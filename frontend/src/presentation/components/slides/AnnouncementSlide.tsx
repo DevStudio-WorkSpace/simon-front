@@ -31,27 +31,27 @@ export function AnnouncementSlide({ announcements }: AnnouncementSlideProps) {
     );
   }
   return (
-    <article className="mx-auto my-2 flex min-h-[320px] w-full flex-1 flex-col justify-between gap-4 rounded-r-xl border-l-4 border-blue-600 bg-blue-50/90 p-5 sm:px-7 sm:py-5 xl:gap-8 xl:px-12 xl:py-8">
-      <div className="flex items-center justify-between gap-4 text-blue-700">
-        <span className="rounded-full bg-blue-100 px-3 py-0.5 text-xs font-semibold xl:text-lg">
+    <article className="mx-auto my-2 flex min-h-[320px] w-full flex-1 flex-col justify-between gap-5 rounded-r-2xl border-l-4 border-blue-600 bg-blue-50/90 p-5 sm:p-7 xl:gap-7 xl:p-10 2xl:p-12">
+      <div className="flex items-center justify-between gap-3 text-blue-700">
+        <span className="rounded-full bg-blue-100 px-3.5 py-1 text-xs font-semibold xl:px-5 xl:py-1.5 xl:text-xl">
           {announcement.timeTag}
         </span>
         <span
-          className="grid h-9 w-9 place-items-center rounded-full bg-blue-100 text-lg font-extrabold tabular-nums xl:h-14 xl:w-14 xl:text-2xl"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-100 text-lg font-extrabold tabular-nums xl:h-16 xl:w-16 xl:text-3xl"
           aria-label="Segundos para el siguiente anuncio"
         >
           {remaining}
         </span>
       </div>
-      <div className="max-w-4xl space-y-3 xl:space-y-4">
-        <h2 className="max-w-[23ch] break-words text-3xl leading-tight font-extrabold md:text-4xl xl:text-6xl">
+      <div className="max-w-5xl space-y-4 xl:space-y-5 2xl:space-y-6">
+        <h2 className="max-w-[30ch] break-words text-2xl leading-snug font-extrabold tracking-tight sm:text-3xl md:text-4xl xl:text-5xl xl:leading-[1.2] 2xl:text-6xl 2xl:leading-snug">
           {announcement.title}
         </h2>
-        <p className="max-w-[42ch] break-words text-base text-slate-600 md:text-xl xl:text-3xl">
+        <p className="max-w-[65ch] break-words text-base leading-relaxed text-slate-600 md:text-lg xl:text-2xl 2xl:text-3xl">
           {announcement.description}
         </p>
       </div>
-      <p className="border-t border-blue-100 pt-2.5 text-sm font-bold text-blue-700 md:text-base xl:pt-4 xl:text-2xl">
+      <p className="border-t border-blue-100 pt-3 text-sm font-bold leading-relaxed text-blue-700 md:text-base xl:pt-5 xl:text-xl 2xl:text-2xl">
         Guías: {announcement.responsibleGuides.join(', ')}
       </p>
     </article>
