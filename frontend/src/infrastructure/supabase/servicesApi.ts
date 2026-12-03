@@ -5,11 +5,68 @@ import type {
   ServiceState,
   ServicesData,
 } from '../../domain/models';
-import { getSupabase } from './client';
+import { mockServices, mockServicesMetrics } from '../mocks/services.mock';
+import { getSupabase, isSupabaseConfigured } from './client';
 import { dayGroupOf, todayKey } from '../../lib/serviceDays';
 
 const TABLE = 'services';
 const BOARD_TABLE = 'service_board';
+const LOCAL_SERVICES_KEY = 'simon-local-services';
+const LOCAL_FOLLOWUP_KEY = 'simon-local-services-followup';
+
+let memoryServices: ServiceItem[] | null = null;
+let memoryFollowup: number | null = null;
+
+function readLocalServices(): ServiceItem[] {
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = window.localStorage.getItem(LOCAL_SERVICES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed)) return parsed as ServiceItem[];
+      }
+    } catch {
+      // Fallback a memoria / mock si localStorage no está disponible.
+    }
+  }
+  if (memoryServices) return memoryServices;
+  return mockServices.map((item) => ({ ...item }));
+}
+
+function writeLocalServices(items: ServiceItem[]): void {
+  memoryServices = items;
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(LOCAL_SERVICES_KEY, JSON.stringify(items));
+  } catch {
+    // Sin localStorage los cambios siguen en memoria.
+  }
+}
+
+function readLocalFollowup(): number {
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = window.localStorage.getItem(LOCAL_FOLLOWUP_KEY);
+      if (raw !== null) {
+        const parsed = Number.parseInt(raw, 10);
+        if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+      }
+    } catch {
+      // Fallback a memoria / mock.
+    }
+  }
+  return memoryFollowup ?? mockServicesMetrics.pendingFollowupCount;
+}
+
+function writeLocalFollowup(count: number): void {
+  memoryFollowup = count;
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(LOCAL_FOLLOWUP_KEY, String(count));
+  } catch {
+    // Sin localStorage el contador sigue en memoria.
+  }
+}
 
 interface ServiceRow {
   id: string;
@@ -68,12 +125,16 @@ function toRow(item: ServiceItem): ServiceRow {
 
 /** Todos los servicios de la base (incluye cerrados/anulados, para el admin). */
 export async function listServices(): Promise<ServiceItem[]> {
+  if (!isSupabaseConfigured) {
+    return readLocalServices().sort((a, b) => a.orderNumber.localeCompare(b.orderNumber));
+  }
   const { data, error } = await getSupabase().from(TABLE).select('*').order('order_number');
   if (error) throw new Error(error.message);
   return (data as ServiceRow[]).map(toModel);
 }
 
 export async function getPendingFollowup(): Promise<number> {
+  if (!isSupabaseConfigured) return readLocalFollowup();
   const { data, error } = await getSupabase()
     .from(BOARD_TABLE)
     .select('pending_followup_count')
@@ -84,6 +145,10 @@ export async function getPendingFollowup(): Promise<number> {
 }
 
 export async function savePendingFollowup(count: number): Promise<void> {
+  if (!isSupabaseConfigured) {
+    writeLocalFollowup(count);
+    return;
+  }
   const { error } = await getSupabase()
     .from(BOARD_TABLE)
     .upsert({ id: 1, pending_followup_count: count });
@@ -91,11 +156,25 @@ export async function savePendingFollowup(count: number): Promise<void> {
 }
 
 export async function saveService(item: ServiceItem): Promise<void> {
+  if (!isSupabaseConfigured) {
+    const current = readLocalServices();
+    const normalized: ServiceItem = { ...item, serviceDate: item.serviceDate ?? todayKey() };
+    const exists = current.some((entry) => entry.id === normalized.id);
+    const next = exists
+      ? current.map((entry) => (entry.id === normalized.id ? normalized : entry))
+      : [...current, normalized];
+    writeLocalServices(next);
+    return;
+  }
   const { error } = await getSupabase().from(TABLE).upsert(toRow(item));
   if (error) throw new Error(error.message);
 }
 
 export async function deleteService(id: string): Promise<void> {
+  if (!isSupabaseConfigured) {
+    writeLocalServices(readLocalServices().filter((entry) => entry.id !== id));
+    return;
+  }
   const { error } = await getSupabase().from(TABLE).delete().eq('id', id);
   if (error) throw new Error(error.message);
 }

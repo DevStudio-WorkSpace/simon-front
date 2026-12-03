@@ -1,7 +1,7 @@
 'use client';
 
 import React, { Fragment, useCallback, useEffect, useState } from 'react';
-import { Pencil, Plus } from 'lucide-react';
+import { AlertTriangle, ClipboardList, Pencil, Plus, UserX, Wrench } from 'lucide-react';
 import type { ServiceItem } from '../../../domain/models';
 import {
   deleteService,
@@ -18,6 +18,14 @@ import { dayGroupLabel, dayGroupOf, todayKey } from '../../../lib/serviceDays';
 interface ServicesEditorProps {
   onNotify: (message: string) => void;
 }
+
+const stateBadgeClasses: Record<string, string> = {
+  scheduled: 'bg-blue-50 text-blue-700 border-blue-200',
+  neutral: 'bg-slate-100 text-slate-600 border-slate-200',
+  waiting: 'bg-amber-50 text-amber-800 border-amber-200',
+  unassigned: 'bg-red-50 text-red-700 border-red-200',
+  success: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+};
 
 export function ServicesEditor({ onNotify }: ServicesEditorProps) {
   const [items, setItems] = useState<ServiceItem[]>([]);
@@ -41,11 +49,6 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
   }, []);
 
   useEffect(() => {
-    if (!isSupabaseConfigured) {
-      setLoading(false);
-      setError('Falta configurar Supabase (NEXT_PUBLIC_SUPABASE_URL / ANON_KEY).');
-      return;
-    }
     void reload();
   }, [reload]);
 
@@ -96,138 +99,270 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
     (a, b) => dayOf(a).localeCompare(dayOf(b)) || a.time.localeCompare(b.time),
   );
 
+  const activeToday = items.filter(
+    (item) => !item.closed && !item.cancelled && dayGroupOf(item.serviceDate, today) === 'hoy',
+  );
+  const urgentCount = activeToday.filter((item) => item.priority === 'urgente').length;
+  const inProgressCount = activeToday.filter((item) => item.state === 'atendiendo').length;
+  const unassignedCount = activeToday.filter((item) => item.state === 'sin_tecnico').length;
+  const futureCount = items.filter(
+    (item) => !item.closed && !item.cancelled && dayGroupOf(item.serviceDate, today) !== 'hoy',
+  ).length;
+
   return (
-    <div className="glass-panel neumorph-shadow rounded-2xl p-6 border border-slate-200 space-y-5">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-black text-slate-900">Servicios de hoy (vista 1)</h2>
-          <p className="text-sm text-slate-500">
-            Mismo formulario que en la TV. Los cambios se guardan en Supabase y la pantalla los
-            muestra en unos segundos.
-          </p>
+    <div className="space-y-4">
+      {/* Franja superior KPIs (sin borde, mismo estilo que Control de TV y Asistencia) */}
+      <div className="py-1 space-y-3">
+        <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500 flex items-center gap-2">
+            <ClipboardList className="w-3.5 h-3.5 text-[#E6007E]" />
+            <span>Resumen de servicios</span>
+            <span className="text-slate-300">·</span>
+            <span className="text-slate-700 normal-case font-medium">Hoy</span>
+          </h2>
         </div>
-        <button
-          onClick={() => setEditing({ service: newService(items), creating: true })}
-          className="shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#E6007E] hover:bg-[#C9006E] text-white font-bold text-sm shadow transition-all active:scale-95"
-        >
-          <Plus className="w-4 h-4" /> Nuevo servicio
-        </button>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-0 lg:divide-x divide-slate-200/80">
+          <div className="lg:pr-5 flex items-center gap-3 min-w-0">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-50 border border-slate-200/80 text-[#E6007E]">
+              <ClipboardList className="w-4 h-4" />
+            </span>
+            <div className="min-w-0">
+              <span className="text-[11px] text-slate-400 uppercase font-medium block">
+                Servicios hoy
+              </span>
+              <p className="text-base sm:text-lg font-semibold text-slate-900 leading-tight tabular-nums">
+                {activeToday.length}
+              </p>
+              <span className="text-xs text-slate-500 block">
+                {futureCount > 0 ? `+${futureCount} próximos` : 'Vigentes del día'}
+              </span>
+            </div>
+          </div>
+
+          <div className="lg:px-5 flex items-center gap-3 min-w-0">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-50 border border-slate-200/80 text-red-600">
+              <AlertTriangle className="w-4 h-4" />
+            </span>
+            <div className="min-w-0">
+              <span className="text-[11px] text-slate-400 uppercase font-medium block">
+                Urgentes
+              </span>
+              <p
+                className={`text-base sm:text-lg font-semibold leading-tight tabular-nums ${
+                  urgentCount > 0 ? 'text-red-600' : 'text-slate-900'
+                }`}
+              >
+                {urgentCount}
+              </p>
+              <span className="text-xs text-slate-500 block">Prioridad alta</span>
+            </div>
+          </div>
+
+          <div className="lg:px-5 flex items-center gap-3 min-w-0">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-50 border border-slate-200/80 text-blue-600">
+              <Wrench className="w-4 h-4" />
+            </span>
+            <div className="min-w-0">
+              <span className="text-[11px] text-slate-400 uppercase font-medium block">
+                Atendiendo
+              </span>
+              <p className="text-base sm:text-lg font-semibold text-blue-700 leading-tight tabular-nums">
+                {inProgressCount}
+              </p>
+              <span className="text-xs text-slate-500 block">En curso ahora</span>
+            </div>
+          </div>
+
+          <div className="lg:pl-5 flex items-center gap-3 min-w-0">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-50 border border-slate-200/80 text-amber-600">
+              <UserX className="w-4 h-4" />
+            </span>
+            <div className="min-w-0">
+              <span className="text-[11px] text-slate-400 uppercase font-medium block">
+                Sin técnico
+              </span>
+              <p
+                className={`text-base sm:text-lg font-semibold leading-tight tabular-nums ${
+                  unassignedCount > 0 ? 'text-amber-600' : 'text-slate-900'
+                }`}
+              >
+                {unassignedCount}
+              </p>
+              <span className="text-xs text-slate-500 block">Por asignar</span>
+            </div>
+          </div>
+        </div>
       </div>
 
-      {error && (
-        <p role="alert" className="text-sm font-semibold text-red-600">
-          {error}
-        </p>
-      )}
+      <div className="glass-panel neumorph-shadow rounded-xl p-5 border border-slate-200 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">Servicios de hoy</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {isSupabaseConfigured
+                ? 'Mismo formulario que en la TV. Los cambios se guardan en Supabase y la pantalla los muestra en unos segundos.'
+                : 'Modo local (sin Supabase): los cambios se guardan en este navegador y la TV los refleja en unos segundos.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setEditing({ service: newService(items), creating: true })}
+            className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E6007E] hover:bg-[#C9006E] text-white font-semibold text-xs transition-all active:scale-95"
+          >
+            <Plus className="w-3.5 h-3.5" /> Nuevo servicio
+          </button>
+        </div>
 
-      <div className="flex flex-wrap items-end gap-3 max-w-md">
-        <label className="block">
-          <span className="text-xs uppercase font-bold text-slate-500">
-            Clientes por llamar (seguimiento)
-          </span>
-          <input
-            type="number"
-            min={0}
-            value={followup}
-            onChange={(e) => setFollowup(e.target.value)}
-            className="mt-1 w-32 px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-bold font-mono"
-          />
-        </label>
-        <button
-          onClick={() => void saveFollowup()}
-          className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-700 text-white font-bold text-sm"
-        >
-          Guardar contador
-        </button>
-      </div>
+        {error && (
+          <p role="alert" className="text-xs font-medium text-red-600">
+            {error}
+          </p>
+        )}
 
-      {loading ? (
-        <p className="text-sm text-slate-500">Cargando servicios…</p>
-      ) : sorted.length === 0 ? (
-        <p className="text-sm text-slate-500">No hay servicios. Creá el primero.</p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs uppercase text-slate-500">
-                <th className="py-2 pr-3">Nº</th>
-                <th className="py-2 pr-3">Día</th>
-                <th className="py-2 pr-3">Hora</th>
-                <th className="py-2 pr-3">Prioridad</th>
-                <th className="py-2 pr-3">Técnico</th>
-                <th className="py-2 pr-3">Cliente</th>
-                <th className="py-2 pr-3">Servicio</th>
-                <th className="py-2 pr-3">Estado</th>
-                <th className="py-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {sorted.map((item, index) => {
-                const group = dayGroupOf(item.serviceDate, today);
-                const previous = sorted[index - 1];
-                const previousGroup = previous
-                  ? dayGroupOf(previous.serviceDate, today)
-                  : undefined;
-                return (
-                  <Fragment key={item.id}>
-                    {group !== 'hoy' && group !== previousGroup && (
-                      <tr className="bg-blue-50">
-                        <td
-                          colSpan={8}
-                          className="py-1 pr-3 text-xs font-extrabold tracking-wide text-blue-800"
-                        >
+        {/* Seguimiento compacto */}
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-slate-50/90 border border-slate-200">
+          <div>
+            <span className="text-xs font-semibold text-slate-800 block">
+              Clientes por llamar (seguimiento)
+            </span>
+            <span className="text-[11px] text-slate-500">
+              Contador visible en el KPI superior de la vista de servicios
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              min={0}
+              aria-label="Clientes por llamar"
+              value={followup}
+              onChange={(e) => setFollowup(e.target.value)}
+              className="w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold font-mono text-center text-slate-900"
+            />
+            <button
+              type="button"
+              onClick={() => void saveFollowup()}
+              className="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-white font-medium text-xs transition-all active:scale-95"
+            >
+              Guardar
+            </button>
+          </div>
+        </div>
+
+        {loading ? (
+          <p className="text-sm text-slate-500">Cargando servicios…</p>
+        ) : sorted.length === 0 ? (
+          <p className="text-sm text-slate-500 py-4 text-center">
+            No hay servicios. Creá el primero.
+          </p>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50/90 border-b border-slate-200">
+                <tr className="text-left text-[11px] uppercase tracking-wide font-medium text-slate-500">
+                  <th className="px-3.5 py-2.5">Nº</th>
+                  <th className="px-3.5 py-2.5">Día</th>
+                  <th className="px-3.5 py-2.5">Hora</th>
+                  <th className="px-3.5 py-2.5">Prioridad</th>
+                  <th className="px-3.5 py-2.5">Técnico</th>
+                  <th className="px-3.5 py-2.5">Cliente</th>
+                  <th className="px-3.5 py-2.5">Servicio</th>
+                  <th className="px-3.5 py-2.5">Estado</th>
+                  <th className="px-3.5 py-2.5 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200/80">
+                {sorted.map((item, index) => {
+                  const group = dayGroupOf(item.serviceDate, today);
+                  const previous = sorted[index - 1];
+                  const previousGroup = previous
+                    ? dayGroupOf(previous.serviceDate, today)
+                    : undefined;
+                  const stateMeta = stateVariantMap[item.state];
+                  return (
+                    <Fragment key={item.id}>
+                      {group !== 'hoy' && group !== previousGroup && (
+                        <tr className="bg-slate-50/70">
+                          <td
+                            colSpan={9}
+                            className="px-3.5 py-1.5 text-[11px] font-semibold tracking-wide text-slate-500"
+                          >
+                            {dayGroupLabel(group, today)}
+                          </td>
+                        </tr>
+                      )}
+                      <tr className="hover:bg-slate-50/70 transition-colors align-middle">
+                        <td className="px-3.5 py-2.5 font-mono text-xs text-slate-400 whitespace-nowrap">
+                          {item.orderNumber}
+                        </td>
+                        <td className="px-3.5 py-2.5 text-xs text-slate-500 whitespace-nowrap">
                           {dayGroupLabel(group, today)}
                         </td>
-                      </tr>
-                    )}
-                    <tr className="border-t border-slate-200">
-                      <td className="py-2 pr-3 text-xs text-slate-500">
-                        {dayGroupLabel(group, today)}
-                      </td>
-                      <td className="py-2 pr-3 font-mono font-bold">{item.orderNumber}</td>
-                      <td className="py-2 pr-3 tabular-nums">{item.time || '—'}</td>
-                      <td className="py-2 pr-3">
-                        {item.priority === 'urgente' ? 'Urgente' : 'Programado'}
-                      </td>
-                      <td className="py-2 pr-3 font-semibold">{item.technicianName || '—'}</td>
-                      <td className="py-2 pr-3">{item.clientName}</td>
-                      <td className="py-2 pr-3">{item.serviceDescription}</td>
-                      <td className="py-2 pr-3">
-                        {stateVariantMap[item.state].label}
-                        {(item.closed || item.cancelled) && (
-                          <span className="ml-2 text-xs text-slate-500">
-                            {item.cancelled ? '(anulado)' : '(cerrado)'}
+                        <td className="px-3.5 py-2.5 font-mono text-xs tabular-nums text-slate-700 whitespace-nowrap">
+                          {item.time || '—'}
+                        </td>
+                        <td className="px-3.5 py-2.5 whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${
+                              item.priority === 'urgente'
+                                ? 'bg-red-50 text-red-700 border-red-200'
+                                : 'bg-slate-100 text-slate-600 border-slate-200'
+                            }`}
+                          >
+                            {item.priority === 'urgente' ? 'Urgente' : 'Programado'}
                           </span>
-                        )}
-                      </td>
-                      <td className="py-2 text-right">
-                        <button
-                          onClick={() => setEditing({ service: item, creating: false })}
-                          title="Editar"
-                          className="p-2 rounded-lg bg-blue-700 text-white hover:bg-blue-800"
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+                        </td>
+                        <td className="px-3.5 py-2.5 font-medium text-slate-900 whitespace-nowrap">
+                          {item.technicianName || '—'}
+                        </td>
+                        <td className="px-3.5 py-2.5 text-slate-700">{item.clientName}</td>
+                        <td className="px-3.5 py-2.5 text-slate-600">{item.serviceDescription}</td>
+                        <td className="px-3.5 py-2.5 whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${
+                              stateBadgeClasses[stateMeta.variant] ??
+                              'bg-slate-100 text-slate-600 border-slate-200'
+                            }`}
+                          >
+                            {stateMeta.label}
+                          </span>
+                          {(item.closed || item.cancelled) && (
+                            <span className="ml-1.5 text-xs text-slate-400">
+                              {item.cancelled ? '(anulado)' : '(cerrado)'}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3.5 py-2.5 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => setEditing({ service: item, creating: false })}
+                            title="Editar"
+                            aria-label={`Editar ${item.orderNumber}`}
+                            className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
 
-      {editing && (
-        <ServiceEditor
-          service={editing.service}
-          creating={editing.creating}
-          states={stateVariantMap}
-          onCancel={() => setEditing(null)}
-          onDelete={editing.creating ? undefined : () => void remove(editing.service.id)}
-          onSave={(service) => void save(service)}
-        />
-      )}
+        {editing && (
+          <ServiceEditor
+            service={editing.service}
+            creating={editing.creating}
+            states={stateVariantMap}
+            onCancel={() => setEditing(null)}
+            onDelete={editing.creating ? undefined : () => void remove(editing.service.id)}
+            onSave={(service) => void save(service)}
+          />
+        )}
+      </div>
     </div>
   );
 }

@@ -1,10 +1,20 @@
 import { create } from 'zustand';
 import {
+  InternalActivitiesData,
+  MonthlyGoalData,
+  PunctualityData,
   ScreenAllData,
+  ScreenTickerItem,
   SlideViewConfig,
   SlideViewType,
   DEFAULT_VIEWS_CONFIG,
 } from '../../domain/models';
+import {
+  mockActivities,
+  mockGoal,
+  mockPunctuality,
+  mockTickerItems,
+} from '../../infrastructure/mocks';
 import { ScreenRepositoryFactory } from '../../infrastructure/repositories/ScreenRepositoryFactory';
 import { isSupabaseConfigured } from '../../infrastructure/supabase/client';
 import {
@@ -14,16 +24,61 @@ import {
 } from '../../infrastructure/supabase/screenControlApi';
 import { saveScreenTheme } from '../../infrastructure/supabase/screenThemeApi';
 import {
+  clearStoredPunctuality,
+  PUNCTUALITY_STORAGE_KEY,
+  readStoredPunctuality,
+  storePunctuality,
+} from '../../lib/punctualityStorage';
+import {
   normalizeScreenTheme,
   readStoredScreenTheme,
   SCREEN_THEME_STORAGE_KEY,
   storeScreenTheme,
   type ScreenTheme,
 } from '../../lib/screenTheme';
+import {
+  readStoredTickerItems,
+  storeTickerItems,
+  TICKER_STORAGE_KEY,
+} from '../../lib/tickerStorage';
+import { GOAL_STORAGE_KEY, readStoredGoal, storeGoal } from '../../lib/goalStorage';
+import {
+  ACTIVITIES_STORAGE_KEY,
+  readStoredActivities,
+  storeActivities,
+} from '../../lib/activitiesStorage';
 
 const screenRepository = ScreenRepositoryFactory.getRepository();
+const SCREEN_CONTROL_STORAGE_KEY = 'simon-screen-control';
 
-// Mientras se aplica un cambio que llegó de Supabase no se vuelve a publicar.
+function readStoredControl(): ScreenControlState | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(SCREEN_CONTROL_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ScreenControlState>;
+    if (typeof parsed.isPaused !== 'boolean' || !Array.isArray(parsed.viewsConfig)) return null;
+    return {
+      isPaused: parsed.isPaused,
+      currentViewId: typeof parsed.currentViewId === 'number' ? parsed.currentViewId : null,
+      viewsConfig: parsed.viewsConfig,
+      theme: normalizeScreenTheme(parsed.theme) ?? undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function storeLocalControl(control: ScreenControlState): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SCREEN_CONTROL_STORAGE_KEY, JSON.stringify(control));
+  } catch {
+    // Sin localStorage el control sigue funcionando en memoria.
+  }
+}
+
+// Mientras se aplica un cambio que llegó de Supabase o de otra pestaña no se vuelve a publicar.
 let applyingRemote = false;
 // Tras publicar, ignoramos lecturas que podrían ser anteriores a nuestra escritura.
 let lastPublishedAt = 0;
@@ -32,14 +87,19 @@ const REMOTE_GUARD_MS = 4000;
 let controlLoaded = false;
 
 function publishControl(state: ScreenPlayerState) {
-  if (!isSupabaseConfigured || !controlLoaded || applyingRemote) return;
+  if (!controlLoaded || applyingRemote) return;
   lastPublishedAt = Date.now();
-  saveScreenControl(state.screenCode, {
+  const payload: ScreenControlState = {
     isPaused: state.isPaused,
     currentViewId: selectCurrentView(state).id,
     viewsConfig: state.viewsConfig,
     theme: state.theme,
-  }).catch((err: unknown) => console.error('No se pudo publicar el control de pantalla', err));
+  };
+  storeLocalControl(payload);
+  if (!isSupabaseConfigured) return;
+  saveScreenControl(state.screenCode, payload).catch((err: unknown) =>
+    console.error('No se pudo publicar el control de pantalla', err),
+  );
 }
 
 // El tema viaja por una fila oculta de music_control para que la TV lo reciba
@@ -94,6 +154,11 @@ interface ScreenPlayerState {
   setPause: (paused: boolean) => void;
   setEditingServices: (editing: boolean) => void;
   setTheme: (theme: ScreenTheme) => void;
+  updatePunctuality: (punctuality: PunctualityData) => void;
+  resetPunctuality: () => void;
+  updateTickerItems: (items: ScreenTickerItem[]) => void;
+  updateGoal: (goal: MonthlyGoalData) => void;
+  updateActivities: (activities: InternalActivitiesData) => void;
   goToSlide: (index: number) => void;
   goToViewId: (id: number) => void;
   tick: () => void;
@@ -269,10 +334,22 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
       try {
         updatePlayback({ isLoading: true, screenCode: code });
         const initialData = await screenRepository.getAllScreenData(code);
+        const isLocalMode = process.env.NEXT_PUBLIC_DATA_SOURCE !== 'api';
+        const storedPunctuality = !isSupabaseConfigured ? readStoredPunctuality() : null;
+        const storedTicker = isLocalMode ? readStoredTickerItems() : null;
+        const storedGoal = isLocalMode ? readStoredGoal() : null;
+        const storedActivities = isLocalMode ? readStoredActivities() : null;
+        const mergedData = {
+          ...initialData,
+          ...(storedPunctuality ? { punctuality: storedPunctuality } : {}),
+          ...(storedTicker ? { tickerItems: storedTicker.filter((item) => item.active) } : {}),
+          ...(storedGoal ? { goal: storedGoal } : {}),
+          ...(storedActivities ? { activities: storedActivities } : {}),
+        };
 
         updatePlayback(
           {
-            data: initialData,
+            data: mergedData,
             isLoading: false,
             error: null,
           },
@@ -321,6 +398,46 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
       if (theme === get().theme) return;
       storeScreenTheme(theme);
       set({ theme });
+    },
+
+    updatePunctuality: (punctuality) => {
+      storePunctuality(punctuality);
+      const current = get().data;
+      if (current) {
+        set({ data: { ...current, punctuality } });
+      }
+    },
+
+    resetPunctuality: () => {
+      clearStoredPunctuality();
+      const current = get().data;
+      if (current) {
+        set({ data: { ...current, punctuality: mockPunctuality } });
+      }
+    },
+
+    updateTickerItems: (items) => {
+      storeTickerItems(items);
+      const current = get().data;
+      if (current) {
+        set({ data: { ...current, tickerItems: items.filter((item) => item.active) } });
+      }
+    },
+
+    updateGoal: (goal) => {
+      storeGoal(goal);
+      const current = get().data;
+      if (current) {
+        set({ data: { ...current, goal } });
+      }
+    },
+
+    updateActivities: (activities) => {
+      storeActivities(activities);
+      const current = get().data;
+      if (current) {
+        set({ data: { ...current, activities } });
+      }
     },
 
     goToSlide: (index: number) => {
@@ -387,11 +504,13 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
       const { screenCode, data } = get();
       if (!data) return;
       try {
-        const [punctuality, punctualityWeek, punctualityMonth] = await Promise.all([
+        const [remotePunctuality, punctualityWeek, punctualityMonth] = await Promise.all([
           screenRepository.getPunctuality(screenCode),
           screenRepository.getPunctualityWeek(screenCode),
           screenRepository.getPunctualityMonth(screenCode),
         ]);
+        const punctuality =
+          (!isSupabaseConfigured ? readStoredPunctuality() : null) ?? remotePunctuality;
         const current = get();
         if (!current.data || current.screenCode !== screenCode) return;
         if (
@@ -416,6 +535,10 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
 
     syncControl: async (initial = false) => {
       if (!isSupabaseConfigured) {
+        if (initial || Date.now() - lastPublishedAt >= REMOTE_GUARD_MS) {
+          const local = readStoredControl();
+          if (local) applyRemoteControl(local);
+        }
         if (initial) controlLoaded = true;
         return;
       }
@@ -551,17 +674,55 @@ useScreenPlayerStore.subscribe((state, previous) => {
   if (themeChanged) publishTheme(state);
 });
 
-// El admin cambia el tema en otra pestaña: se aplica aquí sin volver a publicarlo.
+// El admin cambia el control, tema o asistencia en otra pestaña: se aplica aquí sin volver a publicarlo.
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
-    if (event.key !== SCREEN_THEME_STORAGE_KEY) return;
-    const theme = normalizeScreenTheme(event.newValue);
-    if (!theme || theme === useScreenPlayerStore.getState().theme) return;
-    applyingRemote = true;
-    try {
-      useScreenPlayerStore.setState({ theme });
-    } finally {
-      applyingRemote = false;
+    if (event.key === SCREEN_CONTROL_STORAGE_KEY) {
+      void useScreenPlayerStore.getState().syncControl(true);
+      return;
+    }
+
+    if (event.key === SCREEN_THEME_STORAGE_KEY) {
+      const theme = normalizeScreenTheme(event.newValue);
+      if (!theme || theme === useScreenPlayerStore.getState().theme) return;
+      applyingRemote = true;
+      try {
+        useScreenPlayerStore.setState({ theme });
+      } finally {
+        applyingRemote = false;
+      }
+      return;
+    }
+
+    if (event.key === PUNCTUALITY_STORAGE_KEY) {
+      const current = useScreenPlayerStore.getState().data;
+      if (!current) return;
+      const nextPunctuality = readStoredPunctuality() ?? mockPunctuality;
+      useScreenPlayerStore.setState({ data: { ...current, punctuality: nextPunctuality } });
+      return;
+    }
+
+    if (event.key === TICKER_STORAGE_KEY) {
+      const current = useScreenPlayerStore.getState().data;
+      if (!current) return;
+      const nextTicker = (readStoredTickerItems() ?? mockTickerItems).filter((item) => item.active);
+      useScreenPlayerStore.setState({ data: { ...current, tickerItems: nextTicker } });
+      return;
+    }
+
+    if (event.key === GOAL_STORAGE_KEY) {
+      const current = useScreenPlayerStore.getState().data;
+      if (!current) return;
+      const nextGoal = readStoredGoal() ?? mockGoal;
+      useScreenPlayerStore.setState({ data: { ...current, goal: nextGoal } });
+      return;
+    }
+
+    if (event.key === ACTIVITIES_STORAGE_KEY) {
+      const current = useScreenPlayerStore.getState().data;
+      if (!current) return;
+      const nextActivities = readStoredActivities() ?? mockActivities;
+      useScreenPlayerStore.setState({ data: { ...current, activities: nextActivities } });
     }
   });
 }

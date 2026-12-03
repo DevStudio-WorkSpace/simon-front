@@ -7,7 +7,7 @@
   --background: #ffffff;
   --foreground: #0f172a;
   --card-bg: #ffffff;
-  --card-border: rgba(226, 232, 240, 0.8);
+  --card-border: #cbd5e1;
   --brand-magenta: #e6007e;
   --brand-magenta-glow: rgba(230, 0, 126, 0.15);
 }
@@ -38,11 +38,9 @@ body {
   border: 1px solid var(--card-border);
 }
 
-/* Subtle neumorphism shadow */
+/* Subtle card shadow */
 .neumorph-shadow {
-  box-shadow:
-    0 4px 14px 0 rgba(0, 0, 0, 0.04),
-    0 1px 3px 0 rgba(0, 0, 0, 0.02);
+  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.03);
 }
 
 /* Ambient gradient mesh background */
@@ -365,9 +363,7 @@ html[data-screen-theme='dark'] .even\:bg-white\/70:nth-child(even) {
 }
 
 html[data-screen-theme='dark'] .neumorph-shadow {
-  box-shadow:
-    0 4px 18px 0 rgba(0, 0, 0, 0.35),
-    0 1px 3px 0 rgba(0, 0, 0, 0.25);
+  box-shadow: 0 1px 4px 0 rgba(0, 0, 0, 0.16);
 }
 
 /* Formularios del editor de servicios en la TV */
