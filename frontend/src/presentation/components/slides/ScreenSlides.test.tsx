@@ -23,7 +23,7 @@ import { AnnouncementSlide } from './AnnouncementSlide';
 import { ServicesSlide } from './ServicesSlide';
 import { ServiceEditor } from './ServiceEditor';
 import { PunctualitySlide } from './PunctualitySlide';
-import { dateParts, shortDateLabel, todayKey } from '../../../lib/serviceDays';
+import { addDays, shortDateLabel, todayKey } from '../../../lib/serviceDays';
 
 function stubDialog() {
   const prototype = HTMLDialogElement.prototype;
@@ -101,21 +101,30 @@ describe('Vistas de TV', () => {
     expect(rows[1]).toHaveTextContent(shortDateLabel(today, today));
   });
 
-  it('ordena las llegadas por hora y muestra el día de la semana y el mes', () => {
+  it('muestra solo las llegadas de hoy, ordenadas por hora, sin historial de días anteriores', () => {
     const today = todayKey();
     const punctuality = {
       ...mockPunctuality,
       onTimeList: [
-        { position: 3, technicianName: 'Último', arrivalTime: '9:10' },
-        { position: 1, technicianName: 'Primero', arrivalTime: '8:40' },
-        { position: 2, technicianName: 'Medio', arrivalTime: '8:55' },
+        { position: 3, technicianName: 'Último', arrivalTime: '9:10', arrivalDate: today },
+        {
+          position: 1,
+          technicianName: 'Ayer',
+          arrivalTime: '7:30',
+          arrivalDate: addDays(today, -1),
+        },
+        { position: 2, technicianName: 'Medio', arrivalTime: '8:55', arrivalDate: today },
+        { position: 4, technicianName: 'Primero', arrivalTime: '8:40', arrivalDate: today },
       ],
     };
     render(<PunctualitySlide data={punctuality} />);
 
     const table = within(screen.getByRole('table'));
-    for (const name of ['Día', 'Fecha', 'Mes', 'Hora']) {
+    for (const name of ['N°', 'Técnico', 'Hora']) {
       expect(table.getByRole('columnheader', { name })).toBeInTheDocument();
+    }
+    for (const name of ['Día', 'Fecha', 'Mes']) {
+      expect(table.queryByRole('columnheader', { name })).not.toBeInTheDocument();
     }
     const rows = table.getAllByRole('row').slice(1);
     expect(rows).toHaveLength(3);
@@ -129,10 +138,8 @@ describe('Vistas de TV', () => {
       '2',
       '3',
     ]);
-    const { weekday, day, month } = dateParts(today, today);
-    expect(rows[0].querySelector('td:nth-child(3)')?.textContent).toBe(weekday);
-    expect(rows[0].querySelector('td:nth-child(4)')?.textContent).toBe(day);
-    expect(rows[0].querySelector('td:nth-child(5)')?.textContent).toBe(month);
+    expect(screen.queryByText('Tardanzas del equipo por semana')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Racha más larga/)).not.toBeInTheDocument();
   });
 
   it('recorre las filas con abajo y arriba sin cambiar de vista al editar', () => {

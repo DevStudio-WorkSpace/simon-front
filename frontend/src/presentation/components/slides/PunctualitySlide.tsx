@@ -1,5 +1,5 @@
 import type { PunctualityData } from '../../../domain/models';
-import { dateParts, timeToMinutes, todayKey } from '../../../lib/serviceDays';
+import { timeToMinutes, todayKey } from '../../../lib/serviceDays';
 
 const positions = [
   'bg-amber-100 text-amber-900',
@@ -7,12 +7,12 @@ const positions = [
   'bg-orange-100 text-orange-900',
 ];
 
+/** Vista "Puntualidad de hoy": solo datos de hoy, sin historial de días o semanas anteriores. */
 export function PunctualitySlide({ data }: { data: PunctualityData }) {
-  const weeks = data.weeklyTardinessHistory.slice(-3);
-  const maxTardiness = Math.max(1, ...weeks.map((week) => week.count));
   const today = todayKey();
-  // Orden por hora de llegada; el puesto mostrado siempre va de 1 a N.
-  const onTimeRows = [...data.onTimeList]
+  // Solo llegadas de hoy (un registro sin fecha se considera de hoy), por hora de llegada.
+  const onTimeRows = data.onTimeList
+    .filter((record) => !record.arrivalDate || record.arrivalDate === today)
     .sort(
       (a, b) =>
         timeToMinutes(a.arrivalTime) - timeToMinutes(b.arrivalTime) || a.position - b.position,
@@ -20,79 +20,60 @@ export function PunctualitySlide({ data }: { data: PunctualityData }) {
     .map((record, index) => ({ ...record, position: index + 1 }));
 
   return (
-    <section className="grid w-full gap-2.5 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] xl:gap-5">
-      <div className="rounded-lg bg-slate-100/75 p-3 xl:p-5">
-        <h2 className="mb-2 text-lg font-extrabold xl:text-3xl">Llegaron a tiempo</h2>
+    <section className="grid w-full gap-4 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] xl:gap-8">
+      <div className="rounded-lg bg-slate-100/75 p-4 xl:p-6">
+        <h2 className="mb-3 text-lg font-extrabold xl:mb-4 xl:text-3xl">Llegaron a tiempo</h2>
         <table className="w-full border-collapse text-sm xl:text-xl">
           <caption className="sr-only">
-            Técnicos que llegaron a tiempo, ordenados por hora de llegada
+            Técnicos que llegaron a tiempo hoy, ordenados por hora de llegada
           </caption>
           <thead>
             <tr className="text-left text-[11px] uppercase tracking-wide text-slate-500 xl:text-sm">
-              <th scope="col" className="w-6 pb-1 pl-2 xl:w-8">
+              <th scope="col" className="w-8 pb-2 pl-2 xl:w-10">
                 N°
               </th>
-              <th scope="col" className="pb-1">
+              <th scope="col" className="pb-2">
                 Técnico
               </th>
-              <th scope="col" className="pb-1">
-                Día
-              </th>
-              <th scope="col" className="pb-1">
-                Fecha
-              </th>
-              <th scope="col" className="pb-1">
-                Mes
-              </th>
-              <th scope="col" className="pb-1 pr-2 text-right">
+              <th scope="col" className="pb-2 pr-2 text-right">
                 Hora
               </th>
             </tr>
           </thead>
           <tbody>
-            {onTimeRows.map(({ position, technicianName, arrivalTime, arrivalDate }) => {
-              const { weekday, day, month } = dateParts(arrivalDate, today);
-              return (
-                <tr key={`${technicianName}-${arrivalTime}`} className="even:bg-white/70">
-                  <td className="py-1.5 pl-2 xl:py-2">
-                    <span
-                      className={`grid h-5 w-5 place-items-center rounded-full text-xs font-bold xl:h-8 xl:w-8 xl:text-lg ${positions[position - 1] ?? 'bg-slate-200 text-slate-700'}`}
-                    >
-                      {position}
-                    </span>
-                  </td>
-                  <td className="max-w-0 break-words py-1.5 pr-2 font-bold xl:py-2">
-                    {technicianName}
-                  </td>
-                  <td className="whitespace-nowrap py-1.5 pr-2 text-slate-600 xl:py-2">
-                    {weekday}
-                  </td>
-                  <td className="whitespace-nowrap py-1.5 pr-2 text-slate-600 xl:py-2">{day}</td>
-                  <td className="whitespace-nowrap py-1.5 pr-2 text-slate-600 xl:py-2">{month}</td>
-                  <td className="whitespace-nowrap py-1.5 pr-2 text-right tabular-nums text-slate-600 xl:py-2">
-                    <time>{arrivalTime}</time>
-                  </td>
-                </tr>
-              );
-            })}
+            {onTimeRows.map(({ position, technicianName, arrivalTime }) => (
+              <tr key={`${technicianName}-${arrivalTime}`} className="even:bg-white/70">
+                <td className="py-2 pl-2 xl:py-3">
+                  <span
+                    className={`grid h-6 w-6 place-items-center rounded-full text-xs font-bold xl:h-9 xl:w-9 xl:text-lg ${positions[position - 1] ?? 'bg-slate-200 text-slate-700'}`}
+                  >
+                    {position}
+                  </span>
+                </td>
+                <td className="break-words py-2 pr-3 font-bold xl:py-3">{technicianName}</td>
+                <td className="whitespace-nowrap py-2 pr-2 text-right tabular-nums text-slate-600 xl:py-3">
+                  <time>{arrivalTime}</time>
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
-        {!data.onTimeList.length && (
-          <p className="text-sm text-slate-600">Aún no hay llegadas a tiempo registradas.</p>
+        {!onTimeRows.length && (
+          <p className="text-sm text-slate-600">Aún no hay llegadas a tiempo registradas hoy.</p>
         )}
       </div>
 
-      <div className="flex flex-col gap-2.5 xl:gap-4">
-        <div className="grid grid-cols-2 gap-2.5 xl:gap-4">
-          <div className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800 xl:px-5 xl:py-4">
+      <div className="flex flex-col gap-4 xl:gap-6">
+        <div className="grid grid-cols-2 gap-4 xl:gap-6">
+          <div className="rounded-lg bg-emerald-50 px-4 py-3 text-emerald-800 xl:px-6 xl:py-5">
             <h2 className="text-sm font-bold xl:text-xl">A tiempo hoy</h2>
-            <strong className="block text-[28px] leading-tight xl:text-5xl">
+            <strong className="mt-1 block text-[28px] leading-tight xl:text-5xl">
               {data.onTimeCount} de {data.totalTeamCount}
             </strong>
           </div>
-          <div className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900 xl:px-5 xl:py-4">
+          <div className="rounded-lg bg-amber-50 px-4 py-3 text-amber-900 xl:px-6 xl:py-5">
             <h2 className="text-sm font-bold xl:text-xl">Tardanzas hoy</h2>
-            <div className="flex flex-wrap items-baseline gap-x-2">
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <strong className="text-[28px] leading-tight xl:text-5xl">
                 {data.tardinessCountToday}
               </strong>
@@ -101,42 +82,14 @@ export function PunctualitySlide({ data }: { data: PunctualityData }) {
           </div>
         </div>
 
-        <div className="min-w-0 px-2 xl:px-4">
-          <h2 className="text-base font-extrabold xl:text-2xl">Tardanzas del equipo por semana</h2>
-          <div className="mt-3 flex items-end justify-between gap-2 xl:mt-4 xl:gap-4">
-            {weeks.map((week, index) => (
-              <div key={week.weekLabel} className="min-w-0 flex-1 text-center">
-                <div className="flex h-32 flex-col items-center justify-end xl:h-44">
-                  <strong className="mb-0.5 text-base xl:text-2xl">{week.count}</strong>
-                  <div
-                    className={`w-10 rounded-t-sm xl:w-20 ${week.isCurrentWeek ? 'bg-emerald-700' : index === 0 ? 'bg-slate-300' : 'bg-blue-200'}`}
-                    style={{ height: `${Math.max(3, (week.count / maxTardiness) * 72)}%` }}
-                  />
-                </div>
-                <div className="mt-1 text-xs font-bold xl:text-lg">{week.weekLabel}</div>
-                <div className="min-h-4 text-[11px] text-slate-600 xl:text-base">
-                  {week.isCurrentWeek ? 'esta semana' : index === 0 ? 'marcha blanca' : ''}
-                </div>
-              </div>
-            ))}
-            {data.anonymousTardinessBadge > 0 && (
-              <span
-                className="mb-8 shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-sm font-bold text-slate-600 xl:text-xl"
-                aria-label={`${data.anonymousTardinessBadge} llegadas tarde`}
-              >
-                +{data.anonymousTardinessBadge}
-              </span>
-            )}
-          </div>
-          {!weeks.length && <p className="text-sm text-slate-600">Aún no hay historial semanal.</p>}
-        </div>
-        <p className="rounded-md bg-emerald-50 px-3 py-1.5 text-center text-sm font-bold text-emerald-800 xl:py-2 xl:text-xl">
-          Racha más larga: {data.longestStreak.technicianName} ·{' '}
-          {data.longestStreak.consecutiveDays} días puntual
-        </p>
+        {data.anonymousTardinessBadge > 0 && (
+          <p className="text-sm font-bold text-slate-600 xl:text-xl">
+            {data.anonymousTardinessBadge} llegadas tarde hoy
+          </p>
+        )}
       </div>
 
-      <p className="rounded-md bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-900 md:col-span-2 xl:py-2.5 xl:text-lg">
+      <p className="rounded-md bg-amber-50 px-4 py-2 text-sm font-medium text-amber-900 md:col-span-2 xl:py-3 xl:text-lg">
         <strong>Por mejorar:</strong> {data.tardinessCountToday} tardanzas hoy. Meta de mañana:{' '}
         {data.improvementNotice.targetTardiness} · Entrada {data.improvementNotice.entryTime}{' '}
         (tolerancia {data.improvementNotice.toleranceTime})
