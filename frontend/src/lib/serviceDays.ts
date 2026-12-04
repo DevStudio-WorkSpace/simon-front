@@ -65,6 +65,12 @@ export function shortDateLabel(serviceDate: string | undefined, today: string): 
   return `${weekday} ${day} ${month}`.trim();
 }
 
+/** Fecha corta sin nombre del día para la TV: "03 Dic". */
+export function dayMonthLabel(serviceDate: string | undefined, today: string): string {
+  const { weekday, day, month } = dateParts(serviceDate, today);
+  return day || month ? `${day} ${month}`.trim() : weekday;
+}
+
 /** Minutos desde medianoche para ordenar horas; vacías o inválidas quedan al final. */
 export function timeToMinutes(time: string): number {
   const match = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(time.trim());

@@ -25,7 +25,7 @@ import { ServicesSlide } from './ServicesSlide';
 import { ServiceEditor } from './ServiceEditor';
 import { PunctualitySlide } from './PunctualitySlide';
 import { ActivitiesSlide } from './ActivitiesSlide';
-import { shortDateLabel, todayKey } from '../../../lib/serviceDays';
+import { dayMonthLabel, todayKey } from '../../../lib/serviceDays';
 
 function stubDialog() {
   const prototype = HTMLDialogElement.prototype;
@@ -83,7 +83,7 @@ describe('Vistas de TV', () => {
     expect(table.getByText('Terminado')).toBeInTheDocument();
   });
 
-  it('ordena por hora y muestra el día de la semana y el mes', () => {
+  it('ordena por hora y muestra la fecha sin el nombre del día', () => {
     const today = todayKey();
     const base = mockServices[2];
     const services = [
@@ -100,7 +100,7 @@ describe('Vistas de TV', () => {
     expect(rows[1]).toHaveTextContent('#9001');
     expect(rows[2]).toHaveTextContent('#9002');
     expect(rows[3]).toHaveTextContent('#9003');
-    expect(rows[1]).toHaveTextContent(shortDateLabel(today, today));
+    expect(rows[1]).toHaveTextContent(dayMonthLabel(today, today));
   });
 
   it('ordena las llegadas por hora y muestra solo N°, Técnico y Hora', () => {

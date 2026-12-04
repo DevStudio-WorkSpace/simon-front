@@ -4,7 +4,7 @@ import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   dayGroupLabel,
   dayGroupOf,
-  shortDateLabel,
+  dayMonthLabel,
   timeToMinutes,
   todayKey,
 } from '../../../lib/serviceDays';
@@ -230,7 +230,7 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
           <table className="w-full min-w-[760px] table-fixed border-collapse text-left [&_td]:px-3 [&_td]:py-2.5 [&_th]:px-3 [&_th]:py-2.5 xl:[&_td]:px-4 xl:[&_td]:py-3.5 xl:[&_th]:px-4 xl:[&_th]:py-3 2xl:[&_td]:py-4">
             <colgroup>
               <col className="w-[9%]" />
-              <col className="w-[10%]" />
+              <col className="w-[8%]" />
               <col className="w-[7%]" />
               <col className="w-[13%]" />
               <col className="w-[22%]" />
@@ -317,7 +317,7 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
                         )}
                       </td>
                       <td className="whitespace-nowrap align-middle font-bold text-slate-700">
-                        {shortDateLabel(item.serviceDate, today)}
+                        {dayMonthLabel(item.serviceDate, today)}
                       </td>
                       <td className="align-middle font-extrabold tabular-nums text-slate-900">
                         {item.time || '—'}
