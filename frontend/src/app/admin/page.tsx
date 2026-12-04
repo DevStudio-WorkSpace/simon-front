@@ -8,6 +8,7 @@ import { useAuthStore } from '../../application/store/authStore';
 import { AdminLogin } from '../../presentation/components/admin/AdminLogin';
 import { MusicControl } from '../../presentation/components/admin/MusicControl';
 import { ServicesEditor } from '../../presentation/components/admin/ServicesEditor';
+import { VistasPruebaPanel } from '../../presentation/components/admin/VistasPruebaPanel';
 import { isSupabaseConfigured } from '../../infrastructure/supabase/client';
 import { MarcacionesAdminForm } from '../../presentation/components/admin/sprint2/MarcacionesAdminForm';
 import { PersonalAdminForm } from '../../presentation/components/admin/sprint2/PersonalAdminForm';
@@ -42,6 +43,7 @@ import {
   CalendarOff,
   FileSpreadsheet,
   Settings,
+  Code,
 } from 'lucide-react';
 
 export default function AdminPage() {
@@ -79,6 +81,7 @@ export default function AdminPage() {
     | 'importacion'
     | 'servicios'
     | 'configuracion'
+    | 'vistas'
   >('control');
   const [globalTimeInput, setGlobalTimeInput] = useState<number>(10);
   const [draggedViewId, setDraggedViewId] = useState<number | null>(null);
@@ -188,6 +191,12 @@ export default function AdminPage() {
       label: 'Configuración',
       description: 'Horarios, tolerancia, fuente de servicios, meta y pausa',
       icon: Settings,
+    },
+    {
+      id: 'vistas',
+      label: 'Vistas de prueba',
+      description: 'Enlaces para revisar cada vista sin tocar la TV',
+      icon: Code,
     },
   ];
 
@@ -932,6 +941,8 @@ export default function AdminPage() {
                 }}
               />
             ))}
+
+          {activeTab === 'vistas' && <VistasPruebaPanel />}
 
           {activeTab === 'configuracion' && (
             <ConfiguracionAdminForm

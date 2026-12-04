@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import type { ServicesData } from '../../../domain/models';
+import type { ServicesData, SlideViewType } from '../../../domain/models';
 import type {
   ProgramacionServicioItem,
   SimonAtencionModalidad,
@@ -45,8 +45,7 @@ function mapLegacyServicesToProgramacion(
         : !item.technicianName && item.state === 'programado'
           ? 'sin_tecnico'
           : item.state;
-    const atencion: SimonAtencionModalidad =
-      item.modality === 'taller' ? 'local' : item.modality;
+    const atencion: SimonAtencionModalidad = item.modality === 'taller' ? 'local' : item.modality;
 
     return {
       origen: 'rptech',
@@ -102,7 +101,12 @@ export function getSlideTitle(_slideIndex?: number): string {
   return 'SIMON';
 }
 
-export const SlideRenderer: React.FC = () => {
+interface SlideRendererProps {
+  /** Vista fija (páginas de prueba por URL). Sin valor, usa la vista que rota en la TV. */
+  viewTipo?: SlideViewType;
+}
+
+export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
   const { data, currentView, screenCode } = useScreenPlayerStore(
     useShallow((state) => ({
       data: state.data,
@@ -110,6 +114,7 @@ export const SlideRenderer: React.FC = () => {
       screenCode: state.screenCode,
     })),
   );
+  const tipo = viewTipo ?? currentView?.tipo;
   const { dataset, hydrated, hydrate } = useSimonModuleStore();
   const [rpcProgramacion, setRpcProgramacion] = useState<VistaProgramacionResponse | null>(null);
 
@@ -119,7 +124,7 @@ export const SlideRenderer: React.FC = () => {
 
   // Para "Servicios de hoy" consulta Supabase RPC si está disponible en el proyecto configurado.
   useEffect(() => {
-    if (!isSupabaseConfigured || currentView?.tipo !== 'servicios') return;
+    if (!isSupabaseConfigured || tipo !== 'servicios') return;
     let cancelled = false;
     supabaseModuleRepository
       .getVistaProgramacion(screenCode)
@@ -133,7 +138,7 @@ export const SlideRenderer: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [currentView?.tipo, screenCode]);
+  }, [tipo, screenCode]);
 
   const programacionData = useMemo(() => {
     if (rpcProgramacion) return rpcProgramacion;
@@ -149,7 +154,7 @@ export const SlideRenderer: React.FC = () => {
 
   if (!data || !currentView) return null;
 
-  switch (currentView.tipo) {
+  switch (tipo) {
     case 'servicios':
       return <ServicesSlideV2 data={programacionData} />;
     case 'puntualidad':

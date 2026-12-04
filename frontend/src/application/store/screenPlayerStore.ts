@@ -142,6 +142,8 @@ interface ScreenPlayerState {
   totalSlides: number;
   secondsPerSlide: number;
   progressPercent: number; // 0 to 100
+  pageIndex: number; // página actual dentro de la vista de servicios (0 = primera)
+  servicesPages: number; // cuántas páginas tiene la vista de servicios
   rotationClock: RotationClock;
   isLoading: boolean;
   error: string | null;
@@ -149,6 +151,7 @@ interface ScreenPlayerState {
   // Actions
   initialize: (code: string) => Promise<void>;
   nextSlide: () => void;
+  setServicesPages: (pages: number) => void;
   prevSlide: () => void;
   togglePause: () => void;
   setPause: (paused: boolean) => void;
@@ -185,6 +188,14 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
 
   function updatePlayback(patch: Partial<ScreenPlayerState>, restart = false) {
     const state = get();
+    // Al cambiar de vista se vuelve a la primera página de esa vista.
+    if (
+      patch.currentViewIndex !== undefined &&
+      patch.currentViewIndex !== state.currentViewIndex &&
+      patch.pageIndex === undefined
+    ) {
+      patch = { ...patch, pageIndex: 0 };
+    }
     const next = { ...state, ...patch };
     const secondsPerSlide = selectCurrentView(next).seconds || 10;
     const running = !next.isLoading && !next.isPaused && !next.isEditingServices;
@@ -322,6 +333,8 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
     totalSlides: initialActive.length || 6,
     secondsPerSlide: initialActive[0]?.seconds || 10,
     progressPercent: 0,
+    pageIndex: 0,
+    servicesPages: 1,
     rotationClock: { elapsedMs: 0, startedAt: null },
     isLoading: true,
     error: null,
@@ -366,12 +379,25 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
       }
     },
 
+    setServicesPages: (pages: number) => {
+      const next = Math.max(1, pages);
+      if (next !== get().servicesPages) set({ servicesPages: next });
+    },
+
     nextSlide: () => {
       const active = get().getActiveViews();
       if (active.length === 0) return;
-      const { currentViewIndex } = get();
+      const { currentViewIndex, pageIndex, servicesPages } = get();
+      // En servicios, primero se avanza de página; la vista cambia cuando ya no hay más páginas.
+      if (selectCurrentView(get()).tipo === 'servicios' && pageIndex < servicesPages - 1) {
+        updatePlayback({ pageIndex: pageIndex + 1 }, true);
+        return;
+      }
       const nextIndex = (currentViewIndex + 1) % active.length;
-      updatePlayback({ currentViewIndex: nextIndex, currentSlide: nextIndex + 1 }, true);
+      updatePlayback(
+        { currentViewIndex: nextIndex, currentSlide: nextIndex + 1, pageIndex: 0 },
+        true,
+      );
     },
 
     prevSlide: () => {
@@ -379,7 +405,10 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
       if (active.length === 0) return;
       const { currentViewIndex } = get();
       const prevIndex = currentViewIndex <= 0 ? active.length - 1 : currentViewIndex - 1;
-      updatePlayback({ currentViewIndex: prevIndex, currentSlide: prevIndex + 1 }, true);
+      updatePlayback(
+        { currentViewIndex: prevIndex, currentSlide: prevIndex + 1, pageIndex: 0 },
+        true,
+      );
     },
 
     togglePause: () => {

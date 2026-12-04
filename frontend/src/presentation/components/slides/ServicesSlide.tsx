@@ -57,7 +57,7 @@ export function newService(items: (ServiceItem | undefined)[]): ServiceItem {
     id: `demo-service-${number}`,
     orderNumber: `#${String(number).padStart(4, '0')}`,
     priority: 'programado',
-    time: '',
+    time: '09:30',
     technicianName: '',
     clientName: '',
     serviceDescription: '',

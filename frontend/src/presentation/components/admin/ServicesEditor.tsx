@@ -282,10 +282,10 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
                   return (
                     <Fragment key={item.id}>
                       {group !== 'hoy' && group !== previousGroup && (
-                        <tr className="bg-slate-50/70">
+                        <tr className="bg-[#E6007E]">
                           <td
                             colSpan={9}
-                            className="px-3.5 py-1.5 text-[11px] font-semibold tracking-wide text-slate-500"
+                            className="px-3.5 py-2 text-xs font-extrabold tracking-widest text-white"
                           >
                             {dayGroupLabel(group, today)}
                           </td>

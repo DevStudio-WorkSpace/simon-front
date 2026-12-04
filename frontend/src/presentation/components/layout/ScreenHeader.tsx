@@ -9,6 +9,7 @@ import {
 } from '../../../application/store/screenPlayerStore';
 import { useSimonModuleStore } from '../../../application/store/simonModuleStore';
 import { useCurrentDateTime } from '../../../application/hooks/useCurrentDateTime';
+import type { SlideViewType } from '../../../domain/models';
 import {
   computeVistaPuntualidadMes,
   limaTodayKey,
@@ -97,17 +98,34 @@ function PlaybackProgress() {
 
 interface ScreenHeaderProps {
   title: string;
+  /** Vista fija (páginas de prueba). Sin valor, usa la vista que rota en la TV. */
+  viewTipo?: SlideViewType;
 }
 
-export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title }) => {
-  const { currentSlide, totalSlides, currentView, paused } = useScreenPlayerStore(
+// Orden de las vistas en la TV; se usa para el número de vista en páginas de prueba.
+const VIEW_ORDER: SlideViewType[] = [
+  'servicios',
+  'ranking',
+  'puntualidad',
+  'puntualidad_semana',
+  'puntualidad_mes',
+  'meta',
+  'anuncio',
+  'actividades',
+];
+
+export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, viewTipo }) => {
+  const { storeSlide, storeTotal, storeView, paused } = useScreenPlayerStore(
     useShallow((state) => ({
-      currentSlide: state.currentSlide,
-      totalSlides: state.totalSlides,
-      currentView: selectCurrentView(state),
+      storeSlide: state.currentSlide,
+      storeTotal: state.totalSlides,
+      storeView: selectCurrentView(state),
       paused: state.isPaused || state.isEditingServices,
     })),
   );
+  const currentView = viewTipo ? { ...storeView, tipo: viewTipo } : storeView;
+  const currentSlide = viewTipo ? VIEW_ORDER.indexOf(viewTipo) + 1 : storeSlide;
+  const totalSlides = viewTipo ? VIEW_ORDER.length : storeTotal;
   const dataset = useSimonModuleStore((s) => s.dataset);
   const currentDateTime = useCurrentDateTime();
 
@@ -168,9 +186,7 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title }) => {
         <div className="flex shrink-0 items-center gap-2 sm:gap-3 md:justify-end md:gap-4">
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold xl:text-xl ${
-              paused
-                ? 'bg-amber-100 text-amber-900'
-                : 'bg-emerald-100 text-emerald-900'
+              paused ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'
             }`}
           >
             <span
