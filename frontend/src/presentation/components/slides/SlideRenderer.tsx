@@ -1,34 +1,97 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import type { PunctualityPeriodData } from '../../../domain/models';
+import type { ServicesData } from '../../../domain/models';
+import type {
+  ProgramacionServicioItem,
+  SimonAtencionModalidad,
+  SimonServicioEstado,
+  VistaProgramacionResponse,
+} from '../../../domain/models/sprint2';
 import {
   selectCurrentView,
   useScreenPlayerStore,
 } from '../../../application/store/screenPlayerStore';
-import { ServicesSlide } from './ServicesSlide';
-import { PunctualitySlide } from './PunctualitySlide';
-import { PunctualityPeriodSlide } from './PunctualityPeriodSlide';
+import { useSimonModuleStore } from '../../../application/store/simonModuleStore';
+import {
+  computeVistaProgramacion,
+  computeVistaPuntualidadDia,
+  computeVistaPuntualidadMes,
+  computeVistaPuntualidadSemana,
+  limaTodayKey,
+} from '../../../infrastructure/mocks/sprint2/attendanceEngine';
+import { isSupabaseConfigured } from '../../../infrastructure/supabase/client';
+import { supabaseModuleRepository } from '../../../infrastructure/repositories/SupabaseModuleRepository';
+import { ServicesSlideV2 } from './ServicesSlideV2';
+import { PunctualityTodaySlideV2 } from './PunctualityTodaySlideV2';
+import { PunctualityWeekSlideV2 } from './PunctualityWeekSlideV2';
+import { PunctualityMonthSlideV2 } from './PunctualityMonthSlideV2';
 import { RankingSlide } from './RankingSlide';
 import { GoalSlide } from './GoalSlide';
 import { AnnouncementSlide } from './AnnouncementSlide';
 import { ActivitiesSlide } from './ActivitiesSlide';
 
-function emptyPeriod(periodLabel: string): PunctualityPeriodData {
+function mapLegacyServicesToProgramacion(
+  servicesData: ServicesData,
+  todayISO: string,
+): VistaProgramacionResponse {
+  const visible = servicesData.items.filter((item) => !item.closed && !item.cancelled);
+
+  const mapped: Omit<ProgramacionServicioItem, 'n'>[] = visible.map((item) => {
+    const estado: SimonServicioEstado =
+      item.state === 'espera_repuesto'
+        ? 'en_espera'
+        : !item.technicianName && item.state === 'programado'
+          ? 'sin_tecnico'
+          : item.state;
+    const atencion: SimonAtencionModalidad =
+      item.modality === 'taller' ? 'local' : item.modality;
+
+    return {
+      origen: 'rptech',
+      numero_orden: item.orderNumber || null,
+      cliente: item.clientName,
+      atencion,
+      servicio: item.serviceDescription,
+      maquina: item.machineModel || null,
+      tecnico: item.technicianName || null,
+      acompanante: null,
+      fecha: item.serviceDate || todayISO,
+      hora: item.time || null,
+      prioridad: item.priority === 'urgente' ? 'urgente' : 'normal',
+      estado,
+      motivo_espera: item.waitReason ?? null,
+    };
+  });
+
+  mapped.sort((a, b) => {
+    const aDone = a.estado === 'terminado' ? 1 : 0;
+    const bDone = b.estado === 'terminado' ? 1 : 0;
+    if (aDone !== bDone) return aDone - bDone;
+    const aUrg = a.prioridad === 'urgente' ? 0 : 1;
+    const bUrg = b.prioridad === 'urgente' ? 0 : 1;
+    if (aUrg !== bUrg) return aUrg - bUrg;
+    const aHasTime = a.hora ? 0 : 1;
+    const bHasTime = b.hora ? 0 : 1;
+    if (aHasTime !== bHasTime) return aHasTime - bHasTime;
+    if (a.hora && b.hora && a.hora !== b.hora) return a.hora.localeCompare(b.hora);
+    return a.fecha.localeCompare(b.fecha);
+  });
+
+  const servicios: ProgramacionServicioItem[] = mapped.map((s, i) => ({ n: i + 1, ...s }));
+
   return {
-    periodLabel,
-    summary: {
-      periodLabel,
-      onTimeCount: 0,
-      tardinessCount: 0,
-      absenceCount: 0,
-      totalScheduled: 0,
-      attendanceRate: 0,
-      punctualityRate: 0,
+    fecha: todayISO,
+    fuente: 'rptech',
+    indicadores: {
+      servicios_hoy: servicesData.metrics.totalToday,
+      urgentes: servicesData.metrics.urgentCount,
+      atendiendo: servicesData.metrics.inProgressCount,
+      sin_tecnico: servicesData.metrics.unassignedCount,
+      por_llamar: servicesData.metrics.pendingFollowupCount,
     },
-    people: [],
-    trend: [],
+    servicios,
   };
 }
 
@@ -40,21 +103,61 @@ export function getSlideTitle(_slideIndex?: number): string {
 }
 
 export const SlideRenderer: React.FC = () => {
-  const { data, currentView } = useScreenPlayerStore(
-    useShallow((state) => ({ data: state.data, currentView: selectCurrentView(state) })),
+  const { data, currentView, screenCode } = useScreenPlayerStore(
+    useShallow((state) => ({
+      data: state.data,
+      currentView: selectCurrentView(state),
+      screenCode: state.screenCode,
+    })),
   );
+  const { dataset, hydrated, hydrate } = useSimonModuleStore();
+  const [rpcProgramacion, setRpcProgramacion] = useState<VistaProgramacionResponse | null>(null);
+
+  useEffect(() => {
+    if (!hydrated) hydrate();
+  }, [hydrated, hydrate]);
+
+  // Para "Servicios de hoy" consulta Supabase RPC si está disponible en el proyecto configurado.
+  useEffect(() => {
+    if (!isSupabaseConfigured || currentView?.tipo !== 'servicios') return;
+    let cancelled = false;
+    supabaseModuleRepository
+      .getVistaProgramacion(screenCode)
+      .then((res) => {
+        if (!cancelled && res) setRpcProgramacion(res);
+      })
+      .catch(() => {
+        // Si la función RPC simon_vista_programacion aún no existe, usa la tabla services de Supabase.
+        if (!cancelled) setRpcProgramacion(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentView?.tipo, screenCode]);
+
+  const programacionData = useMemo(() => {
+    if (rpcProgramacion) return rpcProgramacion;
+    if (isSupabaseConfigured && data?.services) {
+      return mapLegacyServicesToProgramacion(data.services, limaTodayKey());
+    }
+    return computeVistaProgramacion(dataset);
+  }, [rpcProgramacion, data?.services, dataset]);
+
+  const diaData = useMemo(() => computeVistaPuntualidadDia(dataset), [dataset]);
+  const semanaData = useMemo(() => computeVistaPuntualidadSemana(dataset), [dataset]);
+  const mesData = useMemo(() => computeVistaPuntualidadMes(dataset), [dataset]);
 
   if (!data || !currentView) return null;
 
   switch (currentView.tipo) {
     case 'servicios':
-      return <ServicesSlide metrics={data.services.metrics} services={data.services.items} />;
+      return <ServicesSlideV2 data={programacionData} />;
     case 'puntualidad':
-      return <PunctualitySlide data={data.punctuality} />;
+      return <PunctualityTodaySlideV2 data={diaData} />;
     case 'puntualidad_semana':
-      return <PunctualityPeriodSlide data={data.punctualityWeek ?? emptyPeriod('Semana')} />;
+      return <PunctualityWeekSlideV2 data={semanaData} />;
     case 'puntualidad_mes':
-      return <PunctualityPeriodSlide data={data.punctualityMonth ?? emptyPeriod('Mes')} />;
+      return <PunctualityMonthSlideV2 data={mesData} />;
     case 'ranking':
       return (
         <RankingSlide monthName={data.ranking.monthName} contributors={data.ranking.contributors} />
@@ -66,6 +169,6 @@ export const SlideRenderer: React.FC = () => {
     case 'actividades':
       return <ActivitiesSlide data={data.activities} />;
     default:
-      return <ServicesSlide metrics={data.services.metrics} services={data.services.items} />;
+      return <ServicesSlideV2 data={programacionData} />;
   }
 };

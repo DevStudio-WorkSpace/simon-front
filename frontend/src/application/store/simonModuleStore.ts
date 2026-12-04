@@ -1,0 +1,304 @@
+import { create } from 'zustand';
+import type {
+  ImportacionFilaInput,
+  ImportacionMarcacionesResponse,
+  SimonConfiguracion,
+  SimonModuleDataset,
+  SimonNovedad,
+  SimonPersona,
+  SimonServicioManual,
+  VistaProgramacionResponse,
+  VistaPuntualidadDiaResponse,
+  VistaPuntualidadMesResponse,
+  VistaPuntualidadSemanaResponse,
+} from '../../domain/models/sprint2';
+import {
+  computePersonDayAttendance,
+  computeVistaProgramacion,
+  computeVistaPuntualidadDia,
+  computeVistaPuntualidadMes,
+  computeVistaPuntualidadSemana,
+  limaTodayKey,
+  normalizeHHMMSS,
+  parseTimeToSeconds,
+  runImportacionMarcaciones,
+} from '../../infrastructure/mocks/sprint2/attendanceEngine';
+import { buildInitialSprint2Dataset } from '../../infrastructure/mocks/sprint2/fixtures';
+
+export const SIMON_S2_STORAGE_KEY = 'simon-s2-dataset-v1';
+
+function readStoredDataset(): SimonModuleDataset | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(SIMON_S2_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SimonModuleDataset>;
+    if (!parsed.configuracion || !Array.isArray(parsed.personas)) return null;
+    return {
+      configuracion: parsed.configuracion,
+      personas: parsed.personas,
+      marcaciones: Array.isArray(parsed.marcaciones) ? parsed.marcaciones : [],
+      novedades: Array.isArray(parsed.novedades) ? parsed.novedades : [],
+      servicios: Array.isArray(parsed.servicios) ? parsed.servicios : [],
+      importaciones: Array.isArray(parsed.importaciones) ? parsed.importaciones : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+function persistDataset(dataset: SimonModuleDataset): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SIMON_S2_STORAGE_KEY, JSON.stringify(dataset));
+  } catch {
+    // Sin localStorage sigue operando en memoria
+  }
+}
+
+function addOneMinuteHHMMSS(hhmm: string): string {
+  const totalSec = parseTimeToSeconds(`${hhmm}:00`) + 60;
+  const h = Math.floor(totalSec / 3600) % 24;
+  const m = Math.floor((totalSec % 3600) / 60);
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`;
+}
+
+interface SimonModuleState {
+  dataset: SimonModuleDataset;
+  hydrated: boolean;
+  lastUpdatedAt: string;
+
+  hydrate: () => void;
+  resetDataset: () => void;
+
+  // Vistas calculadas bajo Contrato v1
+  getVistaProgramacion: (fecha?: string) => VistaProgramacionResponse;
+  getVistaPuntualidadDia: (fecha?: string) => VistaPuntualidadDiaResponse;
+  getVistaPuntualidadSemana: (lunes?: string) => VistaPuntualidadSemanaResponse;
+  getVistaPuntualidadMes: (anio?: number, mes?: number) => VistaPuntualidadMesResponse;
+
+  // Mutaciones del administrador (/admin)
+  upsertPersona: (persona: SimonPersona) => void;
+  confirmPersona: (id: string) => void;
+  discardPersona: (id: string) => void;
+
+  /** Registra o elimina marcación manual (HH:MM) para persona + fecha */
+  setManualPunch: (personaId: string, fecha: string, horaHHMM: string | null) => void;
+
+  /**
+   * Check de 3 estados para carga rápida en /admin:
+   * 1er clic -> Verde (a_tiempo)
+   * 2do clic -> Amarillo (tardanza)
+   * 3er clic -> Blanco (sin_registro / elimina marcación manual)
+   */
+  cycleQuickAttendanceCheck: (personaId: string, fecha: string) => void;
+
+  addNovedad: (novedad: Omit<SimonNovedad, 'id'>) => void;
+  deleteNovedad: (id: string) => void;
+
+  importMarcaciones: (
+    archivo: string,
+    filas: ImportacionFilaInput[],
+  ) => ImportacionMarcacionesResponse;
+
+  upsertServicio: (servicio: SimonServicioManual) => void;
+  deleteServicio: (id: string) => void;
+
+  updateConfiguracion: (partial: Partial<SimonConfiguracion>) => void;
+}
+
+const initialDataset = buildInitialSprint2Dataset();
+
+export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
+  const commit = (next: SimonModuleDataset) => {
+    persistDataset(next);
+    set({ dataset: next, lastUpdatedAt: new Date().toISOString() });
+  };
+
+  return {
+    dataset: initialDataset,
+    hydrated: false,
+    lastUpdatedAt: new Date().toISOString(),
+
+    hydrate: () => {
+      if (typeof window === 'undefined') return;
+      const stored = readStoredDataset();
+      if (stored) {
+        set({ dataset: stored, hydrated: true, lastUpdatedAt: new Date().toISOString() });
+      } else {
+        const fresh = buildInitialSprint2Dataset();
+        persistDataset(fresh);
+        set({ dataset: fresh, hydrated: true, lastUpdatedAt: new Date().toISOString() });
+      }
+    },
+
+    resetDataset: () => {
+      const fresh = buildInitialSprint2Dataset();
+      commit(fresh);
+    },
+
+    getVistaProgramacion: (fecha?: string) =>
+      computeVistaProgramacion(get().dataset, fecha ?? limaTodayKey()),
+
+    getVistaPuntualidadDia: (fecha?: string) =>
+      computeVistaPuntualidadDia(get().dataset, fecha ?? limaTodayKey()),
+
+    getVistaPuntualidadSemana: (lunes?: string) =>
+      computeVistaPuntualidadSemana(get().dataset, lunes),
+
+    getVistaPuntualidadMes: (anio?: number, mes?: number) =>
+      computeVistaPuntualidadMes(get().dataset, anio, mes),
+
+    upsertPersona: (persona: SimonPersona) => {
+      const { dataset } = get();
+      const exists = dataset.personas.some((p) => p.id === persona.id);
+      const personas = exists
+        ? dataset.personas.map((p) => (p.id === persona.id ? persona : p))
+        : [...dataset.personas, persona];
+      commit({ ...dataset, personas });
+    },
+
+    confirmPersona: (id: string) => {
+      const { dataset } = get();
+      const personas = dataset.personas.map((p) =>
+        p.id === id ? { ...p, estado: 'activa' as const } : p,
+      );
+      commit({ ...dataset, personas });
+    },
+
+    discardPersona: (id: string) => {
+      const { dataset } = get();
+      const personas = dataset.personas.map((p) =>
+        p.id === id ? { ...p, estado: 'inactiva' as const } : p,
+      );
+      commit({ ...dataset, personas });
+    },
+
+    setManualPunch: (personaId: string, fecha: string, horaHHMM: string | null) => {
+      const { dataset } = get();
+      // Conservamos marcaciones de huellero (no se editan) y reemplazamos solo la manual del día
+      const filtered = dataset.marcaciones.filter(
+        (m) => !(m.persona_id === personaId && m.fecha === fecha && m.origen === 'manual'),
+      );
+      if (!horaHHMM || !horaHHMM.trim()) {
+        commit({ ...dataset, marcaciones: filtered });
+        return;
+      }
+      const nextPunch = {
+        id: `mar-man-${personaId}-${fecha}-${Date.now()}`,
+        persona_id: personaId,
+        fecha,
+        hora: normalizeHHMMSS(horaHHMM.trim()),
+        origen: 'manual' as const,
+        importacion_id: null,
+      };
+      commit({ ...dataset, marcaciones: [...filtered, nextPunch] });
+    },
+
+    cycleQuickAttendanceCheck: (personaId: string, fecha: string) => {
+      const { dataset } = get();
+      const persona = dataset.personas.find((p) => p.id === personaId);
+      if (!persona) return;
+
+      const current = computePersonDayAttendance(persona, fecha, dataset);
+      const estado = current?.estado ?? 'sin_registro';
+      const entrada = persona.hora_entrada || dataset.configuracion.hora_entrada;
+      const tolerancia = persona.tolerancia_hasta || dataset.configuracion.tolerancia_hasta;
+
+      // Eliminamos marcaciones previas del día para que el check de 3 estados refleje exactamente el ciclo pedido
+      const withoutDay = dataset.marcaciones.filter(
+        (m) => !(m.persona_id === personaId && m.fecha === fecha),
+      );
+
+      if (estado === 'a_tiempo') {
+        // 2do clic: Amarillo (tardanza: 1 min después de tolerancia, ej. 08:51 -> +6 min)
+        const tardyHora = addOneMinuteHHMMSS(tolerancia);
+        commit({
+          ...dataset,
+          marcaciones: [
+            ...withoutDay,
+            {
+              id: `mar-chk-${personaId}-${fecha}-${Date.now()}`,
+              persona_id: personaId,
+              fecha,
+              hora: tardyHora,
+              origen: 'manual',
+              importacion_id: null,
+            },
+          ],
+        });
+      } else if (estado === 'tardanza') {
+        // 3er clic: Blanco (sin registro)
+        commit({ ...dataset, marcaciones: withoutDay });
+      } else {
+        // 1er clic: Verde (a tiempo)
+        commit({
+          ...dataset,
+          marcaciones: [
+            ...withoutDay,
+            {
+              id: `mar-chk-${personaId}-${fecha}-${Date.now()}`,
+              persona_id: personaId,
+              fecha,
+              hora: normalizeHHMMSS(entrada),
+              origen: 'manual',
+              importacion_id: null,
+            },
+          ],
+        });
+      }
+    },
+
+    addNovedad: (novedad: Omit<SimonNovedad, 'id'>) => {
+      const { dataset } = get();
+      const next: SimonNovedad = {
+        ...novedad,
+        id: `nov-${Date.now()}`,
+      };
+      commit({ ...dataset, novedades: [next, ...dataset.novedades] });
+    },
+
+    deleteNovedad: (id: string) => {
+      const { dataset } = get();
+      commit({ ...dataset, novedades: dataset.novedades.filter((n) => n.id !== id) });
+    },
+
+    importMarcaciones: (archivo: string, filas: ImportacionFilaInput[]) => {
+      const { dataset } = get();
+      const { nextDataset, result } = runImportacionMarcaciones(archivo, filas, dataset);
+      commit(nextDataset);
+      return result;
+    },
+
+    upsertServicio: (servicio: SimonServicioManual) => {
+      const { dataset } = get();
+      const exists = dataset.servicios.some((s) => s.id === servicio.id);
+      const servicios = exists
+        ? dataset.servicios.map((s) => (s.id === servicio.id ? servicio : s))
+        : [...dataset.servicios, servicio];
+      commit({ ...dataset, servicios });
+    },
+
+    deleteServicio: (id: string) => {
+      const { dataset } = get();
+      commit({ ...dataset, servicios: dataset.servicios.filter((s) => s.id !== id) });
+    },
+
+    updateConfiguracion: (partial: Partial<SimonConfiguracion>) => {
+      const { dataset } = get();
+      commit({
+        ...dataset,
+        configuracion: { ...dataset.configuracion, ...partial },
+      });
+    },
+  };
+});
+
+// Sincronización automática entre pestañas (/admin -> /pantalla/TV-SALA-01) sin recargar
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === SIMON_S2_STORAGE_KEY) {
+      useSimonModuleStore.getState().hydrate();
+    }
+  });
+}

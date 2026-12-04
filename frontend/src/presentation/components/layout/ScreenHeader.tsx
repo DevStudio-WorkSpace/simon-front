@@ -1,13 +1,54 @@
 'use client';
 
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useLayoutEffect, useMemo, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import {
   getRotationElapsed,
   selectCurrentView,
   useScreenPlayerStore,
 } from '../../../application/store/screenPlayerStore';
+import { useSimonModuleStore } from '../../../application/store/simonModuleStore';
 import { useCurrentDateTime } from '../../../application/hooks/useCurrentDateTime';
+import {
+  computeVistaPuntualidadMes,
+  limaTodayKey,
+} from '../../../infrastructure/mocks/sprint2/attendanceEngine';
+
+const MONTHS_SHORT = [
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
+];
+
+const MONTHS_FULL = [
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre',
+];
+
+function formatDateParen(iso: string): string {
+  const [y, m, d] = iso.split('-');
+  const mon = MONTHS_SHORT[Math.max(0, Math.min(11, Number(m) - 1))];
+  return `(${d} ${mon} ${y})`;
+}
 
 function PlaybackProgress() {
   const barRef = useRef<HTMLDivElement>(null);
@@ -59,21 +100,48 @@ interface ScreenHeaderProps {
 }
 
 export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title }) => {
-  const { currentSlide, totalSlides, viewTitle, paused } = useScreenPlayerStore(
+  const { currentSlide, totalSlides, currentView, paused } = useScreenPlayerStore(
     useShallow((state) => ({
       currentSlide: state.currentSlide,
       totalSlides: state.totalSlides,
-      viewTitle: selectCurrentView(state).title,
+      currentView: selectCurrentView(state),
       paused: state.isPaused || state.isEditingServices,
     })),
   );
+  const dataset = useSimonModuleStore((s) => s.dataset);
   const currentDateTime = useCurrentDateTime();
-  const displayTitle = viewTitle || title;
+
+  const todayISO = limaTodayKey();
+  const mesInfo = useMemo(() => computeVistaPuntualidadMes(dataset), [dataset]);
+
+  const isPunctualityView =
+    currentView.tipo === 'puntualidad' ||
+    currentView.tipo === 'puntualidad_semana' ||
+    currentView.tipo === 'puntualidad_mes';
+
+  const areaLabel = isPunctualityView ? 'Personal GO Service' : 'Soporte técnico';
+
+  let displayTitle = currentView.title || title;
+  if (currentView.tipo === 'servicios') {
+    displayTitle = `Servicios de hoy ${formatDateParen(todayISO)}`;
+  } else if (currentView.tipo === 'puntualidad') {
+    displayTitle = `Puntualidad de hoy ${formatDateParen(todayISO)}`;
+  } else if (currentView.tipo === 'puntualidad_semana') {
+    displayTitle = 'Puntualidad semanal';
+  } else if (currentView.tipo === 'puntualidad_mes') {
+    const monthName = MONTHS_FULL[Math.max(0, Math.min(11, mesInfo.mes - 1))];
+    const suffix =
+      mesInfo.periodo === 'cerrado'
+        ? 'Cerrado'
+        : `Parcial al ${mesInfo.al ? mesInfo.al.slice(8) : ''} ${MONTHS_SHORT[Math.max(0, Math.min(11, mesInfo.mes - 1))]}`;
+    displayTitle = `Puntualidad mensual · ${monthName} ${mesInfo.anio} (${suffix})`;
+  }
+
   const playbackStatus = paused ? 'En pausa' : 'Reproduciendo';
 
   return (
-    <header className="relative w-full border-b border-slate-200 bg-white backdrop-blur-md z-20">
-      <div className="max-w-[1920px] mx-auto px-3 sm:px-6 py-2 flex items-center justify-between gap-2 sm:gap-4 md:grid md:grid-cols-3">
+    <header className="relative z-20 w-full border-b border-slate-200 bg-white backdrop-blur-md">
+      <div className="mx-auto flex max-w-[1920px] items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-6 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         {/* Brand section */}
         <div className="flex min-w-0 items-center gap-2 md:gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -84,45 +152,46 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title }) => {
             height={285}
             className="h-auto w-24 shrink-0 sm:w-32 xl:w-40"
           />
-          <span className="hidden whitespace-nowrap border-l border-slate-200 pl-3 text-sm font-bold text-slate-800 min-[900px]:inline xl:text-lg">
-            Soporte técnico
+          <span className="hidden whitespace-nowrap border-l border-slate-200 pl-3 text-sm font-bold text-slate-800 min-[900px]:inline xl:text-2xl">
+            {areaLabel}
           </span>
         </div>
 
         {/* Center View Title (Visible on md and larger) */}
         <div className="hidden min-w-0 text-center md:block">
-          <h1 className="text-xl xl:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <h1 className="truncate text-lg font-extrabold tracking-tight text-slate-900 xl:text-3xl">
             {displayTitle}
           </h1>
         </div>
 
         {/* Right Status & Meta */}
-        <div className="flex items-center gap-2 sm:gap-3 md:gap-4 shrink-0 md:justify-end">
-          <span className="inline-flex items-center" title={playbackStatus}>
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3 md:justify-end md:gap-4">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold xl:text-xl ${
+              paused
+                ? 'bg-amber-100 text-amber-900'
+                : 'bg-emerald-100 text-emerald-900'
+            }`}
+          >
             <span
-              aria-hidden="true"
-              className={`h-2 w-2 rounded-full sm:h-2.5 sm:w-2.5 ${paused ? 'bg-amber-500' : 'bg-emerald-500'}`}
+              className={`h-2.5 w-2.5 rounded-full ${paused ? 'bg-amber-500' : 'bg-emerald-500'}`}
             />
-            <span className="ml-1.5 text-[11px] font-semibold text-slate-700 xl:text-base">
-              {playbackStatus}
-            </span>
+            {playbackStatus}
           </span>
 
-          {/* Slide counter n/6 */}
-          <div className="flex flex-col items-end">
-            <span className="text-[16.2px] sm:text-[18px] xl:text-[27px] font-black text-slate-900 leading-none">
-              {currentSlide}/{totalSlides}
-            </span>
-            <span className="text-[10px] sm:text-xs xl:text-sm text-slate-500 mt-0.5 whitespace-nowrap min-h-[1rem]">
-              {currentDateTime}
-            </span>
-          </div>
+          <span className="border-l border-slate-200 pl-3 text-base font-black tabular-nums text-slate-900 xl:text-3xl">
+            {currentSlide}/{totalSlides}
+          </span>
+
+          <span className="hidden border-l border-slate-200 pl-3 text-xs font-bold tabular-nums text-slate-700 sm:inline xl:text-xl">
+            {currentDateTime}
+          </span>
         </div>
       </div>
 
-      {/* Mobile Title Bar (Below brand on small screens < md) */}
-      <div className="md:hidden text-center pb-2 px-3 border-t border-slate-100 pt-1.5 bg-slate-50/50">
-        <h1 className="text-lg font-black text-slate-900 tracking-tight">{displayTitle}</h1>
+      {/* Mobile Title Bar */}
+      <div className="border-t border-slate-100 bg-slate-50/70 px-3 py-1.5 text-center md:hidden">
+        <h1 className="text-base font-extrabold text-slate-900">{displayTitle}</h1>
       </div>
 
       <PlaybackProgress />

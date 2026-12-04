@@ -3,24 +3,24 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useScreenPlayerStore } from '../../application/store/screenPlayerStore';
+import { useSimonModuleStore } from '../../application/store/simonModuleStore';
 import { useAuthStore } from '../../application/store/authStore';
-import { ActivitiesEditor } from '../../presentation/components/admin/ActivitiesEditor';
 import { AdminLogin } from '../../presentation/components/admin/AdminLogin';
-import { AnnouncementsEditor } from '../../presentation/components/admin/AnnouncementsEditor';
-import { GoalEditor } from '../../presentation/components/admin/GoalEditor';
-import { ServicesEditor } from '../../presentation/components/admin/ServicesEditor';
 import { MusicControl } from '../../presentation/components/admin/MusicControl';
-import { PunctualityEditor } from '../../presentation/components/admin/PunctualityEditor';
-import { TickerEditor } from '../../presentation/components/admin/TickerEditor';
+import { ServicesEditor } from '../../presentation/components/admin/ServicesEditor';
+import { isSupabaseConfigured } from '../../infrastructure/supabase/client';
+import { MarcacionesAdminForm } from '../../presentation/components/admin/sprint2/MarcacionesAdminForm';
+import { PersonalAdminForm } from '../../presentation/components/admin/sprint2/PersonalAdminForm';
+import { NovedadesAdminForm } from '../../presentation/components/admin/sprint2/NovedadesAdminForm';
+import { ImportacionHuelleroForm } from '../../presentation/components/admin/sprint2/ImportacionHuelleroForm';
+import { ServiciosManualesAdminForm } from '../../presentation/components/admin/sprint2/ServiciosManualesAdminForm';
+import { ConfiguracionAdminForm } from '../../presentation/components/admin/sprint2/ConfiguracionAdminForm';
 import {
   Tv,
   Play,
   Pause,
   ChevronLeft,
   ChevronRight,
-  ListOrdered,
-  Megaphone,
-  Target,
   ClipboardList,
   ArrowRight,
   ArrowUp,
@@ -38,6 +38,10 @@ import {
   Palette,
   Menu,
   X,
+  Users,
+  CalendarOff,
+  FileSpreadsheet,
+  Settings,
 } from 'lucide-react';
 
 export default function AdminPage() {
@@ -68,7 +72,13 @@ export default function AdminPage() {
   } = useScreenPlayerStore();
 
   const [activeTab, setActiveTab] = useState<
-    'control' | 'servicios' | 'puntualidad' | 'anuncios' | 'meta' | 'actividades' | 'marquesina'
+    | 'control'
+    | 'marcaciones'
+    | 'personal'
+    | 'novedades'
+    | 'importacion'
+    | 'servicios'
+    | 'configuracion'
   >('control');
   const [globalTimeInput, setGlobalTimeInput] = useState<number>(10);
   const [draggedViewId, setDraggedViewId] = useState<number | null>(null);
@@ -85,6 +95,7 @@ export default function AdminPage() {
 
   useEffect(() => {
     checkAuth();
+    useSimonModuleStore.getState().hydrate();
     setIsAuthChecked(true);
   }, [checkAuth]);
 
@@ -139,44 +150,44 @@ export default function AdminPage() {
     {
       id: 'control',
       label: 'Control de TV',
-      description: 'Transmisión, música, tema, secuencia y tiempos de la pantalla',
+      description: 'Transmisión, orden, vistas activas y tiempos de rotación',
       icon: Tv,
     },
     {
-      id: 'servicios',
-      label: 'Servicios de hoy',
-      description: 'Gestión de servicios técnicos y seguimiento del día',
-      icon: ClipboardList,
-    },
-    {
-      id: 'puntualidad',
-      label: 'Asistencia',
-      description: 'Registro y consulta de asistencia por fecha',
+      id: 'marcaciones',
+      label: 'Marcaciones',
+      description: 'Carga diaria HH:MM y grilla semanal con check de 3 estados',
       icon: Clock,
     },
     {
-      id: 'anuncios',
-      label: 'Anuncio de hoy',
-      description: 'Avisos y comunicados visibles en la pantalla TV',
-      icon: Megaphone,
+      id: 'personal',
+      label: 'Personal',
+      description: 'Directorio del equipo, códigos de huellero y pendientes por revisar',
+      icon: Users,
     },
     {
-      id: 'actividades',
-      label: 'Actividades & Bitácora',
-      description: 'Historial y trazabilidad de actividades internas',
+      id: 'novedades',
+      label: 'Novedades',
+      description: 'Faltas, permisos, vacaciones, licencias, feriados e ingresos en cliente',
+      icon: CalendarOff,
+    },
+    {
+      id: 'importacion',
+      label: 'Importar Huellero',
+      description: 'Carga masiva de marcaciones CSV sin duplicados',
+      icon: FileSpreadsheet,
+    },
+    {
+      id: 'servicios',
+      label: 'Servicios manuales',
+      description: 'Programación de servicios técnicos con catálogos de RP-TECH',
       icon: ClipboardList,
     },
     {
-      id: 'meta',
-      label: 'Meta comercial',
-      description: 'Avance porcentual de la meta comercial del mes',
-      icon: Target,
-    },
-    {
-      id: 'marquesina',
-      label: 'Marquesina',
-      description: 'Mensajes activos en la cinta inferior de la TV',
-      icon: ListOrdered,
+      id: 'configuracion',
+      label: 'Configuración',
+      description: 'Horarios, tolerancia, fuente de servicios, meta y pausa',
+      icon: Settings,
     },
   ];
 
@@ -868,9 +879,9 @@ export default function AdminPage() {
             </div>
           )}
 
-          {/* Tab Content: Actividades & Bitácora */}
-          {activeTab === 'actividades' && (
-            <ActivitiesEditor
+          {/* Sprint 2 Admin Forms */}
+          {activeTab === 'marcaciones' && (
+            <MarcacionesAdminForm
               onNotify={(message) => {
                 setNotification(message);
                 setTimeout(() => setNotification(null), 3000);
@@ -878,9 +889,8 @@ export default function AdminPage() {
             />
           )}
 
-          {/* Tab Content: Servicios de hoy (vista 1, datos en Supabase) */}
-          {activeTab === 'servicios' && (
-            <ServicesEditor
+          {activeTab === 'personal' && (
+            <PersonalAdminForm
               onNotify={(message) => {
                 setNotification(message);
                 setTimeout(() => setNotification(null), 3000);
@@ -888,9 +898,8 @@ export default function AdminPage() {
             />
           )}
 
-          {/* Tab Content: Puntualidad (hoy, semana y mes) */}
-          {activeTab === 'puntualidad' && (
-            <PunctualityEditor
+          {activeTab === 'novedades' && (
+            <NovedadesAdminForm
               onNotify={(message) => {
                 setNotification(message);
                 setTimeout(() => setNotification(null), 3000);
@@ -898,29 +907,34 @@ export default function AdminPage() {
             />
           )}
 
-          {/* Tab Content: Anuncios (datos en Supabase) */}
-          {activeTab === 'anuncios' && (
-            <AnnouncementsEditor
+          {activeTab === 'importacion' && (
+            <ImportacionHuelleroForm
               onNotify={(message) => {
                 setNotification(message);
-                setTimeout(() => setNotification(null), 3000);
+                setTimeout(() => setNotification(null), 3500);
               }}
             />
           )}
 
-          {/* Tab Content: Meta Comercial */}
-          {activeTab === 'meta' && (
-            <GoalEditor
-              onNotify={(message) => {
-                setNotification(message);
-                setTimeout(() => setNotification(null), 3000);
-              }}
-            />
-          )}
+          {activeTab === 'servicios' &&
+            (isSupabaseConfigured ? (
+              <ServicesEditor
+                onNotify={(message) => {
+                  setNotification(message);
+                  setTimeout(() => setNotification(null), 3000);
+                }}
+              />
+            ) : (
+              <ServiciosManualesAdminForm
+                onNotify={(message) => {
+                  setNotification(message);
+                  setTimeout(() => setNotification(null), 3000);
+                }}
+              />
+            ))}
 
-          {/* Tab Content: Marquesina */}
-          {activeTab === 'marquesina' && (
-            <TickerEditor
+          {activeTab === 'configuracion' && (
+            <ConfiguracionAdminForm
               onNotify={(message) => {
                 setNotification(message);
                 setTimeout(() => setNotification(null), 3000);
