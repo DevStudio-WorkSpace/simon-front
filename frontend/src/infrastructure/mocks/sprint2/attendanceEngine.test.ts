@@ -5,6 +5,8 @@ import {
   computeVistaProgramacion,
   computeVistaPuntualidadMes,
   computeVistaPuntualidadSemana,
+  formatTardinessMinutes,
+  formatTimeInput24h,
   runImportacionMarcaciones,
 } from './attendanceEngine';
 import { buildInitialSprint2Dataset } from './fixtures';
@@ -201,5 +203,17 @@ describe('Motor de asistencia y vistas Sprint 2 (Contrato v1)', () => {
     const mes = computeVistaPuntualidadMes(ds, 2026, 11, '2026-12-04');
     expect(mes.semanas).toHaveLength(4);
     expect(mes.periodo).toBe('cerrado');
+  });
+
+  it('formatea entradas de hora 24h con padStart/padEnd (9:20 -> 09:20, 9:2 -> 09:20)', () => {
+    expect(formatTimeInput24h('9:20')).toBe('09:20');
+    expect(formatTimeInput24h('9:2')).toBe('09:20');
+    expect(formatTimeInput24h('8:05')).toBe('08:05');
+    expect(formatTimeInput24h('14:3')).toBe('14:30');
+    expect(formatTimeInput24h('25:00')).toBeNull();
+    expect(formatTardinessMinutes(66)).toBe('1 hora y 6 minutos');
+    expect(formatTardinessMinutes(66, true)).toBe('1h 6m');
+    expect(formatTardinessMinutes(60)).toBe('1 hora');
+    expect(formatTardinessMinutes(12)).toBe('12 min');
   });
 });

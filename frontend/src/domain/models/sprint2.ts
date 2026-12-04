@@ -335,4 +335,6 @@ export interface SimonModuleDataset {
   novedades: SimonNovedad[];
   servicios: SimonServicioManual[];
   importaciones: SimonImportacionLog[];
+  /** Motivos opcionales registrados manualmente cuando una persona queda sin registro (clave: personaId|YYYY-MM-DD). */
+  motivos_sin_registro?: Record<string, string>;
 }

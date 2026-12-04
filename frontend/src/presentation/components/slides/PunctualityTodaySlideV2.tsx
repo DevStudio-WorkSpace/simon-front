@@ -1,11 +1,12 @@
 'use client';
 
 import React from 'react';
-import { BarChart3, CheckCircle2, Target, Wrench } from 'lucide-react';
+import { AlertTriangle, BarChart3, CheckCircle2, Target, Wrench } from 'lucide-react';
 import type {
   PuntualidadDiaPersona,
   VistaPuntualidadDiaResponse,
 } from '../../../domain/models/sprint2';
+import { formatTardinessMinutes } from '../../../infrastructure/mocks/sprint2/attendanceEngine';
 import { useScreenPlayerStore } from '../../../application/store/screenPlayerStore';
 
 const PAGE_SIZE = 16;
@@ -30,14 +31,19 @@ function ArrivalStatusCell({ person }: { person: PuntualidadDiaPersona }) {
     case 'a_tiempo':
       return (
         <div className="flex flex-col items-end leading-tight">
-          <span className="font-bold tabular-nums text-emerald-700">{person.hora ?? '—'}</span>
+          <span className="inline-flex items-center gap-1 font-bold tabular-nums text-emerald-700">
+            <CheckCircle2 className="h-4 w-4 shrink-0 xl:h-5 xl:w-5" />
+            {person.hora ?? '—'}
+          </span>
         </div>
       );
     case 'tardanza':
       return (
         <div className="flex flex-col items-end leading-tight">
-          <span className="font-extrabold tabular-nums text-amber-700">
-            {person.hora ?? '—'} ▲ +{person.minutos ?? 0}
+          <span className="inline-flex items-center gap-1 font-extrabold tabular-nums text-amber-700">
+            {person.hora ?? '—'}
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 xl:h-5 xl:w-5" />+
+            {formatTardinessMinutes(person.minutos, true)}
           </span>
         </div>
       );
@@ -57,7 +63,11 @@ function ArrivalStatusCell({ person }: { person: PuntualidadDiaPersona }) {
       return <span className="font-bold text-slate-400">—</span>;
     case 'sin_registro':
     default:
-      return (
+      return person.motivo && person.motivo !== 'Sin registro' ? (
+        <span className="rounded-md bg-slate-200/80 px-2 py-0.5 text-xs font-bold text-slate-600 xl:text-lg">
+          {person.motivo}
+        </span>
+      ) : (
         <span className="text-xs font-semibold text-slate-500 xl:text-lg">— Sin registro</span>
       );
   }
@@ -76,7 +86,7 @@ function PeopleColumn({
     <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 xl:p-5">
       <div className="mb-2.5 flex items-center gap-2.5">
         <span className="h-6 w-1.5 rounded-full bg-[#E6007E] xl:h-8" />
-        <h2 className="text-lg font-extrabold text-slate-900 xl:text-3xl">{title}</h2>
+        <h2 className="font-extrabold text-slate-900 text-[clamp(1.05rem,1.65vw,2rem)]">{title}</h2>
       </div>
 
       <table className="w-full table-fixed border-collapse">
@@ -86,7 +96,7 @@ function PeopleColumn({
           <col className="w-[34%]" />
         </colgroup>
         <thead>
-          <tr className="border-b border-slate-200 text-left text-[11px] font-extrabold uppercase tracking-wide text-slate-500 xl:text-base">
+          <tr className="border-b border-slate-200 text-left font-extrabold uppercase tracking-wide text-slate-500 text-[clamp(0.7rem,0.9vw,1.05rem)]">
             <th className="pb-1.5">N.º</th>
             <th className="pb-1.5">Personal</th>
             <th className="pb-1.5 text-right">Hora</th>
@@ -96,7 +106,7 @@ function PeopleColumn({
           {rows.map((p) => (
             <tr
               key={p.persona_id}
-              className="border-t border-slate-200/60 text-sm xl:text-[26px] xl:leading-tight"
+              className="border-t border-slate-200/60 text-[clamp(0.85rem,1.4vw,1.75rem)] leading-tight"
             >
               <td className="py-1.5 xl:py-2.5">
                 <span
@@ -178,15 +188,15 @@ export function PunctualityTodaySlideV2({ data }: { data: VistaPuntualidadDiaRes
             </div>
 
             <div className="mt-1 flex items-baseline gap-2.5">
-              <strong className="text-5xl font-black leading-none text-emerald-800 tabular-nums xl:text-[82px]">
+              <strong className="font-black leading-none text-emerald-800 tabular-nums text-[clamp(2.5rem,4.6vw,5.25rem)]">
                 {resumen.a_tiempo}
               </strong>
-              <span className="text-lg font-bold text-emerald-900/80 xl:text-3xl">
+              <span className="font-bold text-emerald-900/80 text-[clamp(1rem,1.65vw,2rem)]">
                 de {resumen.personal}
               </span>
             </div>
 
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-emerald-200/80 pt-2 text-xs font-bold xl:text-lg">
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-emerald-200/80 pt-2 font-bold text-[clamp(0.75rem,1.05vw,1.25rem)]">
               <span className="text-amber-800">▲ {resumen.tardanzas} tardanzas</span>
               <span className="text-slate-400">·</span>
               <span className="text-slate-600">— {resumen.sin_registro} sin registro</span>

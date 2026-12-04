@@ -88,38 +88,42 @@ export function ServicesSlideV2({ data }: { data: VistaProgramacionResponse }) {
           </span>
         </div>
 
-        <div className="flex items-center gap-3 rounded-xl bg-red-50 px-4 py-2.5 xl:px-5 xl:py-3.5">
-          <span className="text-3xl font-black leading-none text-red-600 tabular-nums xl:text-6xl">
+        <div className="flex items-center gap-2.5 rounded-xl bg-red-50 px-3 py-2 sm:px-4 xl:px-5 xl:py-3.5">
+          <span className="font-black leading-none text-red-600 tabular-nums text-[clamp(1.75rem,3.6vw,4.5rem)]">
             {indicadores.urgentes}
           </span>
-          <span className="text-sm font-bold leading-tight text-red-700 xl:text-xl">urgentes</span>
+          <span className="font-bold leading-tight text-red-700 text-[clamp(0.8rem,1.2vw,1.5rem)]">
+            urgentes
+          </span>
         </div>
 
-        <div className="flex items-center gap-3 rounded-xl bg-blue-50 px-4 py-2.5 xl:px-5 xl:py-3.5">
-          <span className="text-3xl font-black leading-none text-blue-700 tabular-nums xl:text-6xl">
+        <div className="flex items-center gap-2.5 rounded-xl bg-blue-50 px-3 py-2 sm:px-4 xl:px-5 xl:py-3.5">
+          <span className="font-black leading-none text-blue-700 tabular-nums text-[clamp(1.75rem,3.6vw,4.5rem)]">
             {indicadores.atendiendo}
           </span>
-          <span className="text-sm font-bold leading-tight text-blue-800 xl:text-xl">
+          <span className="font-bold leading-tight text-blue-800 text-[clamp(0.8rem,1.2vw,1.5rem)]">
             atendiendo ahora
           </span>
         </div>
 
-        <div className="flex items-center gap-3 rounded-xl bg-purple-50 px-4 py-2.5 xl:px-5 xl:py-3.5">
-          <span className="text-3xl font-black leading-none text-purple-700 tabular-nums xl:text-6xl">
+        <div className="flex items-center gap-2.5 rounded-xl bg-purple-50 px-3 py-2 sm:px-4 xl:px-5 xl:py-3.5">
+          <span className="font-black leading-none text-purple-700 tabular-nums text-[clamp(1.75rem,3.6vw,4.5rem)]">
             {indicadores.sin_tecnico}
           </span>
-          <span className="text-sm font-bold leading-tight text-purple-800 xl:text-xl">
+          <span className="font-bold leading-tight text-purple-800 text-[clamp(0.8rem,1.2vw,1.5rem)]">
             sin técnico
           </span>
         </div>
 
-        <div className="flex items-center gap-3 rounded-xl bg-amber-50 px-4 py-2.5 xl:px-5 xl:py-3.5">
-          <span className="text-3xl font-black leading-none text-amber-700 tabular-nums xl:text-6xl">
+        <div className="col-span-2 flex items-center gap-2.5 rounded-xl bg-amber-50 px-3 py-2 sm:col-span-1 sm:px-4 xl:px-5 xl:py-3.5">
+          <span className="font-black leading-none text-amber-700 tabular-nums text-[clamp(1.75rem,3.6vw,4.5rem)]">
             {indicadores.por_llamar}
           </span>
           <div className="leading-tight">
-            <span className="block text-sm font-bold text-amber-800 xl:text-xl">por llamar</span>
-            <span className="block text-xs font-medium text-amber-700/90 xl:text-base">
+            <span className="block font-bold text-amber-800 text-[clamp(0.8rem,1.2vw,1.5rem)]">
+              por llamar
+            </span>
+            <span className="block font-medium text-amber-700/90 text-[clamp(0.7rem,0.9vw,1.1rem)]">
               (seguimiento)
             </span>
           </div>
@@ -129,7 +133,7 @@ export function ServicesSlideV2({ data }: { data: VistaProgramacionResponse }) {
       {/* Main Table */}
       <div className="flex-1 overflow-x-auto rounded-xl border border-slate-200 bg-white">
         {pageItems.length > 0 ? (
-          <table className="w-full table-fixed border-collapse text-left">
+          <table className="w-full min-w-[660px] table-fixed border-collapse text-left">
             <colgroup>
               <col className="w-[6%]" />
               <col className="w-[20%]" />
@@ -140,7 +144,7 @@ export function ServicesSlideV2({ data }: { data: VistaProgramacionResponse }) {
               <col className="w-[12%]" />
             </colgroup>
             <thead>
-              <tr className="border-b border-slate-200 bg-white text-xs font-extrabold text-slate-900 xl:text-xl">
+              <tr className="border-b border-slate-200 bg-white font-extrabold text-slate-900 text-[clamp(0.75rem,1.15vw,1.45rem)]">
                 <th className="px-3 py-2.5 xl:py-3.5">N.º</th>
                 <th className="px-2 py-2.5 xl:py-3.5">Cliente</th>
                 <th className="px-2 py-2.5 xl:py-3.5">Servicio</th>
@@ -165,14 +169,14 @@ export function ServicesSlideV2({ data }: { data: VistaProgramacionResponse }) {
                       <tr className="bg-blue-50">
                         <td
                           colSpan={7}
-                          className="px-3 py-1.5 text-left text-base font-extrabold leading-none tracking-wide text-blue-800 xl:text-lg"
+                          className="px-3 py-1.5 text-left font-extrabold leading-none tracking-wide text-blue-800 text-[clamp(0.85rem,1.1vw,1.35rem)]"
                         >
                           MAÑANA
                         </td>
                       </tr>
                     )}
                     <tr
-                      className={`border-t border-slate-200/70 text-sm xl:text-[26px] xl:leading-tight ${
+                      className={`border-t border-slate-200/70 text-[clamp(0.8rem,1.45vw,1.75rem)] leading-tight ${
                         isUrgent
                           ? 'border-l-4 border-l-red-600 bg-red-50/40'
                           : 'even:bg-slate-50/70'
@@ -232,7 +236,7 @@ export function ServicesSlideV2({ data }: { data: VistaProgramacionResponse }) {
       </div>
 
       {/* Footer Legend & Pagination */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-1 text-xs font-semibold text-slate-700 xl:text-[22px]">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-1 font-semibold text-slate-700 text-[clamp(0.75rem,1.15vw,1.4rem)]">
         <div className="flex flex-wrap items-center gap-4">
           <span className="font-extrabold text-red-600">Urgente = máquina parada</span>
           <span className="text-slate-300">|</span>

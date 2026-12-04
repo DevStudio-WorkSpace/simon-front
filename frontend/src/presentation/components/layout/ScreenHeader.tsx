@@ -170,14 +170,14 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, viewTipo }) =
             height={285}
             className="h-auto w-24 shrink-0 sm:w-32 xl:w-40"
           />
-          <span className="hidden whitespace-nowrap border-l border-slate-200 pl-3 text-sm font-bold text-slate-800 min-[900px]:inline xl:text-2xl">
+          <span className="hidden whitespace-nowrap border-l border-slate-200 pl-3 font-bold text-slate-800 min-[900px]:inline text-[clamp(0.875rem,1.25vw,1.625rem)]">
             {areaLabel}
           </span>
         </div>
 
         {/* Center View Title (Visible on md and larger) */}
         <div className="hidden min-w-0 text-center md:block">
-          <h1 className="truncate text-lg font-extrabold tracking-tight text-slate-900 xl:text-3xl">
+          <h1 className="truncate font-extrabold tracking-tight text-slate-900 text-[clamp(1.125rem,1.8vw,2.25rem)]">
             {displayTitle}
           </h1>
         </div>
@@ -185,7 +185,7 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, viewTipo }) =
         {/* Right Status & Meta */}
         <div className="flex shrink-0 items-center gap-2 sm:gap-3 md:justify-end md:gap-4">
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold xl:text-xl ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-bold text-[clamp(0.75rem,1.05vw,1.35rem)] ${
               paused ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'
             }`}
           >

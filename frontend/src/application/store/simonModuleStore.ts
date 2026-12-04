@@ -13,6 +13,7 @@ import type {
   VistaPuntualidadSemanaResponse,
 } from '../../domain/models/sprint2';
 import {
+  addDaysISO,
   computePersonDayAttendance,
   computeVistaProgramacion,
   computeVistaPuntualidadDia,
@@ -41,6 +42,10 @@ function readStoredDataset(): SimonModuleDataset | null {
       novedades: Array.isArray(parsed.novedades) ? parsed.novedades : [],
       servicios: Array.isArray(parsed.servicios) ? parsed.servicios : [],
       importaciones: Array.isArray(parsed.importaciones) ? parsed.importaciones : [],
+      motivos_sin_registro:
+        parsed.motivos_sin_registro && typeof parsed.motivos_sin_registro === 'object'
+          ? parsed.motivos_sin_registro
+          : {},
     };
   } catch {
     return null;
@@ -92,6 +97,7 @@ interface SimonModuleState {
    * 3er clic -> Blanco (sin_registro / elimina marcación manual)
    */
   cycleQuickAttendanceCheck: (personaId: string, fecha: string) => void;
+  setSinRegistroMotivo: (personaId: string, fecha: string, motivo: string) => void;
 
   addNovedad: (novedad: Omit<SimonNovedad, 'id'>) => void;
   deleteNovedad: (id: string) => void;
@@ -105,6 +111,31 @@ interface SimonModuleState {
   deleteServicio: (id: string) => void;
 
   updateConfiguracion: (partial: Partial<SimonConfiguracion>) => void;
+}
+
+function removeDayFromPersonNovedades(
+  novedades: SimonNovedad[],
+  personaId: string,
+  fecha: string,
+): SimonNovedad[] {
+  const next: SimonNovedad[] = [];
+  for (const n of novedades) {
+    if (n.persona_id !== personaId || fecha < n.desde || fecha > n.hasta) {
+      next.push(n);
+      continue;
+    }
+    // Si la novedad cubre solo ese día, se elimina; si cubre un rango, se parte excluyendo ese día.
+    if (n.desde === fecha && n.hasta === fecha) continue;
+    if (n.desde === fecha) {
+      next.push({ ...n, desde: addDaysISO(fecha, 1) });
+    } else if (n.hasta === fecha) {
+      next.push({ ...n, hasta: addDaysISO(fecha, -1) });
+    } else {
+      next.push({ ...n, id: `${n.id}-a`, hasta: addDaysISO(fecha, -1) });
+      next.push({ ...n, id: `${n.id}-b`, desde: addDaysISO(fecha, 1) });
+    }
+  }
+  return next;
 }
 
 const initialDataset = buildInitialSprint2Dataset();
@@ -176,12 +207,12 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
 
     setManualPunch: (personaId: string, fecha: string, horaHHMM: string | null) => {
       const { dataset } = get();
-      // Conservamos marcaciones de huellero (no se editan) y reemplazamos solo la manual del día
       const filtered = dataset.marcaciones.filter(
-        (m) => !(m.persona_id === personaId && m.fecha === fecha && m.origen === 'manual'),
+        (m) => !(m.persona_id === personaId && m.fecha === fecha),
       );
+      const nextNovedades = removeDayFromPersonNovedades(dataset.novedades, personaId, fecha);
       if (!horaHHMM || !horaHHMM.trim()) {
-        commit({ ...dataset, marcaciones: filtered });
+        commit({ ...dataset, marcaciones: filtered, novedades: nextNovedades });
         return;
       }
       const nextPunch = {
@@ -192,7 +223,7 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
         origen: 'manual' as const,
         importacion_id: null,
       };
-      commit({ ...dataset, marcaciones: [...filtered, nextPunch] });
+      commit({ ...dataset, marcaciones: [...filtered, nextPunch], novedades: nextNovedades });
     },
 
     cycleQuickAttendanceCheck: (personaId: string, fecha: string) => {
@@ -205,16 +236,18 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
       const entrada = persona.hora_entrada || dataset.configuracion.hora_entrada;
       const tolerancia = persona.tolerancia_hasta || dataset.configuracion.tolerancia_hasta;
 
-      // Eliminamos marcaciones previas del día para que el check de 3 estados refleje exactamente el ciclo pedido
+      // Eliminamos marcaciones y novedades personales previas de ese día para que el admin pueda editar cualquier celda
       const withoutDay = dataset.marcaciones.filter(
         (m) => !(m.persona_id === personaId && m.fecha === fecha),
       );
+      const nextNovedades = removeDayFromPersonNovedades(dataset.novedades, personaId, fecha);
 
       if (estado === 'a_tiempo') {
         // 2do clic: Amarillo (tardanza: 1 min después de tolerancia, ej. 08:51 -> +6 min)
         const tardyHora = addOneMinuteHHMMSS(tolerancia);
         commit({
           ...dataset,
+          novedades: nextNovedades,
           marcaciones: [
             ...withoutDay,
             {
@@ -229,11 +262,12 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
         });
       } else if (estado === 'tardanza') {
         // 3er clic: Blanco (sin registro)
-        commit({ ...dataset, marcaciones: withoutDay });
+        commit({ ...dataset, novedades: nextNovedades, marcaciones: withoutDay });
       } else {
         // 1er clic: Verde (a tiempo)
         commit({
           ...dataset,
+          novedades: nextNovedades,
           marcaciones: [
             ...withoutDay,
             {
@@ -247,6 +281,20 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
           ],
         });
       }
+    },
+
+    setSinRegistroMotivo: (personaId: string, fecha: string, motivo: string) => {
+      const { dataset } = get();
+      const key = `${personaId}|${fecha}`;
+      const nextMotivos = { ...(dataset.motivos_sin_registro ?? {}) };
+      const nextNovedades = removeDayFromPersonNovedades(dataset.novedades, personaId, fecha);
+      const cleaned = motivo.trim();
+      if (cleaned) {
+        nextMotivos[key] = cleaned;
+      } else {
+        delete nextMotivos[key];
+      }
+      commit({ ...dataset, novedades: nextNovedades, motivos_sin_registro: nextMotivos });
     },
 
     addNovedad: (novedad: Omit<SimonNovedad, 'id'>) => {

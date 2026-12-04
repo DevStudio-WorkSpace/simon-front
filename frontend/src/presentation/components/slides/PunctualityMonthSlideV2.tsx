@@ -217,14 +217,14 @@ export function PunctualityMonthSlideV2({ data }: { data: VistaPuntualidadMesRes
     <section className="flex h-full w-full flex-col gap-2.5 xl:gap-3.5">
       {/* Main Monthly Evolution Table */}
       <div className="flex-1 overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <table className="h-full w-full table-fixed border-collapse">
+        <table className="h-full w-full min-w-[660px] table-fixed border-collapse">
           <colgroup>
             <col className="w-[23%]" />
             <col className="w-[54%]" />
             <col className="w-[23%]" />
           </colgroup>
           <thead>
-            <tr className="bg-[#132245] text-xs font-extrabold uppercase tracking-wide text-white xl:text-xl">
+            <tr className="bg-[#132245] font-extrabold uppercase tracking-wide text-white text-[clamp(0.7rem,1.1vw,1.35rem)]">
               <th className="px-4 py-2.5 text-left">Personal</th>
               <th className="px-2 py-2.5">
                 <div
@@ -247,7 +247,7 @@ export function PunctualityMonthSlideV2({ data }: { data: VistaPuntualidadMesRes
             {pagePeople.map((person) => (
               <tr
                 key={person.persona_id}
-                className="border-t border-slate-200/80 even:bg-slate-50/60 text-sm xl:text-[26px] xl:leading-tight"
+                className="border-t border-slate-200/80 even:bg-slate-50/60 text-[clamp(0.8rem,1.4vw,1.75rem)] leading-tight"
               >
                 <td className="px-4 py-1.5 font-bold text-slate-900">
                   <div className="flex items-center gap-1.5 min-w-0">
@@ -266,7 +266,7 @@ export function PunctualityMonthSlideV2({ data }: { data: VistaPuntualidadMesRes
                     evolucionTipo={person.evolucion.tipo}
                   />
                 </td>
-                <td className="whitespace-nowrap px-4 py-1.5 text-xs xl:text-2xl">
+                <td className="whitespace-nowrap px-4 py-1.5 text-[clamp(0.75rem,1.25vw,1.5rem)]">
                   <EvolucionBadge evolucion={person.evolucion} />
                 </td>
               </tr>
@@ -276,7 +276,7 @@ export function PunctualityMonthSlideV2({ data }: { data: VistaPuntualidadMesRes
       </div>
 
       {/* Exact Footer from SIMON.md */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#E6007E] pt-2 text-xs font-semibold text-slate-700 xl:text-[22px]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#E6007E] pt-2 font-semibold text-slate-700 text-[clamp(0.75rem,1.15vw,1.4rem)]">
         <p>
           Porcentaje de llegadas a tiempo sobre los días con ingreso registrado. Faltas, permisos y
           días sin registro no entran en el porcentaje. Cambio: última semana frente a la primera;

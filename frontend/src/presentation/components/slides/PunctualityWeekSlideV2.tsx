@@ -1,12 +1,15 @@
 'use client';
 
 import React from 'react';
-import { Wrench } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Wrench } from 'lucide-react';
 import type {
   PuntualidadSemanaCelda,
   VistaPuntualidadSemanaResponse,
 } from '../../../domain/models/sprint2';
-import { shortNovedadMotivo } from '../../../infrastructure/mocks/sprint2/attendanceEngine';
+import {
+  formatTardinessMinutes,
+  shortNovedadMotivo,
+} from '../../../infrastructure/mocks/sprint2/attendanceEngine';
 import { useScreenPlayerStore } from '../../../application/store/screenPlayerStore';
 
 const PAGE_SIZE = 16;
@@ -48,16 +51,20 @@ function CellPill({ celda }: { celda: PuntualidadSemanaCelda }) {
     case 'a_tiempo':
       return (
         <span
-          className="flex h-full w-full items-center justify-center rounded-lg bg-emerald-100/80 px-2 py-1 text-base font-black text-emerald-700 xl:text-2xl"
+          className="flex h-full w-full items-center justify-center rounded-lg bg-emerald-100/80 px-2 py-1 text-emerald-700"
           title="A tiempo"
         >
-          ✓
+          <CheckCircle2 className="h-5 w-5 stroke-[2.5] xl:h-7 xl:w-7" aria-label="A tiempo" />
         </span>
       );
     case 'tardanza':
       return (
         <span className="flex h-full w-full items-center justify-center gap-1 rounded-lg bg-amber-100/90 px-2 py-1 text-xs font-extrabold tabular-nums text-amber-900 xl:text-xl">
-          <span className="text-amber-600">▲</span>+{celda.minutos ?? 0} min
+          <AlertTriangle
+            className="h-4 w-4 shrink-0 text-amber-600 xl:h-5 xl:w-5"
+            aria-label="Tardanza"
+          />
+          +{formatTardinessMinutes(celda.minutos, true)}
         </span>
       );
     case 'falta':
@@ -77,10 +84,10 @@ function CellPill({ celda }: { celda: PuntualidadSemanaCelda }) {
     default:
       return (
         <span
-          className="flex h-full w-full items-center justify-center rounded-lg bg-slate-200/70 px-2 py-1 text-sm font-bold text-slate-500 xl:text-xl"
-          title="Sin registro"
+          className="flex h-full w-full items-center justify-center rounded-lg bg-slate-200/70 px-2 py-1 text-xs font-bold text-slate-600 xl:text-lg"
+          title={celda.motivo || 'Sin registro'}
         >
-          —
+          {celda.motivo ? celda.motivo : '—'}
         </span>
       );
   }
@@ -109,7 +116,7 @@ export function PunctualityWeekSlideV2({ data }: { data: VistaPuntualidadSemanaR
 
       {/* Weekly Grid Table */}
       <div className="flex-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-2 xl:p-3">
-        <table className="h-full w-full table-fixed border-separate border-spacing-x-1.5 border-spacing-y-1">
+        <table className="h-full w-full min-w-[660px] table-fixed border-separate border-spacing-x-1.5 border-spacing-y-1">
           <colgroup>
             <col className="w-[24%]" />
             {data.dias.map((d) => (
@@ -118,7 +125,7 @@ export function PunctualityWeekSlideV2({ data }: { data: VistaPuntualidadSemanaR
             <col className="w-[11%]" />
           </colgroup>
           <thead>
-            <tr className="text-center text-xs font-extrabold uppercase tracking-wide text-slate-800 xl:text-xl">
+            <tr className="text-center font-extrabold uppercase tracking-wide text-slate-800 text-[clamp(0.7rem,1.1vw,1.35rem)]">
               <th className="rounded-lg bg-slate-100 px-3 py-2 text-left">
                 <span className="inline-flex items-center gap-2">
                   <span className="h-4 w-1 rounded-full bg-[#E6007E]" />
@@ -147,7 +154,10 @@ export function PunctualityWeekSlideV2({ data }: { data: VistaPuntualidadSemanaR
             {pagePeople.map((person, rowIdx) => {
               const globalNum = startIdx + rowIdx + 1;
               return (
-                <tr key={person.persona_id} className="text-sm xl:text-[26px] xl:leading-tight">
+                <tr
+                  key={person.persona_id}
+                  className="text-[clamp(0.8rem,1.4vw,1.75rem)] leading-tight"
+                >
                   <td className="rounded-lg bg-slate-50/80 px-3 py-1.5 font-bold text-slate-900">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className="w-6 shrink-0 font-bold tabular-nums text-slate-500 xl:w-9">
@@ -196,10 +206,10 @@ export function PunctualityWeekSlideV2({ data }: { data: VistaPuntualidadSemanaR
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-800 xl:text-[22px]">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
           <span className="inline-flex items-center gap-1.5">
-            <span className="font-black text-emerald-700">✓</span> A tiempo
+            <CheckCircle2 className="h-4 w-4 text-emerald-700 xl:h-5 xl:w-5" /> A tiempo
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="font-black text-amber-600">▲</span> Tardanza
+            <AlertTriangle className="h-4 w-4 text-amber-600 xl:h-5 xl:w-5" /> Tardanza
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="font-black text-slate-500">—</span> Sin registro

@@ -63,9 +63,79 @@ export function formatHHMM(time: string): string {
   return `${h.padStart(2, '0')}:${m.padStart(2, '0')}`;
 }
 
+/**
+ * Formatea minutos de tardanza:
+ * - < 60: "12 min" (compacto: "12m")
+ * - >= 60: "1 hora y 6 minutos" (compacto: "1h 6m")
+ */
+export function formatTardinessMinutes(
+  minutes: number | null | undefined,
+  compact = false,
+): string {
+  const total = Math.max(0, Math.round(minutes ?? 0));
+  if (total < 60) {
+    return compact ? `${total}m` : `${total} min`;
+  }
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  if (compact) {
+    return m === 0 ? `${h}h` : `${h}h ${m}m`;
+  }
+  const hLabel = h === 1 ? '1 hora' : `${h} horas`;
+  if (m === 0) return hLabel;
+  const mLabel = m === 1 ? '1 minuto' : `${m} minutos`;
+  return `${hLabel} y ${mLabel}`;
+}
+
 export function normalizeHHMMSS(time: string): string {
   const [h = '00', m = '00', s = '00'] = time.trim().split(':');
   return `${h.padStart(2, '0')}:${m.padStart(2, '0')}:${s.padStart(2, '0')}`;
+}
+
+/**
+ * Formatea una entrada de hora libre a 24h HH:MM:
+ * - "9:20" -> "09:20"
+ * - "9:2"  -> "09:20"
+ * - "8:05" -> "08:05"
+ * - "8"    -> "08:00"
+ */
+export function formatTimeInput24h(raw: string): string | null {
+  const cleaned = raw.trim();
+  if (!cleaned) return null;
+
+  let hStr = '';
+  let mStr = '';
+
+  if (cleaned.includes(':')) {
+    const parts = cleaned.split(':');
+    if (parts.length > 2) return null;
+    hStr = parts[0].replace(/\D/g, '');
+    mStr = (parts[1] ?? '').replace(/\D/g, '');
+    if (!hStr) return null;
+    if (mStr.length === 0) mStr = '00';
+    else if (mStr.length === 1) mStr = mStr.padEnd(2, '0'); // 9:2 -> 09:20
+    else if (mStr.length > 2) mStr = mStr.slice(0, 2);
+  } else {
+    const digits = cleaned.replace(/\D/g, '');
+    if (!digits) return null;
+    if (digits.length <= 2) {
+      hStr = digits;
+      mStr = '00';
+    } else if (digits.length === 3) {
+      hStr = digits.slice(0, 1);
+      mStr = digits.slice(1, 3);
+    } else {
+      hStr = digits.slice(0, 2);
+      mStr = digits.slice(2, 4);
+    }
+  }
+
+  const h = Number.parseInt(hStr, 10);
+  const m = Number.parseInt(mStr, 10);
+  if (!Number.isFinite(h) || !Number.isFinite(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+    return null;
+  }
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
 export function parseDateUTC(iso: string): Date {
@@ -237,14 +307,14 @@ export function computePersonDayAttendance(
   const faltaNovedad = dayNovedades.find((n) => n.tipo === 'falta');
   const clienteNovedad = dayNovedades.find((n) => n.tipo === 'ingreso_en_cliente');
 
-  // Primera marcación hasta ingreso_hasta (12:00:59)
+  // Primera marcación válida: huellero hasta ingreso_hasta (12:00:59); marcación manual del admin siempre cuenta
   const ingresoHastaSec = parseTimeToSeconds(`${config.ingreso_hasta}:59`);
   const validMarcaciones = dataset.marcaciones
     .filter(
       (m) =>
         m.persona_id === persona.id &&
         m.fecha === fecha &&
-        parseTimeToSeconds(m.hora) <= ingresoHastaSec,
+        (m.origen === 'manual' || parseTimeToSeconds(m.hora) <= ingresoHastaSec),
     )
     .sort((a, b) => parseTimeToSeconds(a.hora) - parseTimeToSeconds(b.hora));
 
@@ -326,6 +396,7 @@ export function computePersonDayAttendance(
   }
 
   // 6. Día pasado o límite superado sin marcación ni novedad => sin_registro
+  const customMotivo = dataset.motivos_sin_registro?.[`${persona.id}|${fecha}`]?.trim();
   return {
     persona_id: persona.id,
     fecha,
@@ -333,7 +404,7 @@ export function computePersonDayAttendance(
     hora_ingreso: null,
     minutos: null,
     en_cliente: false,
-    motivo: 'Sin registro',
+    motivo: customMotivo || 'Sin registro',
   };
 }
 
@@ -672,8 +743,12 @@ export function computeVistaPuntualidadSemana(
       if (att.estado === 'no_aplica') {
         return { fecha, estado: 'no_aplica', motivo: att.motivo ?? 'No aplica' };
       }
-      if (att.estado === 'pendiente') return { fecha, estado: 'pendiente' };
-      return { fecha, estado: 'sin_registro' };
+      if (att.estado === 'pendiente') {
+        const customMotivo = dataset.motivos_sin_registro?.[`${p.id}|${fecha}`]?.trim();
+        return { fecha, estado: 'pendiente', motivo: customMotivo || null };
+      }
+      const customMotivo = dataset.motivos_sin_registro?.[`${p.id}|${fecha}`]?.trim();
+      return { fecha, estado: 'sin_registro', motivo: customMotivo || null };
     });
 
     return {
