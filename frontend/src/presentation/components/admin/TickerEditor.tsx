@@ -215,9 +215,13 @@ export function TickerEditor({ onNotify }: TickerEditorProps) {
           </label>
 
           <label className="flex-1 min-w-[200px]">
-            <span className="text-[11px] uppercase font-medium text-slate-500">Mensaje manual</span>
+            <span className="flex items-center justify-between text-[11px] uppercase font-medium text-slate-500">
+              <span>Mensaje manual</span>
+              <span className="tabular-nums text-slate-400">{newText.length}/120</span>
+            </span>
             <input
               type="text"
+              maxLength={120}
               placeholder="Ej. Reunión técnica hoy a las 16:30 en sala"
               value={newText}
               onChange={(e) => setNewText(e.target.value)}

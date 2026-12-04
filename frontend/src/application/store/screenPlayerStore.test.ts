@@ -183,4 +183,24 @@ describe('Reloj de rotación de TV', () => {
     expect(savedAct.inProgressCount).toBe(3);
     localStorage.removeItem('simon-activities-data');
   });
+
+  it('mantiene el tema oscuro al sincronizar control en modo local', async () => {
+    localStorage.removeItem('simon-screen-control');
+    localStorage.removeItem('simon-screen-theme');
+
+    await useScreenPlayerStore.getState().syncControl(true);
+    useScreenPlayerStore.getState().setPause(true);
+    useScreenPlayerStore.getState().setTheme('dark');
+
+    expect(useScreenPlayerStore.getState().theme).toBe('dark');
+    const storedControl = JSON.parse(localStorage.getItem('simon-screen-control') || '{}');
+    expect(storedControl.theme).toBe('dark');
+
+    await useScreenPlayerStore.getState().syncControl(true);
+    expect(useScreenPlayerStore.getState().theme).toBe('dark');
+
+    useScreenPlayerStore.getState().setTheme('light');
+    localStorage.removeItem('simon-screen-control');
+    localStorage.removeItem('simon-screen-theme');
+  });
 });

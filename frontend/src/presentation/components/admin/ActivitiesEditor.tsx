@@ -312,9 +312,13 @@ export function ActivitiesEditor({ onNotify }: ActivitiesEditorProps) {
           </label>
 
           <label className="flex-1 min-w-[180px]">
-            <span className="text-[11px] uppercase font-medium text-slate-500">Actividad</span>
+            <span className="flex items-center justify-between text-[11px] uppercase font-medium text-slate-500">
+              <span>Actividad</span>
+              <span className="tabular-nums text-slate-400">{newTitle.length}/90</span>
+            </span>
             <input
               type="text"
+              maxLength={90}
               placeholder="Ej. Completar maletín 2"
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
@@ -323,9 +327,13 @@ export function ActivitiesEditor({ onNotify }: ActivitiesEditorProps) {
           </label>
 
           <label className="flex-1 min-w-[180px]">
-            <span className="text-[11px] uppercase font-medium text-slate-500">Siguiente paso</span>
+            <span className="flex items-center justify-between text-[11px] uppercase font-medium text-slate-500">
+              <span>Siguiente paso</span>
+              <span className="tabular-nums text-slate-400">{newNextStep.length}/110</span>
+            </span>
             <input
               type="text"
+              maxLength={110}
               placeholder="Ej. Verificar stock de puntas"
               value={newNextStep}
               onChange={(e) => setNewNextStep(e.target.value)}

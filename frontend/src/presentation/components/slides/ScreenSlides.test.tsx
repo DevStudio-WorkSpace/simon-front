@@ -19,11 +19,13 @@ const mockAnnouncement: AnnouncementData = {
 };
 import { mockServices, mockServicesMetrics } from '../../../infrastructure/mocks/services.mock';
 import { mockPunctuality } from '../../../infrastructure/mocks/punctuality.mock';
+import { mockActivities } from '../../../infrastructure/mocks/activities.mock';
 import { AnnouncementSlide } from './AnnouncementSlide';
 import { ServicesSlide } from './ServicesSlide';
 import { ServiceEditor } from './ServiceEditor';
 import { PunctualitySlide } from './PunctualitySlide';
-import { dateParts, shortDateLabel, todayKey } from '../../../lib/serviceDays';
+import { ActivitiesSlide } from './ActivitiesSlide';
+import { shortDateLabel, todayKey } from '../../../lib/serviceDays';
 
 function stubDialog() {
   const prototype = HTMLDialogElement.prototype;
@@ -58,7 +60,7 @@ describe('Vistas de TV', () => {
     useScreenPlayerStore.setState(initialState);
   });
 
-  it('pagina los servicios de nueve en nueve y deja el terminado al final', () => {
+  it('pagina los servicios de seis en seis para TV y deja el terminado al final', () => {
     const extra = {
       ...mockServices[2],
       id: 'test-service',
@@ -69,7 +71,7 @@ describe('Vistas de TV', () => {
     render(<ServicesSlide metrics={mockServicesMetrics} services={services} />);
 
     const table = within(screen.getByRole('table'));
-    expect(table.getAllByRole('row')).toHaveLength(10);
+    expect(table.getAllByRole('row')).toHaveLength(7);
     expect(table.getAllByRole('row')[1]).toHaveTextContent('#9999');
     expect(screen.getByText('Página 1/2')).toBeInTheDocument();
     expect(table.queryByText('Terminado')).not.toBeInTheDocument();
@@ -77,7 +79,7 @@ describe('Vistas de TV', () => {
     act(() => useScreenPlayerStore.setState({ progressPercent: 50 }));
 
     expect(screen.getByText('Página 2/2')).toBeInTheDocument();
-    expect(table.getAllByRole('row')).toHaveLength(2);
+    expect(table.getAllByRole('row')).toHaveLength(5);
     expect(table.getByText('Terminado')).toBeInTheDocument();
   });
 
@@ -101,8 +103,7 @@ describe('Vistas de TV', () => {
     expect(rows[1]).toHaveTextContent(shortDateLabel(today, today));
   });
 
-  it('ordena las llegadas por hora y muestra el día de la semana y el mes', () => {
-    const today = todayKey();
+  it('ordena las llegadas por hora y muestra solo N°, Técnico y Hora', () => {
     const punctuality = {
       ...mockPunctuality,
       onTimeList: [
@@ -114,25 +115,29 @@ describe('Vistas de TV', () => {
     render(<PunctualitySlide data={punctuality} />);
 
     const table = within(screen.getByRole('table'));
-    for (const name of ['Día', 'Fecha', 'Mes', 'Hora']) {
+    for (const name of ['N°', 'Técnico', 'Hora']) {
       expect(table.getByRole('columnheader', { name })).toBeInTheDocument();
+    }
+    for (const name of ['Día', 'Fecha', 'Mes']) {
+      expect(table.queryByRole('columnheader', { name })).not.toBeInTheDocument();
     }
     const rows = table.getAllByRole('row').slice(1);
     expect(rows).toHaveLength(3);
-    expect(rows.map((row) => row.querySelector('td:nth-child(2)')?.textContent)).toEqual([
-      'Primero',
-      'Medio',
-      'Último',
-    ]);
     expect(rows.map((row) => row.querySelector('td:first-child')?.textContent)).toEqual([
       '1',
       '2',
       '3',
     ]);
-    const { weekday, day, month } = dateParts(today, today);
-    expect(rows[0].querySelector('td:nth-child(3)')?.textContent).toBe(weekday);
-    expect(rows[0].querySelector('td:nth-child(4)')?.textContent).toBe(day);
-    expect(rows[0].querySelector('td:nth-child(5)')?.textContent).toBe(month);
+    expect(rows.map((row) => row.querySelector('td:nth-child(2)')?.textContent)).toEqual([
+      'Primero',
+      'Medio',
+      'Último',
+    ]);
+    expect(rows.map((row) => row.querySelector('td:nth-child(3)')?.textContent)).toEqual([
+      '8:40',
+      '8:55',
+      '9:10',
+    ]);
   });
 
   it('recorre las filas con abajo y arriba sin cambiar de vista al editar', () => {
@@ -337,7 +342,7 @@ describe('Vistas de TV', () => {
       expect(
         screen.queryByRole('button', { name: 'Editar servicio #0158' }),
       ).not.toBeInTheDocument();
-      expect(screen.getByText('Página 1/1')).toBeInTheDocument();
+      expect(screen.getByText('Página 1/2')).toBeInTheDocument();
       expect(screen.getByText('servicios hoy').parentElement?.parentElement).toHaveTextContent('9');
 
       fireEvent.click(add);
@@ -370,5 +375,51 @@ describe('Vistas de TV', () => {
 
     expect(screen.getByRole('heading', { name: other.title })).toBeInTheDocument();
     expect(screen.getByLabelText('Segundos para el siguiente anuncio')).toHaveTextContent('4');
+  });
+
+  it('pagina automáticamente las llegadas a tiempo cuando superan seis personas', () => {
+    const punctuality = {
+      ...mockPunctuality,
+      onTimeList: Array.from({ length: 8 }, (_, index) => ({
+        position: index + 1,
+        technicianName: `Técnico ${index + 1}`,
+        arrivalTime: `08:${String(10 + index).padStart(2, '0')}`,
+      })),
+    };
+    render(<PunctualitySlide data={punctuality} />);
+
+    const table = within(screen.getByRole('table'));
+    expect(screen.getByText('Página 1/2')).toBeInTheDocument();
+    expect(table.getAllByRole('row')).toHaveLength(7);
+
+    act(() => useScreenPlayerStore.setState({ progressPercent: 60 }));
+
+    expect(screen.getByText('Página 2/2')).toBeInTheDocument();
+    expect(table.getAllByRole('row')).toHaveLength(3);
+    expect(table.getByText('Técnico 8')).toBeInTheDocument();
+  });
+
+  it('pagina automáticamente las actividades activas cuando superan cinco filas', () => {
+    const activitiesData = {
+      ...mockActivities,
+      activities: Array.from({ length: 7 }, (_, index) => ({
+        id: `act-${index + 1}`,
+        technicianName: `Técnico ${index + 1}`,
+        activityTitle: `Actividad ${index + 1}`,
+        state: 'en_curso' as const,
+        nextStep: `Paso ${index + 1}`,
+      })),
+    };
+    render(<ActivitiesSlide data={activitiesData} />);
+
+    const table = within(screen.getByRole('table'));
+    expect(screen.getByText('Página 1/2')).toBeInTheDocument();
+    expect(table.getAllByRole('row')).toHaveLength(6);
+
+    act(() => useScreenPlayerStore.setState({ progressPercent: 60 }));
+
+    expect(screen.getByText('Página 2/2')).toBeInTheDocument();
+    expect(table.getAllByRole('row')).toHaveLength(3);
+    expect(table.getByText('Actividad 7')).toBeInTheDocument();
   });
 });

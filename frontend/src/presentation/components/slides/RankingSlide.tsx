@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { Award, TrendingUp, Trophy } from 'lucide-react';
 import { RankingContributor } from '../../../domain/models';
 
 interface RankingSlideProps {
@@ -8,160 +9,161 @@ interface RankingSlideProps {
   contributors: RankingContributor[];
 }
 
-export const RankingSlide: React.FC<RankingSlideProps> = ({ monthName, contributors }) => {
+const CATEGORIES = [
+  { key: 'punctuality', label: 'Puntualidad', barClass: 'bg-teal-600', dotClass: 'bg-teal-600' },
+  {
+    key: 'attendance',
+    label: 'Asistencia',
+    barClass: 'bg-emerald-500',
+    dotClass: 'bg-emerald-500',
+  },
+  { key: 'training', label: 'Capacitación', barClass: 'bg-blue-600', dotClass: 'bg-blue-600' },
+  { key: 'services', label: 'Servicios', barClass: 'bg-sky-400', dotClass: 'bg-sky-400' },
+] as const;
+
+export const RankingSlide: React.FC<RankingSlideProps> = ({ contributors }) => {
+  const podium = [...contributors].sort((a, b) => a.position - b.position).slice(0, 3);
+
   return (
-    <div className="flex w-full flex-col gap-2.5 xl:gap-4">
-      {/* Title subtitle row */}
-      <div className="flex items-center justify-between pb-1">
-        <div className="flex items-center gap-3">
-          <div className="h-6 w-1.5 bg-[#E6007E] rounded-full" />
-          <h2 className="text-lg xl:text-3xl font-black text-slate-900">
-            Los que destacan este mes
-          </h2>
-        </div>
-        <span className="text-sm xl:text-xl font-bold text-slate-500 capitalize">{monthName}</span>
-      </div>
+    <div className="flex min-h-0 w-full flex-1 flex-col justify-between gap-2.5 overflow-hidden 2xl:gap-4">
+      {/* Podium Grid: on md+ displays 2nd | 1st (elevated center) | 3rd */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 items-end gap-3 overflow-hidden py-0.5 md:grid-cols-3 xl:gap-5">
+        {podium.map((c) => {
+          const isFirst = c.position === 1;
+          const isSecond = c.position === 2;
 
-      {/* 3 Contributor Podium Cards */}
-      <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3 xl:gap-4">
-        {[...contributors]
-          .sort((a, b) => a.position - b.position)
-          .slice(0, 3)
-          .map((c) => {
-            const isFirst = c.position === 1;
-            const isSecond = c.position === 2;
+          const podiumOrder = isFirst
+            ? 'md:order-2 md:h-full'
+            : isSecond
+              ? 'md:order-1 md:h-[94%]'
+              : 'md:order-3 md:h-[88%]';
 
-            const topBorderColor = isFirst
-              ? 'border-t-[#E6007E]'
-              : isSecond
-                ? 'border-t-slate-400'
-                : 'border-t-amber-600';
+          const cardChrome = isFirst
+            ? 'border-pink-200 ring-1 ring-[#E6007E]/20 shadow-md'
+            : 'border-slate-200/90 shadow-sm';
 
-            const badgeBg = isFirst
-              ? 'bg-amber-500 text-white'
-              : isSecond
-                ? 'bg-slate-400 text-white'
-                : 'bg-amber-700 text-white';
+          const topAccent = isFirst
+            ? 'bg-gradient-to-r from-[#E6007E] via-[#f02696] to-[#ff5cb4]'
+            : isSecond
+              ? 'bg-slate-400'
+              : 'bg-amber-600';
 
-            // Component percentages for stacked bar
-            const total = c.totalPoints || 1;
-            const punctualityWidth = (c.breakdown.punctuality / total) * 100;
-            const attendanceWidth = (c.breakdown.attendance / total) * 100;
-            const trainingWidth = (c.breakdown.training / total) * 100;
-            const servicesWidth = (c.breakdown.services / total) * 100;
+          const badgeBg = isFirst
+            ? 'bg-gradient-to-br from-[#E6007E] to-amber-500 text-white shadow-sm'
+            : isSecond
+              ? 'bg-slate-500 text-white'
+              : 'bg-amber-700 text-white';
 
-            return (
-              <div
-                key={c.position}
-                className={`rounded-b-lg bg-slate-100/75 p-3 md:p-4 flex min-w-0 flex-col justify-between border-t-[3px] xl:p-5 ${topBorderColor}`}
-              >
-                <div>
-                  {/* Header: Position badge & name */}
-                  <div className="flex items-center gap-2.5 sm:gap-3 mb-2">
-                    <span
-                      className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-black text-base sm:text-lg shrink-0 ${badgeBg}`}
-                    >
-                      {c.position}
-                    </span>
-                    <span className="text-base xl:text-3xl font-black text-slate-900 truncate">
+          const placeLabel = isFirst ? '1.º · Líder' : isSecond ? '2.º lugar' : '3.º lugar';
+          const total = c.totalPoints || 1;
+
+          return (
+            <div
+              key={c.position}
+              className={`relative flex min-h-0 min-w-0 flex-col justify-between overflow-hidden rounded-2xl border bg-white px-4 py-3 2xl:p-6 ${podiumOrder} ${cardChrome}`}
+            >
+              {/* Top accent bar */}
+              <div aria-hidden="true" className={`absolute inset-x-0 top-0 h-1.5 ${topAccent}`} />
+
+              {/* Subtle glow for 1st place */}
+              {isFirst && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-16 -right-16 h-44 w-44 rounded-full bg-[#E6007E]/[0.07] blur-2xl"
+                />
+              )}
+
+              {/* Header: position medal + name + badge */}
+              <div className="relative flex shrink-0 items-center justify-between gap-2 pt-1">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-black text-[clamp(1.1rem,1.5vw,1.8rem)] xl:h-12 xl:w-12 2xl:h-14 2xl:w-14 ${badgeBg}`}
+                  >
+                    {c.position}
+                  </span>
+                  <div className="min-w-0">
+                    <span className="block truncate font-black leading-tight text-slate-900 text-[clamp(1.25rem,2.1vw,2.5rem)]">
                       {c.technicianName}
                     </span>
-                  </div>
-
-                  {/* Big Score Number */}
-                  <div className="my-3.5 xl:my-4">
-                    <div className="text-5xl xl:text-7xl font-black text-slate-900 tracking-tight leading-none">
-                      {c.totalPoints.toLocaleString('es-ES', { useGrouping: 'always' })}
-                    </div>
-                    <span className="text-xs xl:text-base text-slate-500 font-semibold block mt-1">
-                      puntos
-                    </span>
-                  </div>
-
-                  {/* 4-Segment Stacked Bar */}
-                  <div className="w-full h-6 rounded-sm overflow-hidden flex mb-1.5 xl:h-8">
-                    <div
-                      style={{ width: `${punctualityWidth}%` }}
-                      className="bg-[#008080] flex items-center justify-center text-[10px] xl:text-sm font-bold text-white"
-                      title={`Puntualidad: ${c.breakdown.punctuality}`}
+                    <span
+                      className={`inline-flex items-center gap-1.5 font-extrabold uppercase tracking-wide text-[clamp(0.8rem,1.1vw,1.3rem)] ${
+                        isFirst ? 'text-[#E6007E]' : 'text-slate-600'
+                      }`}
                     >
-                      {c.breakdown.punctuality}
-                    </div>
-                    <div
-                      style={{ width: `${attendanceWidth}%` }}
-                      className="bg-[#20B2AA] flex items-center justify-center text-[10px] xl:text-sm font-bold text-white"
-                      title={`Asistencia: ${c.breakdown.attendance}`}
-                    >
-                      {c.breakdown.attendance}
-                    </div>
-                    <div
-                      style={{ width: `${trainingWidth}%` }}
-                      className="bg-[#2563EB] flex items-center justify-center text-[10px] xl:text-sm font-bold text-white"
-                      title={`Capacitación: ${c.breakdown.training}`}
-                    >
-                      {c.breakdown.training}
-                    </div>
-                    <div
-                      style={{ width: `${servicesWidth}%` }}
-                      className="bg-[#60A5FA] flex items-center justify-center text-[10px] xl:text-sm font-bold text-white"
-                      title={`Servicios: ${c.breakdown.services}`}
-                    >
-                      {c.breakdown.services}
-                    </div>
-                  </div>
-
-                  {/* Subtotals: Actitud vs Aptitud */}
-                  <div className="flex items-center justify-between gap-1 text-sm xl:text-base py-2 border-b border-slate-100">
-                    <span className="text-slate-600 font-medium">Actitud · Aptitud</span>
-                    <span className="font-extrabold text-slate-900 font-mono">
-                      {c.attitudeSubtotal} · {c.aptitudeSubtotal}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Dominant and Growth Factors */}
-                <div className="space-y-2.5 pt-3 text-sm xl:text-base">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-500">Más pesa</span>
-                    <span className="font-extrabold text-slate-900">{c.dominantFactor}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-500">Creció</span>
-                    <span className="font-extrabold text-emerald-600 flex items-center gap-1">
-                      {c.growthHighlight.factor} ▲{c.growthHighlight.gain}
+                      {isFirst ? (
+                        <Trophy className="h-4 w-4 xl:h-5 xl:w-5" aria-hidden="true" />
+                      ) : (
+                        <Award className="h-4 w-4 xl:h-5 xl:w-5" aria-hidden="true" />
+                      )}
+                      {placeLabel}
                     </span>
                   </div>
                 </div>
               </div>
-            );
-          })}
+
+              {/* Hero score + growth pill */}
+              <div className="relative my-1.5 flex shrink-0 flex-wrap items-end justify-between gap-2 border-b border-slate-100 pb-2.5 2xl:my-3 2xl:pb-4">
+                <div className="flex items-baseline gap-2">
+                  <strong className="font-black leading-none tracking-tight tabular-nums text-slate-900 text-[clamp(2.35rem,6vh,5rem)]">
+                    {c.totalPoints.toLocaleString('es-ES', { useGrouping: 'always' })}
+                  </strong>
+                  <span className="font-bold text-slate-600 text-[clamp(0.95rem,1.3vw,1.55rem)]">
+                    pts
+                  </span>
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3.5 py-1 font-extrabold text-emerald-700 text-[clamp(0.9rem,1.25vw,1.5rem)]">
+                  <TrendingUp className="h-4 w-4 shrink-0 xl:h-5 xl:w-5" aria-hidden="true" />+
+                  {c.growthHighlight.gain} {c.growthHighlight.factor}
+                </span>
+              </div>
+
+              {/* Stacked bar with segment numbers */}
+              <div className="relative my-2 flex h-11 w-full overflow-hidden rounded-xl bg-slate-100 xl:h-14 2xl:h-16">
+                {CATEGORIES.map((cat) => {
+                  const value = c.breakdown[cat.key];
+                  const width = (value / total) * 100;
+                  return (
+                    <div
+                      key={cat.key}
+                      style={{ width: `${width}%` }}
+                      className={`flex items-center justify-center font-extrabold tabular-nums text-white text-[clamp(0.95rem,1.35vw,1.65rem)] ${cat.barClass}`}
+                      title={`${cat.label}: ${value}`}
+                    >
+                      {value}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Bottom summary: Actitud/Aptitud + Fuerte */}
+              <div className="relative mt-2 flex shrink-0 flex-col gap-2 border-t border-slate-100 pt-3 text-[clamp(0.95rem,1.35vw,1.65rem)] 2xl:pt-4">
+                <div className="flex items-center justify-between gap-2 text-slate-700">
+                  <span className="font-semibold">Actitud · Aptitud</span>
+                  <span className="font-mono font-black text-slate-900">
+                    {c.attitudeSubtotal} · {c.aptitudeSubtotal}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-slate-700">
+                  <span className="font-semibold">Fuerte del mes</span>
+                  <strong className="truncate font-black text-slate-900">{c.dominantFactor}</strong>
+                </div>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
-      {/* Legend and Footnote */}
-      <div className="flex flex-col items-start gap-2 text-sm text-slate-600 xl:gap-2 xl:text-lg">
-        <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 md:pr-12">
-          <div className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded-full bg-[#008080]" />
-            <span>Puntualidad</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded-full bg-[#20B2AA]" />
-            <span>Asistencia</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded-full bg-[#2563EB]" />
-            <span>Capacitación</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded-full bg-[#60A5FA]" />
-            <span>Servicios</span>
-          </div>
-        </div>
-
-        <span className="text-[11px] xl:text-base">
-          Ejemplo de reglas: puntual +10 por día · examen con 16 o más +50 · servicio cerrado sin
-          reapertura +20
-        </span>
+      {/* Single clean color legend */}
+      <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-10 gap-y-2 rounded-xl border border-slate-200/90 bg-white px-6 py-3 shadow-sm text-[clamp(1.05rem,1.45vw,1.75rem)] xl:py-3.5">
+        {CATEGORIES.map((cat) => (
+          <span
+            key={cat.key}
+            className="inline-flex items-center gap-3 font-extrabold text-slate-900"
+          >
+            <span className={`h-4 w-4 rounded-full xl:h-5 xl:w-5 ${cat.dotClass}`} />
+            {cat.label}
+          </span>
+        ))}
       </div>
     </div>
   );

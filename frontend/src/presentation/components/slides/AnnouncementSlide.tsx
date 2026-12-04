@@ -31,28 +31,32 @@ export function AnnouncementSlide({ announcements }: AnnouncementSlideProps) {
     );
   }
   return (
-    <article className="mx-auto my-2 flex min-h-[320px] w-full flex-1 flex-col justify-between gap-4 rounded-r-xl border-l-4 border-blue-600 bg-blue-50/90 p-5 sm:px-7 sm:py-5 xl:gap-8 xl:px-12 xl:py-8">
-      <div className="flex items-center justify-between gap-4 text-blue-700">
-        <span className="rounded-full bg-blue-100 px-3 py-0.5 text-xs font-semibold xl:text-lg">
+    <article className="relative mx-auto flex min-h-0 w-full flex-1 flex-col justify-between gap-4 overflow-hidden rounded-2xl border border-slate-200/90 border-l-[6px] border-l-[#E6007E] bg-white p-6 shadow-sm sm:px-9 sm:py-7 xl:gap-8 xl:px-14 xl:py-10">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-[#E6007E]/[0.06] blur-3xl"
+      />
+      <div className="relative flex shrink-0 items-center justify-between gap-4">
+        <span className="inline-flex items-center gap-2 rounded-full border border-pink-200/80 bg-pink-50 px-4 py-1 font-bold text-[#E6007E] text-[clamp(0.85rem,1.15vw,1.35rem)]">
           {announcement.timeTag}
         </span>
         <span
-          className="grid h-9 w-9 place-items-center rounded-full bg-blue-100 text-lg font-extrabold tabular-nums xl:h-14 xl:w-14 xl:text-2xl"
+          className="grid h-11 w-11 place-items-center rounded-full border border-slate-200 bg-slate-50 font-extrabold tabular-nums text-slate-900 text-[clamp(1.1rem,1.5vw,1.8rem)] xl:h-16 xl:w-16"
           aria-label="Segundos para el siguiente anuncio"
         >
           {remaining}
         </span>
       </div>
-      <div className="max-w-4xl space-y-3 xl:space-y-4">
-        <h2 className="max-w-[23ch] break-words text-3xl leading-tight font-extrabold md:text-4xl xl:text-6xl">
+      <div className="relative min-h-0 max-w-5xl space-y-3 xl:space-y-5">
+        <h2 className="line-clamp-3 max-w-[26ch] break-words font-extrabold leading-[1.12] tracking-tight text-slate-900 text-[clamp(1.9rem,4.1vw,4.5rem)]">
           {announcement.title}
         </h2>
-        <p className="max-w-[42ch] break-words text-base text-slate-600 md:text-xl xl:text-3xl">
+        <p className="line-clamp-4 max-w-[46ch] break-words font-medium leading-snug text-slate-600 text-[clamp(1.1rem,1.95vw,2.2rem)]">
           {announcement.description}
         </p>
       </div>
-      <p className="border-t border-blue-100 pt-2.5 text-sm font-bold text-blue-700 md:text-base xl:pt-4 xl:text-2xl">
-        Guías: {announcement.responsibleGuides.join(', ')}
+      <p className="relative shrink-0 truncate border-t border-slate-200/80 pt-3 font-bold text-slate-800 text-[clamp(0.95rem,1.35vw,1.65rem)] xl:pt-5">
+        <span className="text-[#E6007E]">Guías:</span> {announcement.responsibleGuides.join(', ')}
       </p>
     </article>
   );

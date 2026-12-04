@@ -45,10 +45,10 @@ function PlaybackProgress() {
   }, []);
 
   return (
-    <div className="relative h-1 w-full overflow-hidden bg-slate-100 sm:h-1.5">
+    <div className="relative h-1 w-full overflow-hidden bg-slate-200/80 sm:h-1.5">
       <div
         ref={barRef}
-        className="h-full origin-left scale-x-0 bg-[#E6007E] shadow-[0_0_8px_#E6007E]"
+        className="h-full origin-left scale-x-0 bg-gradient-to-r from-[#E6007E] via-[#f02696] to-[#ff5cb4] shadow-[0_0_10px_rgba(230,0,126,0.45)]"
       />
     </div>
   );
@@ -72,57 +72,64 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title }) => {
   const playbackStatus = paused ? 'En pausa' : 'Reproduciendo';
 
   return (
-    <header className="relative w-full border-b border-slate-200 bg-white backdrop-blur-md z-20">
-      <div className="max-w-[1920px] mx-auto px-3 sm:px-6 py-2 flex items-center justify-between gap-2 sm:gap-4 md:grid md:grid-cols-3">
+    <header className="relative z-20 w-full shrink-0 border-b border-slate-200/90 bg-white/95 shadow-[0_1px_3px_rgba(15,23,42,0.04)] backdrop-blur-md">
+      <div className="mx-auto flex max-w-[2560px] items-center justify-between gap-2 px-4 py-2 sm:gap-4 sm:px-6 md:grid md:grid-cols-3 xl:px-10 xl:py-3">
         {/* Brand section */}
-        <div className="flex min-w-0 items-center gap-2 md:gap-3">
+        <div className="flex min-w-0 items-center gap-2.5 md:gap-3.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/go-service-latam.png"
             alt="GO Service LATAM"
             width={1103}
             height={285}
-            className="h-auto w-24 shrink-0 sm:w-32 xl:w-40"
+            className="h-auto w-24 shrink-0 sm:w-32 xl:w-[clamp(9.5rem,11vw,14rem)]"
           />
-          <span className="hidden whitespace-nowrap border-l border-slate-200 pl-3 text-sm font-bold text-slate-800 min-[900px]:inline xl:text-lg">
+          <span className="hidden whitespace-nowrap border-l border-slate-200 pl-3 font-semibold text-slate-700 min-[900px]:inline text-[clamp(0.85rem,1.05vw,1.25rem)]">
             Soporte técnico
           </span>
         </div>
 
         {/* Center View Title (Visible on md and larger) */}
         <div className="hidden min-w-0 text-center md:block">
-          <h1 className="text-xl xl:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <h1 className="truncate font-extrabold tracking-tight text-slate-900 text-[clamp(1.25rem,2.05vw,2.45rem)] leading-tight">
             {displayTitle}
           </h1>
         </div>
 
         {/* Right Status & Meta */}
-        <div className="flex items-center gap-2 sm:gap-3 md:gap-4 shrink-0 md:justify-end">
-          <span className="inline-flex items-center" title={playbackStatus}>
+        <div className="flex shrink-0 items-center gap-2.5 sm:gap-4 md:justify-end">
+          <span
+            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 font-semibold text-[clamp(0.75rem,0.9vw,1.05rem)] ${
+              paused
+                ? 'border-amber-200 bg-amber-50 text-amber-800'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+            }`}
+            title={playbackStatus}
+          >
             <span
               aria-hidden="true"
-              className={`h-2 w-2 rounded-full sm:h-2.5 sm:w-2.5 ${paused ? 'bg-amber-500' : 'bg-emerald-500'}`}
+              className={`h-2 w-2 rounded-full xl:h-2.5 xl:w-2.5 ${paused ? 'bg-amber-500' : 'animate-pulse bg-emerald-500'}`}
             />
-            <span className="ml-1.5 text-[11px] font-semibold text-slate-700 xl:text-base">
-              {playbackStatus}
-            </span>
+            <span>{playbackStatus}</span>
           </span>
 
-          {/* Slide counter n/6 */}
-          <div className="flex flex-col items-end">
-            <span className="text-[16.2px] sm:text-[18px] xl:text-[27px] font-black text-slate-900 leading-none">
-              {currentSlide}/{totalSlides}
-            </span>
-            <span className="text-[10px] sm:text-xs xl:text-sm text-slate-500 mt-0.5 whitespace-nowrap min-h-[1rem]">
-              {currentDateTime}
-            </span>
+          {/* Slide counter + clock */}
+          <div className="flex items-center gap-3 border-l border-slate-200/90 pl-3">
+            <div className="flex flex-col items-end">
+              <span className="min-h-[1rem] whitespace-nowrap font-bold leading-tight tabular-nums text-slate-900 text-[clamp(0.85rem,1.15vw,1.35rem)]">
+                {currentDateTime}
+              </span>
+              <span className="mt-0.5 font-semibold leading-none tabular-nums text-slate-500 text-[clamp(0.7rem,0.9vw,1.05rem)]">
+                Vista {currentSlide}/{totalSlides}
+              </span>
+            </div>
           </div>
         </div>
       </div>
 
       {/* Mobile Title Bar (Below brand on small screens < md) */}
-      <div className="md:hidden text-center pb-2 px-3 border-t border-slate-100 pt-1.5 bg-slate-50/50">
-        <h1 className="text-lg font-black text-slate-900 tracking-tight">{displayTitle}</h1>
+      <div className="border-t border-slate-100 bg-slate-50/50 px-3 pt-1.5 pb-2 text-center md:hidden">
+        <h1 className="text-lg font-black tracking-tight text-slate-900">{displayTitle}</h1>
       </div>
 
       <PlaybackProgress />

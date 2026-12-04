@@ -38,12 +38,12 @@ export const stateVariantMap: Record<ServiceState, { label: string; variant: Bad
 };
 
 const modalityIcons: Record<ServiceModality, React.ReactNode> = {
-  visita: <MapPin className="mr-1 h-3.5 w-3.5 shrink-0 text-slate-500 xl:h-5 xl:w-5" />,
-  remoto: <Monitor className="mr-1 h-3.5 w-3.5 shrink-0 text-slate-500 xl:h-5 xl:w-5" />,
-  taller: <Wrench className="mr-1 h-3.5 w-3.5 shrink-0 text-slate-500 xl:h-5 xl:w-5" />,
+  visita: <MapPin className="mr-1.5 h-4 w-4 shrink-0 text-slate-600 xl:h-5 xl:w-5" />,
+  remoto: <Monitor className="mr-1.5 h-4 w-4 shrink-0 text-slate-600 xl:h-5 xl:w-5" />,
+  taller: <Wrench className="mr-1.5 h-4 w-4 shrink-0 text-slate-600 xl:h-5 xl:w-5" />,
 };
 
-const pageSize = 9;
+const pageSize = 6;
 const actionStyle =
   'inline-grid h-5 w-6 place-items-center rounded-md bg-blue-700 text-white outline-none transition-shadow hover:ring-2 hover:ring-inset hover:ring-yellow-300 focus:ring-2 focus:ring-inset focus:ring-yellow-300 xl:h-9 xl:w-9';
 
@@ -207,10 +207,10 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
       tabIndex={-1}
       onFocusCapture={(event) => setEditorFocus(event.target)}
       onBlurCapture={(event) => setEditorFocus(event.relatedTarget)}
-      className="flex w-full flex-col gap-2.5 outline-none xl:gap-4"
+      className="flex min-h-0 w-full flex-1 flex-col gap-2.5 outline-none xl:gap-4"
     >
       {/* 5 Top KPI Cards */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5 xl:gap-4">
+      <div className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5 xl:gap-4">
         <KpiCard compact number={totalToday} label="servicios hoy" variant="neutral" />
         <KpiCard compact number={urgentCount} label="urgentes" variant="urgent" />
         <KpiCard compact number={inProgressCount} label="atendiendo ahora" variant="scheduled" />
@@ -225,31 +225,27 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
       </div>
 
       {/* Main Services Table */}
-      <div className="flex flex-col overflow-hidden rounded-lg border border-slate-200">
-        <div className="overflow-x-auto w-full">
-          <table className="w-full min-w-[760px] table-fixed border-collapse text-left [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:py-1.5 xl:[&_td]:px-3 xl:[&_td]:py-2 xl:[&_th]:px-3 xl:[&_th]:py-2">
+      <div className="flex min-h-0 flex-1 flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+        <div className="min-h-0 w-full flex-1 overflow-x-auto overflow-y-hidden">
+          <table className="w-full min-w-[760px] table-fixed border-collapse text-left [&_td]:px-3 [&_td]:py-2.5 [&_th]:px-3 [&_th]:py-2.5 xl:[&_td]:px-4 xl:[&_td]:py-3.5 xl:[&_th]:px-4 xl:[&_th]:py-3 2xl:[&_td]:py-4">
             <colgroup>
-              <col className="w-[6%]" />
-              <col className="w-[11%]" />
-              <col className="w-[7%]" />
+              <col className="w-[9%]" />
               <col className="w-[10%]" />
-              <col className="w-[11%]" />
-              <col className="w-[12%]" />
+              <col className="w-[7%]" />
+              <col className="w-[13%]" />
+              <col className="w-[22%]" />
               <col />
-              <col className="w-[11%]" />
-              <col className="w-[11%]" />
-              {editorEnabled && <col className="w-11 xl:w-16" />}
+              <col className="w-[14%]" />
+              {editorEnabled && <col className="w-12 xl:w-16" />}
             </colgroup>
             <thead>
-              <tr className="border-b border-slate-200 text-slate-500 text-xs font-bold xl:text-lg">
+              <tr className="border-b border-slate-200 bg-slate-50/90 font-bold uppercase tracking-wide text-slate-600 text-[clamp(0.85rem,1.05vw,1.25rem)]">
                 <th>N°</th>
                 <th>Día</th>
                 <th>Hora</th>
-                <th>Prioridad</th>
                 <th>Técnico</th>
-                <th>Cliente</th>
+                <th>Cliente / Equipo</th>
                 <th>Servicio</th>
-                <th>Máquina</th>
                 <th className="text-center">Estado</th>
                 {editorEnabled && (
                   <th className="text-center">
@@ -272,7 +268,7 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs leading-tight text-slate-800 xl:text-lg">
+            <tbody className="divide-y divide-slate-100 leading-snug text-slate-900 text-[clamp(1rem,1.35vw,1.6rem)]">
               {rows.map((item, rowIndex) => {
                 const isUrgent = item.priority === 'urgente';
                 const stateConfig = stateVariantMap[item.state] || {
@@ -289,8 +285,8 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
                   group !== 'hoy' && group !== previousGroup ? (
                     <tr key={`day-${group}`} className="bg-blue-50">
                       <td
-                        colSpan={editorEnabled ? 10 : 9}
-                        className="px-2 py-1 text-left text-xs font-extrabold tracking-wide text-blue-800 xl:text-base"
+                        colSpan={editorEnabled ? 8 : 7}
+                        className="px-4 py-1.5 text-left font-extrabold tracking-wide text-blue-800 text-[clamp(0.9rem,1.1vw,1.3rem)]"
                       >
                         {dayGroupLabel(group, today)}
                       </td>
@@ -310,40 +306,46 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
                             : 'even:bg-slate-50'
                       }`}
                     >
-                      <td className="break-words font-mono font-bold text-slate-900">
-                        {item.orderNumber}
-                      </td>
-                      <td className="whitespace-nowrap font-semibold text-slate-700">
-                        {shortDateLabel(item.serviceDate, today)}
-                      </td>
-                      <td className="font-semibold tabular-nums text-slate-700">
-                        {item.time || '—'}
-                      </td>
-                      <td className="font-bold">
-                        {isUrgent ? (
-                          <span className="text-red-600 font-extrabold">Urgente</span>
-                        ) : (
-                          <span className="text-slate-600">Programado</span>
+                      <td className="align-middle">
+                        <span className="block font-mono font-extrabold text-slate-900">
+                          {item.orderNumber}
+                        </span>
+                        {isUrgent && (
+                          <span className="mt-0.5 inline-block rounded bg-red-100 px-2 py-0.5 font-extrabold uppercase tracking-wide text-red-700 text-[clamp(0.7rem,0.9vw,1.05rem)]">
+                            Urgente
+                          </span>
                         )}
                       </td>
-                      <td className="break-words font-bold text-slate-900">
-                        {item.technicianName}
+                      <td className="whitespace-nowrap align-middle font-bold text-slate-700">
+                        {shortDateLabel(item.serviceDate, today)}
                       </td>
-                      <td className="font-medium">
-                        <span className="flex items-center">
-                          {modalityIcons[item.modality]}
-                          <span className="min-w-0 break-words">{item.clientName}</span>
+                      <td className="align-middle font-extrabold tabular-nums text-slate-900">
+                        {item.time || '—'}
+                      </td>
+                      <td className="align-middle font-extrabold text-slate-900">
+                        <span className="block truncate">
+                          {item.technicianName || 'Sin asignar'}
                         </span>
                       </td>
-                      <td className="break-words text-slate-700">{item.serviceDescription}</td>
-                      <td className="break-words font-medium text-slate-700">
-                        {item.machineModel}
+                      <td className="align-middle">
+                        <span className="flex items-center font-extrabold text-slate-900">
+                          {modalityIcons[item.modality]}
+                          <span className="min-w-0 truncate">{item.clientName}</span>
+                        </span>
+                        {item.machineModel && (
+                          <span className="mt-0.5 block truncate pl-5 font-semibold text-slate-600 text-[clamp(0.85rem,1.05vw,1.25rem)] xl:pl-6">
+                            {item.machineModel}
+                          </span>
+                        )}
                       </td>
-                      <td className="text-center">
+                      <td className="align-middle font-medium text-slate-800">
+                        <span className="line-clamp-2">{item.serviceDescription}</span>
+                      </td>
+                      <td className="text-center align-middle">
                         <Badge
                           variant={stateConfig.variant}
                           size="sm"
-                          className="w-full justify-center !border-0 !px-1 !py-0.5 !text-[11px] !leading-tight xl:!text-base"
+                          className="w-full justify-center !rounded-lg !border-0 !px-2.5 !py-1.5 !leading-tight !text-[clamp(0.85rem,1.1vw,1.3rem)]"
                         >
                           {item.state === 'espera_repuesto'
                             ? item.waitReason || stateConfig.label
@@ -351,7 +353,7 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
                         </Badge>
                       </td>
                       {editorEnabled && (
-                        <td className="text-center">
+                        <td className="text-center align-middle">
                           <button
                             type="button"
                             data-service-editor
@@ -371,7 +373,10 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
               })}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={editorEnabled ? 10 : 9} className="text-center text-slate-600">
+                  <td
+                    colSpan={editorEnabled ? 8 : 7}
+                    className="py-8 text-center font-semibold text-slate-600"
+                  >
                     No hay servicios para mostrar.
                   </td>
                 </tr>
@@ -381,23 +386,22 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
         </div>
 
         {/* Table Footer / Legend */}
-        <div className="flex flex-col items-start justify-between gap-1 border-t border-slate-200 px-2 py-1.5 text-[11px] text-slate-500 sm:flex-row sm:items-center xl:px-3 xl:text-base">
-          <div className="flex flex-wrap items-center gap-3 sm:gap-6">
-            <span className="text-red-600 font-bold">Urgente = máquina parada</span>
-            <span className="text-blue-600 font-semibold">Programado</span>
-            <div className="flex items-center gap-3">
+        <div className="flex shrink-0 flex-col items-start justify-between gap-1.5 border-t border-slate-200/80 bg-slate-50/80 px-4 py-2.5 font-semibold text-slate-800 text-[clamp(0.9rem,1.15vw,1.4rem)] sm:flex-row sm:items-center xl:px-5 xl:py-3">
+          <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+            <span className="font-bold text-red-600">Urgente = máquina parada</span>
+            <div className="flex items-center gap-4">
               <span className="flex items-center">
-                <MapPin className="w-3.5 h-3.5 mr-1 text-slate-500" /> Visita
+                <MapPin className="mr-1.5 h-4 w-4 text-slate-600 xl:h-5 xl:w-5" /> Visita
               </span>
               <span className="flex items-center">
-                <Monitor className="w-3.5 h-3.5 mr-1 text-slate-500" /> Remoto
+                <Monitor className="mr-1.5 h-4 w-4 text-slate-600 xl:h-5 xl:w-5" /> Remoto
               </span>
               <span className="flex items-center">
-                <Wrench className="w-3.5 h-3.5 mr-1 text-slate-500" /> Taller
+                <Wrench className="mr-1.5 h-4 w-4 text-slate-600 xl:h-5 xl:w-5" /> Taller
               </span>
             </div>
           </div>
-          <span className="font-semibold text-slate-600 self-end sm:self-auto">
+          <span className="self-end font-bold tabular-nums text-slate-900 sm:self-auto">
             Página {page + 1}/{pages}
           </span>
         </div>

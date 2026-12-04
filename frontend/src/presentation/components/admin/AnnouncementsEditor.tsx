@@ -227,11 +227,13 @@ export function AnnouncementsEditor({ onNotify }: AnnouncementsEditorProps) {
               {draft.id ? 'Editar anuncio' : 'Nuevo anuncio'}
             </h3>
             <label className="block">
-              <span className="text-[11px] uppercase font-medium text-slate-500">
-                Etiqueta de horario
+              <span className="flex items-center justify-between text-[11px] uppercase font-medium text-slate-500">
+                <span>Etiqueta de horario</span>
+                <span className="tabular-nums text-slate-400">{draft.timeTag.length}/32</span>
               </span>
               <input
                 type="text"
+                maxLength={32}
                 value={draft.timeTag}
                 onChange={(e) => setDraft({ ...draft, timeTag: e.target.value })}
                 placeholder="Hoy · 10:00"
@@ -239,19 +241,27 @@ export function AnnouncementsEditor({ onNotify }: AnnouncementsEditorProps) {
               />
             </label>
             <label className="block">
-              <span className="text-[11px] uppercase font-medium text-slate-500">Título</span>
+              <span className="flex items-center justify-between text-[11px] uppercase font-medium text-slate-500">
+                <span>Título</span>
+                <span className="tabular-nums text-slate-400">{draft.title.length}/80</span>
+              </span>
               <input
                 type="text"
                 required
+                maxLength={80}
                 value={draft.title}
                 onChange={(e) => setDraft({ ...draft, title: e.target.value })}
                 className="mt-1 w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-900"
               />
             </label>
             <label className="block">
-              <span className="text-[11px] uppercase font-medium text-slate-500">Descripción</span>
+              <span className="flex items-center justify-between text-[11px] uppercase font-medium text-slate-500">
+                <span>Descripción</span>
+                <span className="tabular-nums text-slate-400">{draft.description.length}/220</span>
+              </span>
               <textarea
                 rows={3}
+                maxLength={220}
                 value={draft.description}
                 onChange={(e) => setDraft({ ...draft, description: e.target.value })}
                 className="mt-1 w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-900"

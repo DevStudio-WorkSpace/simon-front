@@ -105,8 +105,15 @@ function publishControl(state: ScreenPlayerState) {
 // El tema viaja por una fila oculta de music_control para que la TV lo reciba
 // con su sondeo de control aunque screen_control no tenga la columna theme.
 function publishTheme(state: ScreenPlayerState) {
-  if (!isSupabaseConfigured || !controlLoaded || applyingRemote) return;
+  if (!controlLoaded || applyingRemote) return;
   lastPublishedAt = Date.now();
+  storeLocalControl({
+    isPaused: state.isPaused,
+    currentViewId: selectCurrentView(state).id,
+    viewsConfig: state.viewsConfig,
+    theme: state.theme,
+  });
+  if (!isSupabaseConfigured) return;
   saveScreenTheme(state.screenCode, state.theme).catch((err: unknown) =>
     console.error('No se pudo publicar el tema de pantalla', err),
   );
@@ -397,6 +404,14 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
     setTheme: (theme) => {
       if (theme === get().theme) return;
       storeScreenTheme(theme);
+      const state = get();
+      storeLocalControl({
+        isPaused: state.isPaused,
+        currentViewId: selectCurrentView(state).id,
+        viewsConfig: state.viewsConfig,
+        theme,
+      });
+      lastPublishedAt = Date.now();
       set({ theme });
     },
 
@@ -537,7 +552,17 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
       if (!isSupabaseConfigured) {
         if (initial || Date.now() - lastPublishedAt >= REMOTE_GUARD_MS) {
           const local = readStoredControl();
-          if (local) applyRemoteControl(local);
+          const storedTheme = readStoredScreenTheme();
+          if (local) {
+            applyRemoteControl({ ...local, theme: local.theme ?? storedTheme });
+          } else if (storedTheme !== get().theme) {
+            applyingRemote = true;
+            try {
+              set({ theme: storedTheme });
+            } finally {
+              applyingRemote = false;
+            }
+          }
         }
         if (initial) controlLoaded = true;
         return;

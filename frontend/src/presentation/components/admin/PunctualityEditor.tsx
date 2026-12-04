@@ -94,10 +94,8 @@ export function PunctualityEditor({ onNotify }: PunctualityEditorProps) {
 
   const [baseData, setBaseData] = useState<PunctualityData>(() => initialBase);
   const [selectedDate, setSelectedDate] = useState<string>(today);
-  const [entryTime, setEntryTime] = useState<string>(() => initialBase.improvementNotice.entryTime);
-  const [toleranceTime, setToleranceTime] = useState<string>(
-    () => initialBase.improvementNotice.toleranceTime,
-  );
+  const entryTime = baseData.improvementNotice.entryTime;
+  const toleranceTime = baseData.improvementNotice.toleranceTime;
   const [allArrivals, setAllArrivals] = useState<ArrivalRow[]>(() =>
     withRowIds(readStoredArrivals() ?? initialBase.onTimeList, today),
   );
@@ -115,18 +113,7 @@ export function PunctualityEditor({ onNotify }: PunctualityEditorProps) {
     [allArrivals, selectedDate, today],
   );
 
-  const daySummary = useMemo(
-    () =>
-      computePunctuality(dayRows, {
-        ...baseData,
-        improvementNotice: {
-          ...baseData.improvementNotice,
-          entryTime,
-          toleranceTime,
-        },
-      }),
-    [dayRows, baseData, entryTime, toleranceTime],
-  );
+  const daySummary = useMemo(() => computePunctuality(dayRows, baseData), [dayRows, baseData]);
 
   const selectedDateParts = dateParts(selectedDate, today);
   const isViewingToday = selectedDate === today;
@@ -356,7 +343,7 @@ export function PunctualityEditor({ onNotify }: PunctualityEditorProps) {
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
             <Clock className="w-4 h-4 text-[#E6007E]" />
-            <span>Registro de llegadas y horario</span>
+            <span>Registro de llegadas</span>
           </h2>
 
           <div className="flex items-center gap-2.5">
@@ -383,70 +370,40 @@ export function PunctualityEditor({ onNotify }: PunctualityEditorProps) {
           </p>
         )}
 
-        {/* Horario de entrada y tolerancia + formulario agregar llegada */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-          <div className="lg:col-span-4 px-3.5 py-3 rounded-xl bg-[#E6007E]/[0.04] border border-[#E6007E]/25 flex items-end gap-3">
-            <label className="flex-1 block">
-              <span className="text-[11px] uppercase font-medium text-slate-500">Entrada</span>
-              <input
-                type="time"
-                value={toTimeInputValue(entryTime)}
-                onChange={(e) => {
-                  setEntryTime(fromTimeInputValue(e.target.value));
-                  setHasUnsavedChanges(true);
-                }}
-                className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-medium font-mono text-slate-900"
-              />
-            </label>
+        {/* Formulario agregar llegada */}
+        <form
+          onSubmit={handleAddRow}
+          className="px-3.5 py-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-end gap-2.5"
+        >
+          <label className="flex-1 min-w-[160px]">
+            <span className="text-[11px] uppercase font-medium text-slate-500">Técnico</span>
+            <input
+              type="text"
+              placeholder="Ej. Billy"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              className="mt-1 w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-900"
+            />
+          </label>
 
-            <label className="flex-1 block">
-              <span className="text-[11px] uppercase font-medium text-slate-500">Tolerancia</span>
-              <input
-                type="time"
-                value={toTimeInputValue(toleranceTime)}
-                onChange={(e) => {
-                  setToleranceTime(fromTimeInputValue(e.target.value));
-                  setHasUnsavedChanges(true);
-                }}
-                className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-medium font-mono text-slate-900"
-              />
-            </label>
-          </div>
+          <label className="w-32">
+            <span className="text-[11px] uppercase font-medium text-slate-500">Hora</span>
+            <input
+              type="time"
+              value={newTime}
+              onChange={(e) => setNewTime(e.target.value)}
+              className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-medium font-mono text-slate-900"
+            />
+          </label>
 
-          <form
-            onSubmit={handleAddRow}
-            className="lg:col-span-8 px-3.5 py-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-end gap-2.5"
+          <button
+            type="submit"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-700 text-white font-medium text-xs transition-all active:scale-95"
           >
-            <label className="flex-1 min-w-[160px]">
-              <span className="text-[11px] uppercase font-medium text-slate-500">Técnico</span>
-              <input
-                type="text"
-                placeholder="Ej. Billy"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                className="mt-1 w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-900"
-              />
-            </label>
-
-            <label className="w-32">
-              <span className="text-[11px] uppercase font-medium text-slate-500">Hora</span>
-              <input
-                type="time"
-                value={newTime}
-                onChange={(e) => setNewTime(e.target.value)}
-                className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-medium font-mono text-slate-900"
-              />
-            </label>
-
-            <button
-              type="submit"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-700 text-white font-medium text-xs transition-all active:scale-95"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Agregar llegada</span>
-            </button>
-          </form>
-        </div>
+            <Plus className="w-3.5 h-3.5" />
+            <span>Agregar llegada</span>
+          </button>
+        </form>
 
         {/* Tabla en solo lectura; solo la fila activa entra en edición */}
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">

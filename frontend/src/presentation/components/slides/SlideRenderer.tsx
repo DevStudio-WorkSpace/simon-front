@@ -46,26 +46,41 @@ export const SlideRenderer: React.FC = () => {
 
   if (!data || !currentView) return null;
 
+  let content: React.ReactNode;
   switch (currentView.tipo) {
     case 'servicios':
-      return <ServicesSlide metrics={data.services.metrics} services={data.services.items} />;
+      content = <ServicesSlide metrics={data.services.metrics} services={data.services.items} />;
+      break;
     case 'puntualidad':
-      return <PunctualitySlide data={data.punctuality} />;
+      content = <PunctualitySlide data={data.punctuality} />;
+      break;
     case 'puntualidad_semana':
-      return <PunctualityPeriodSlide data={data.punctualityWeek ?? emptyPeriod('Semana')} />;
+      content = <PunctualityPeriodSlide data={data.punctualityWeek ?? emptyPeriod('Semana')} />;
+      break;
     case 'puntualidad_mes':
-      return <PunctualityPeriodSlide data={data.punctualityMonth ?? emptyPeriod('Mes')} />;
+      content = <PunctualityPeriodSlide data={data.punctualityMonth ?? emptyPeriod('Mes')} />;
+      break;
     case 'ranking':
-      return (
+      content = (
         <RankingSlide monthName={data.ranking.monthName} contributors={data.ranking.contributors} />
       );
+      break;
     case 'meta':
-      return <GoalSlide data={data.goal} />;
+      content = <GoalSlide data={data.goal} />;
+      break;
     case 'anuncio':
-      return <AnnouncementSlide announcements={data.announcements} />;
+      content = <AnnouncementSlide announcements={data.announcements} />;
+      break;
     case 'actividades':
-      return <ActivitiesSlide data={data.activities} />;
+      content = <ActivitiesSlide data={data.activities} />;
+      break;
     default:
-      return <ServicesSlide metrics={data.services.metrics} services={data.services.items} />;
+      content = <ServicesSlide metrics={data.services.metrics} services={data.services.items} />;
   }
+
+  return (
+    <div key={currentView.tipo} className="animate-tv-slide flex min-h-0 w-full flex-1 flex-col">
+      {content}
+    </div>
+  );
 };
