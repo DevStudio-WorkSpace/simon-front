@@ -30,14 +30,7 @@ function ArrivalStatusCell({ person }: { person: PuntualidadDiaPersona }) {
     case 'a_tiempo':
       return (
         <div className="flex flex-col items-end leading-tight">
-          <span className="font-bold tabular-nums text-emerald-700">
-            ✓ {person.hora ?? '—'}
-          </span>
-          {person.en_cliente && (
-            <span className="text-[10px] font-bold uppercase tracking-wide text-blue-700 xl:text-sm">
-              En cliente
-            </span>
-          )}
+          <span className="font-bold tabular-nums text-emerald-700">{person.hora ?? '—'}</span>
         </div>
       );
     case 'tardanza':
@@ -46,11 +39,6 @@ function ArrivalStatusCell({ person }: { person: PuntualidadDiaPersona }) {
           <span className="font-extrabold tabular-nums text-amber-700">
             {person.hora ?? '—'} ▲ +{person.minutos ?? 0}
           </span>
-          {person.en_cliente && (
-            <span className="text-[10px] font-bold uppercase tracking-wide text-blue-700 xl:text-sm">
-              En cliente
-            </span>
-          )}
         </div>
       );
     case 'falta':
@@ -320,13 +308,8 @@ export function PunctualityTodaySlideV2({ data }: { data: VistaPuntualidadDiaRes
         <div className="flex items-center justify-between gap-3 rounded-xl bg-amber-100/90 px-4 py-2 xl:px-5 xl:py-2.5">
           <div className="flex items-center gap-2.5">
             <Target className="h-5 w-5 shrink-0 text-amber-800 xl:h-7 xl:w-7" />
-            <span className="text-base font-extrabold text-slate-900 xl:text-2xl">
-              {data.meta}
-            </span>
+            <span className="text-base font-extrabold text-slate-900 xl:text-2xl">{data.meta}</span>
           </div>
-          <span className="hidden text-xs font-bold text-slate-700 sm:inline xl:text-xl">
-            SIMON · Soporte que te hace avanzar
-          </span>
         </div>
       </div>
     </section>
