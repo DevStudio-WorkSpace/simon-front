@@ -343,14 +343,15 @@ export function computePersonDayAttendance(
 
   // 3. Marcación de ingreso (manda sobre falta registrada, avisando contradicción)
   if (firstPunch) {
-    const entradaStr = persona.hora_entrada || config.hora_entrada;
     const toleranciaStr = persona.tolerancia_hasta || config.tolerancia_hasta;
     const punchSec = parseTimeToSeconds(firstPunch.hora);
     const toleranciaMaxSec = parseTimeToSeconds(`${toleranciaStr}:59`);
-    const entradaSec = parseTimeToSeconds(`${entradaStr}:00`);
+    const toleranciaBaseSec = parseTimeToSeconds(`${toleranciaStr}:00`);
 
     const isOnTime = punchSec <= toleranciaMaxSec;
-    const tardyMins = isOnTime ? null : Math.max(1, Math.floor((punchSec - entradaSec) / 60));
+    const tardyMins = isOnTime
+      ? null
+      : Math.max(1, Math.floor((punchSec - toleranciaBaseSec) / 60));
 
     return {
       persona_id: persona.id,
@@ -810,21 +811,8 @@ export function computeVistaPuntualidadMes(
   nowTime: string = limaNowHHMMSS(),
 ): VistaPuntualidadMesResponse {
   const todayParts = parseDateUTC(nowDate);
-  let targetYear = pAnio ?? todayParts.getUTCFullYear();
-  let targetMonth = pMes ?? todayParts.getUTCMonth() + 1;
-
-  // Regla: sin año/mes, mostrar mes en curso si ya tiene >= 2 semanas completas; sino, mes anterior
-  if (!pAnio && !pMes) {
-    const currentMonthWeeks = getWeeksOfMonthByThursday(targetYear, targetMonth, nowDate);
-    const completeCount = currentMonthWeeks.filter((w) => w.completa).length;
-    if (completeCount < 2) {
-      targetMonth -= 1;
-      if (targetMonth === 0) {
-        targetMonth = 12;
-        targetYear -= 1;
-      }
-    }
-  }
+  const targetYear = pAnio ?? todayParts.getUTCFullYear();
+  const targetMonth = pMes ?? todayParts.getUTCMonth() + 1;
 
   const semanas = getWeeksOfMonthByThursday(targetYear, targetMonth, nowDate);
   const allComplete = semanas.every((w) => w.completa);

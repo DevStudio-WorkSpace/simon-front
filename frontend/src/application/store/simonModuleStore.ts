@@ -19,6 +19,7 @@ import {
   computeVistaPuntualidadDia,
   computeVistaPuntualidadMes,
   computeVistaPuntualidadSemana,
+  limaNowHHMMSS,
   limaTodayKey,
   normalizeHHMMSS,
   parseTimeToSeconds,
@@ -97,6 +98,11 @@ interface SimonModuleState {
    * 3er clic -> Blanco (sin_registro / elimina marcación manual)
    */
   cycleQuickAttendanceCheck: (personaId: string, fecha: string) => void;
+  setQuickAttendanceStatus: (
+    personaId: string,
+    fecha: string,
+    status: 'a_tiempo' | 'tardanza' | 'justificado' | 'falta',
+  ) => string | null;
   setSinRegistroMotivo: (personaId: string, fecha: string, motivo: string) => void;
 
   addNovedad: (novedad: Omit<SimonNovedad, 'id'>) => void;
@@ -281,6 +287,95 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
           ],
         });
       }
+    },
+
+    setQuickAttendanceStatus: (personaId, fecha, status) => {
+      const { dataset } = get();
+      const persona = dataset.personas.find((p) => p.id === personaId);
+      if (!persona) return null;
+
+      const entrada = persona.hora_entrada || dataset.configuracion.hora_entrada;
+      const withoutDay = dataset.marcaciones.filter(
+        (m) => !(m.persona_id === personaId && m.fecha === fecha),
+      );
+      const nextNovedades = removeDayFromPersonNovedades(dataset.novedades, personaId, fecha);
+      const nextMotivos = { ...(dataset.motivos_sin_registro ?? {}) };
+      const key = `${personaId}|${fecha}`;
+
+      if (status === 'a_tiempo') {
+        delete nextMotivos[key];
+        const hora = normalizeHHMMSS(entrada);
+        commit({
+          ...dataset,
+          novedades: nextNovedades,
+          motivos_sin_registro: nextMotivos,
+          marcaciones: [
+            ...withoutDay,
+            {
+              id: `mar-sel-${personaId}-${fecha}-${Date.now()}`,
+              persona_id: personaId,
+              fecha,
+              hora,
+              origen: 'manual',
+              importacion_id: null,
+            },
+          ],
+        });
+        return hora.slice(0, 5);
+      }
+
+      if (status === 'tardanza') {
+        delete nextMotivos[key];
+        const nowTime = limaNowHHMMSS();
+        commit({
+          ...dataset,
+          novedades: nextNovedades,
+          motivos_sin_registro: nextMotivos,
+          marcaciones: [
+            ...withoutDay,
+            {
+              id: `mar-sel-${personaId}-${fecha}-${Date.now()}`,
+              persona_id: personaId,
+              fecha,
+              hora: nowTime,
+              origen: 'manual',
+              importacion_id: null,
+            },
+          ],
+        });
+        return nowTime.slice(0, 5);
+      }
+
+      if (status === 'falta') {
+        delete nextMotivos[key];
+        commit({
+          ...dataset,
+          marcaciones: withoutDay,
+          motivos_sin_registro: nextMotivos,
+          novedades: [
+            {
+              id: `nov-falta-${personaId}-${fecha}-${Date.now()}`,
+              persona_id: personaId,
+              tipo: 'falta',
+              desde: fecha,
+              hasta: fecha,
+              hora_llegada: null,
+              hora_limite: null,
+            },
+            ...nextNovedades,
+          ],
+        });
+        return null;
+      }
+
+      // 'justificado': limpia marcaciones y faltas, deja estado en blanco listo para motivo
+      commit({
+        ...dataset,
+        marcaciones: withoutDay,
+        novedades: nextNovedades,
+        motivos_sin_registro: nextMotivos,
+      });
+      return null;
     },
 
     setSinRegistroMotivo: (personaId: string, fecha: string, motivo: string) => {

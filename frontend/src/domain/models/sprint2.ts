@@ -259,6 +259,8 @@ export interface SimonConfiguracion {
   nombres_servicio: Record<string, string>;
   meta_texto: string;
   minutos_pausa: number;
+  /** Mes fijado para proyectar en TV en la vista Puntualidad mensual. null/undefined = Automático (mes actual). */
+  mes_puntualidad_tv?: { anio: number; mes: number } | null;
 }
 
 export interface SimonPersona {

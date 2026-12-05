@@ -50,9 +50,9 @@ describe('Motor de asistencia y vistas Sprint 2 (Contrato v1)', () => {
 
     expect(r1?.estado).toBe('a_tiempo');
     expect(r2?.estado).toBe('tardanza');
-    expect(r2?.minutos).toBe(6);
+    expect(r2?.minutos).toBe(1);
     expect(r3?.estado).toBe('tardanza');
-    expect(r3?.minutos).toBe(83);
+    expect(r3?.minutos).toBe(78);
   });
 
   it('respeta jerarquía de novedades: vacaciones manda sobre marcación y marcación manda sobre falta con aviso', () => {
@@ -203,6 +203,11 @@ describe('Motor de asistencia y vistas Sprint 2 (Contrato v1)', () => {
     const mes = computeVistaPuntualidadMes(ds, 2026, 11, '2026-12-04');
     expect(mes.semanas).toHaveLength(4);
     expect(mes.periodo).toBe('cerrado');
+
+    const mesActual = computeVistaPuntualidadMes(ds, undefined, undefined, '2026-12-05');
+    expect(mesActual.anio).toBe(2026);
+    expect(mesActual.mes).toBe(12);
+    expect(mesActual.periodo).toBe('parcial');
   });
 
   it('formatea entradas de hora 24h con padStart/padEnd (9:20 -> 09:20, 9:2 -> 09:20)', () => {

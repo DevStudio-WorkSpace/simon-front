@@ -130,7 +130,10 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, viewTipo }) =
   const currentDateTime = useCurrentDateTime();
 
   const todayISO = limaTodayKey();
-  const mesInfo = useMemo(() => computeVistaPuntualidadMes(dataset), [dataset]);
+  const mesInfo = useMemo(() => {
+    const pinned = dataset.configuracion.mes_puntualidad_tv;
+    return computeVistaPuntualidadMes(dataset, pinned?.anio, pinned?.mes);
+  }, [dataset]);
 
   const isPunctualityView =
     currentView.tipo === 'puntualidad' ||
@@ -148,10 +151,7 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, viewTipo }) =
     displayTitle = 'Puntualidad semanal';
   } else if (currentView.tipo === 'puntualidad_mes') {
     const monthName = MONTHS_FULL[Math.max(0, Math.min(11, mesInfo.mes - 1))];
-    const suffix =
-      mesInfo.periodo === 'cerrado'
-        ? 'Cerrado'
-        : `Parcial al ${mesInfo.al ? mesInfo.al.slice(8) : ''} ${MONTHS_SHORT[Math.max(0, Math.min(11, mesInfo.mes - 1))]}`;
+    const suffix = mesInfo.periodo === 'cerrado' ? 'Cerrado' : 'En curso';
     displayTitle = `Puntualidad mensual · ${monthName} ${mesInfo.anio} (${suffix})`;
   }
 
@@ -159,47 +159,49 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, viewTipo }) =
 
   return (
     <header className="relative z-20 w-full border-b border-slate-200 bg-white backdrop-blur-md">
-      <div className="mx-auto flex max-w-[1920px] items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-6 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+      <div className="mx-auto flex max-w-[1920px] items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-6">
         {/* Brand section */}
-        <div className="flex min-w-0 items-center gap-2 md:gap-3">
+        <div className="flex shrink-0 items-center gap-2 md:gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/go-service-latam.png"
             alt="GO Service LATAM"
             width={1103}
             height={285}
-            className="h-auto w-24 shrink-0 sm:w-32 xl:w-40"
+            className="h-auto w-24 shrink-0 sm:w-28 xl:w-40"
           />
-          <span className="hidden whitespace-nowrap border-l border-slate-200 pl-3 font-bold text-slate-800 min-[900px]:inline text-[clamp(0.875rem,1.25vw,1.625rem)]">
+          <span className="hidden whitespace-nowrap border-l border-slate-200 pl-3 font-bold text-slate-800 lg:inline text-[clamp(0.8rem,1.05vw,1.45rem)]">
             {areaLabel}
           </span>
         </div>
 
-        {/* Center View Title (Visible on md and larger) */}
-        <div className="hidden min-w-0 text-center md:block">
-          <h1 className="truncate font-extrabold tracking-tight text-slate-900 text-[clamp(1.125rem,1.8vw,2.25rem)]">
+        {/* Center View Title (Visible on md and larger, never collides with sides) */}
+        <div className="hidden min-w-0 flex-1 px-2 text-center md:block">
+          <h1 className="truncate font-extrabold tracking-tight text-slate-900 text-[clamp(1rem,1.55vw,2.1rem)]">
             {displayTitle}
           </h1>
         </div>
 
-        {/* Right Status & Meta */}
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3 md:justify-end md:gap-4">
+        {/* Right Status & Meta (never wraps) */}
+        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap sm:gap-3 md:gap-4">
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-bold text-[clamp(0.75rem,1.05vw,1.35rem)] ${
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 font-bold text-[clamp(0.72rem,0.95vw,1.25rem)] ${
               paused ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'
             }`}
           >
             <span
-              className={`h-2.5 w-2.5 rounded-full ${paused ? 'bg-amber-500' : 'bg-emerald-500'}`}
+              className={`h-2 w-2 shrink-0 rounded-full xl:h-2.5 xl:w-2.5 ${
+                paused ? 'bg-amber-500' : 'bg-emerald-500'
+              }`}
             />
             {playbackStatus}
           </span>
 
-          <span className="border-l border-slate-200 pl-3 text-base font-black tabular-nums text-slate-900 xl:text-3xl">
+          <span className="shrink-0 whitespace-nowrap border-l border-slate-200 pl-2.5 font-black tabular-nums text-slate-900 sm:pl-3 text-[clamp(0.95rem,1.45vw,1.9rem)]">
             {currentSlide}/{totalSlides}
           </span>
 
-          <span className="hidden border-l border-slate-200 pl-3 text-xs font-bold tabular-nums text-slate-700 sm:inline xl:text-xl">
+          <span className="hidden shrink-0 whitespace-nowrap border-l border-slate-200 pl-2.5 font-bold tabular-nums text-slate-700 sm:inline sm:pl-3 text-[clamp(0.72rem,1vw,1.3rem)]">
             {currentDateTime}
           </span>
         </div>

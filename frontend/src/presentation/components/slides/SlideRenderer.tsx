@@ -150,7 +150,10 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
 
   const diaData = useMemo(() => computeVistaPuntualidadDia(dataset), [dataset]);
   const semanaData = useMemo(() => computeVistaPuntualidadSemana(dataset), [dataset]);
-  const mesData = useMemo(() => computeVistaPuntualidadMes(dataset), [dataset]);
+  const mesData = useMemo(() => {
+    const pinned = dataset.configuracion.mes_puntualidad_tv;
+    return computeVistaPuntualidadMes(dataset, pinned?.anio, pinned?.mes);
+  }, [dataset]);
 
   if (!data || !currentView) return null;
 

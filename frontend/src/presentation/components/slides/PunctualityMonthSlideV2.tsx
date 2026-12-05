@@ -1,11 +1,13 @@
 'use client';
 
 import React from 'react';
-import { Wrench } from 'lucide-react';
+import { Lock, Wrench } from 'lucide-react';
 import type {
   PuntualidadMesPersona,
+  PuntualidadMesSemanaMeta,
   VistaPuntualidadMesResponse,
 } from '../../../domain/models/sprint2';
+import { limaTodayKey } from '../../../infrastructure/mocks/sprint2/attendanceEngine';
 import { useScreenPlayerStore } from '../../../application/store/screenPlayerStore';
 
 const PAGE_SIZE = 16;
@@ -40,39 +42,49 @@ function getStrokeColor(tipo: PuntualidadMesPersona['evolucion']['tipo']): strin
 }
 
 /**
- * Gráfico estadístico de evolución mensual por persona en escala fija 0–100%.
- * Si una semana no tiene dato (null), muestra "—" y corta la línea (nunca cae a cero).
+ * Gráfico estadístico por fila en escala fija compartida 0–100%,
+ * alineado 1:1 con las columnas de semanas de la cabecera en cualquier ancho de pantalla.
  */
-function RowTrendChart({
+function RowTrendAligned({
   porcentajes,
+  semanas,
   evolucionTipo,
+  todayISO,
 }: {
   porcentajes: Array<number | null>;
+  semanas: PuntualidadMesSemanaMeta[];
   evolucionTipo: PuntualidadMesPersona['evolucion']['tipo'];
+  todayISO: string;
 }) {
-  const count = Math.max(1, porcentajes.length);
-  const width = 600;
-  const height = 46;
-  const topPad = 20;
-  const bottomPad = 8;
-  const usableH = height - topPad - bottomPad;
-  const colW = width / count;
+  const count = Math.max(1, semanas.length);
   const stroke = getStrokeColor(evolucionTipo);
 
-  const points = porcentajes.map((val, idx) => {
-    const x = colW * idx + colW / 2;
-    if (val === null) return { x, y: null, val: null };
-    const clamped = Math.max(0, Math.min(100, val));
-    const y = topPad + usableH * (1 - clamped / 100);
-    return { x, y, val: clamped };
+  // Coordenadas en porcentaje (0..100) dentro del área de trazado:
+  // Y: 0% => 84% (abajo), 100% => 56% para dejar aire limpio entre la etiqueta % y el círculo.
+  const yForPct = (pct: number) => {
+    const clamped = Math.max(0, Math.min(100, pct));
+    return 84 - (clamped / 100) * 28;
+  };
+
+  const points = semanas.map((sem, idx) => {
+    const isFuture = sem.desde > todayISO;
+    const val = isFuture ? null : (porcentajes[idx] ?? null);
+    const xPct = ((idx + 0.5) / count) * 100;
+    return {
+      idx,
+      isFuture,
+      val,
+      xPct,
+      yPct: val !== null ? yForPct(val) : null,
+    };
   });
 
-  // Segmentos continuos que se cortan cuando hay un null
+  // Segmentos continuos que se cortan cuando hay un null o semana futura
   const segments: Array<Array<{ x: number; y: number }>> = [];
   let current: Array<{ x: number; y: number }> = [];
   for (const pt of points) {
-    if (pt.y !== null) {
-      current.push({ x: pt.x, y: pt.y });
+    if (pt.yPct !== null) {
+      current.push({ x: pt.xPct, y: pt.yPct });
     } else {
       if (current.length >= 2) segments.push(current);
       current = [];
@@ -80,100 +92,117 @@ function RowTrendChart({
   }
   if (current.length >= 2) segments.push(current);
 
-  const allNull = points.every((p) => p.y === null);
+  const nonFuturePoints = points.filter((p) => !p.isFuture);
+  const allNonFutureNull =
+    nonFuturePoints.length > 0 && nonFuturePoints.every((p) => p.yPct === null);
 
   return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      className="h-10 w-full overflow-visible xl:h-12"
-      role="img"
-      aria-label="Evolución semanal en escala 0 a 100 por ciento"
-    >
-      {/* Líneas guía sutiles 0%, 50%, 100% (escala fija compartida) */}
-      <line
-        x1={12}
-        y1={topPad}
-        x2={width - 12}
-        y2={topPad}
-        stroke="#E2E8F0"
-        strokeWidth="1"
-        strokeDasharray="3 3"
-      />
-      <line
-        x1={12}
-        y1={topPad + usableH / 2}
-        x2={width - 12}
-        y2={topPad + usableH / 2}
-        stroke="#E2E8F0"
-        strokeWidth="1"
-      />
-      <line
-        x1={12}
-        y1={topPad + usableH}
-        x2={width - 12}
-        y2={topPad + usableH}
-        stroke="#CBD5E1"
-        strokeWidth="1"
-      />
+    <div className="relative h-[clamp(2.25rem,4.4vh,3.75rem)] w-full">
+      {/* Fondo de columnas futuras bloqueadas */}
+      <div
+        className="pointer-events-none absolute inset-0 grid"
+        style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
+      >
+        {points.map((pt) => (
+          <div
+            key={pt.idx}
+            className={
+              pt.isFuture
+                ? 'flex items-center justify-center border-l border-slate-200/70 bg-slate-100/80'
+                : 'border-l border-slate-100 first:border-l-0'
+            }
+          >
+            {pt.isFuture && <Lock className="h-3.5 w-3.5 text-slate-300 xl:h-4 xl:w-4" />}
+          </div>
+        ))}
+      </div>
 
-      {allNull && (
-        <line
-          x1={colW / 2}
-          y1={topPad + usableH}
-          x2={width - colW / 2}
-          y2={topPad + usableH}
-          stroke="#94A3B8"
-          strokeWidth="1.5"
-          strokeDasharray="6 5"
-        />
-      )}
+      {/* Capa SVG solo para las líneas de tendencia (sin texto para que nunca se deforme) */}
+      <svg
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        className="pointer-events-none absolute inset-0 h-full w-full"
+        aria-hidden="true"
+      >
+        {/* Guías horizontales sutiles de escala 0% y 100% */}
+        <line x1={0} y1={84} x2={100} y2={84} stroke="#E2E8F0" strokeWidth="1" vectorEffect="non-scaling-stroke" />
 
-      {/* Trazos de evolución */}
-      {segments.map((seg, i) => (
-        <polyline
-          key={i}
-          fill="none"
-          stroke={stroke}
-          strokeWidth="2.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          points={seg.map((p) => `${p.x},${p.y}`).join(' ')}
-        />
-      ))}
+        {/* Línea punteada gris si todas las semanas pasadas/actuales no tienen datos */}
+        {allNonFutureNull && nonFuturePoints.length >= 2 && (
+          <line
+            x1={nonFuturePoints[0].xPct}
+            y1={84}
+            x2={nonFuturePoints[nonFuturePoints.length - 1].xPct}
+            y2={84}
+            stroke="#94A3B8"
+            strokeWidth="1.8"
+            strokeDasharray="4 4"
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
 
-      {/* Puntos y etiquetas */}
-      {points.map((pt, idx) =>
-        pt.y !== null ? (
-          <g key={idx}>
-            <circle cx={pt.x} cy={pt.y} r="4.5" fill={stroke} />
-            <text
-              x={pt.x}
-              y={Math.max(12, pt.y - 7)}
-              textAnchor="middle"
-              fill="#0F172A"
-              fontSize="13"
-              fontWeight="800"
-            >
-              {pt.val}%
-            </text>
-          </g>
-        ) : (
-          <g key={idx}>
-            <circle cx={pt.x} cy={topPad + usableH} r="3.5" fill="#94A3B8" />
-            <text
-              x={pt.x}
-              y={topPad + usableH - 7}
-              textAnchor="middle"
-              fill="#64748B"
-              fontSize="14"
-              fontWeight="800"
-            >
-              —
-            </text>
-          </g>
-        ),
-      )}
-    </svg>
+        {/* Líneas de tendencia entre semanas con datos */}
+        {segments.map((seg, i) => (
+          <polyline
+            key={i}
+            fill="none"
+            stroke={stroke}
+            strokeWidth="2.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+            points={seg.map((p) => `${p.x},${p.y}`).join(' ')}
+          />
+        ))}
+      </svg>
+
+      {/* Capa HTML de puntos y porcentajes perfectamente centrados bajo cada columna */}
+      <div
+        className="relative grid h-full w-full"
+        style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
+      >
+        {points.map((pt) => {
+          if (pt.isFuture) {
+            return <div key={pt.idx} className="relative h-full w-full" />;
+          }
+
+          if (pt.yPct !== null && pt.val !== null) {
+            return (
+              <div key={pt.idx} className="relative h-full w-full">
+                {/* Etiqueta de porcentaje perfectamente centrada sobre el círculo */}
+                <span
+                  className="absolute left-1/2 -translate-x-1/2 -translate-y-full pb-2 text-center font-extrabold tabular-nums leading-none text-slate-900 whitespace-nowrap text-[clamp(0.68rem,0.95vw,1.25rem)]"
+                  style={{ top: `${pt.yPct}%` }}
+                >
+                  {pt.val}%
+                </span>
+                {/* Punto circular perfecto */}
+                <span
+                  className="absolute left-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-white xl:h-3 xl:w-3"
+                  style={{ top: `${pt.yPct}%`, backgroundColor: stroke }}
+                />
+              </div>
+            );
+          }
+
+          // Sin dato en semana pasada o actual
+          return (
+            <div key={pt.idx} className="relative h-full w-full">
+              <span
+                className="absolute left-1/2 -translate-x-1/2 -translate-y-full pb-2 text-center font-extrabold leading-none text-slate-500 text-[clamp(0.75rem,1.05vw,1.25rem)]"
+                style={{ top: '84%' }}
+              >
+                —
+              </span>
+              <span
+                className="absolute left-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-slate-400 ring-2 ring-white"
+                style={{ top: '84%' }}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -212,44 +241,56 @@ export function PunctualityMonthSlideV2({ data }: { data: VistaPuntualidadMesRes
   const currentPage = Math.min(totalPages, Math.floor((progressPercent / 100) * totalPages) + 1);
   const startIdx = (currentPage - 1) * PAGE_SIZE;
   const pagePeople = data.personas.slice(startIdx, startIdx + PAGE_SIZE);
+  const todayISO = limaTodayKey();
 
   return (
-    <section className="flex h-full w-full flex-col gap-2.5 xl:gap-3.5">
+    <section className="flex h-full w-full flex-col justify-between gap-2 xl:gap-3">
       {/* Main Monthly Evolution Table */}
-      <div className="flex-1 overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <table className="h-full w-full min-w-[660px] table-fixed border-collapse">
+      <div className="min-h-0 flex-1 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+        <table className="w-full min-w-[700px] table-fixed border-collapse">
           <colgroup>
-            <col className="w-[23%]" />
-            <col className="w-[54%]" />
-            <col className="w-[23%]" />
+            <col className="w-[22%]" />
+            <col className="w-[56%]" />
+            <col className="w-[22%]" />
           </colgroup>
           <thead>
-            <tr className="bg-[#132245] font-extrabold uppercase tracking-wide text-white text-[clamp(0.7rem,1.1vw,1.35rem)]">
-              <th className="px-4 py-2.5 text-left">Personal</th>
-              <th className="px-2 py-2.5">
+            <tr className="bg-[#132245] font-extrabold uppercase tracking-wide text-white text-[clamp(0.68rem,0.95vw,1.25rem)]">
+              <th className="border-r border-white/15 px-3 py-2 text-left xl:px-4 xl:py-2.5">
+                Personal
+              </th>
+              <th className="border-r border-white/15 p-0">
                 <div
                   className="grid items-center text-center"
                   style={{
                     gridTemplateColumns: `repeat(${Math.max(1, data.semanas.length)}, minmax(0, 1fr))`,
                   }}
                 >
-                  {data.semanas.map((s) => (
-                    <span key={s.desde} className="truncate px-1">
-                      {formatWeekColLabel(s.desde, s.hasta)}
-                    </span>
-                  ))}
+                  {data.semanas.map((s) => {
+                    const isFuture = s.desde > todayISO;
+                    return (
+                      <div
+                        key={s.desde}
+                        className={`flex items-center justify-center gap-1 px-1 py-2 xl:py-2.5 ${
+                          isFuture ? 'bg-[#1D2F5A] text-slate-300/75' : 'text-white'
+                        }`}
+                      >
+                        <span className="truncate">{formatWeekColLabel(s.desde, s.hasta)}</span>
+                        {isFuture && <Lock className="h-3 w-3 shrink-0 opacity-75" />}
+                      </div>
+                    );
+                  })}
                 </div>
               </th>
-              <th className="px-4 py-2.5 text-left">Evolución</th>
+              <th className="px-3 py-2 text-left xl:px-4 xl:py-2.5">Evolución</th>
             </tr>
           </thead>
           <tbody>
             {pagePeople.map((person) => (
               <tr
                 key={person.persona_id}
-                className="border-t border-slate-200/80 even:bg-slate-50/60 text-[clamp(0.8rem,1.4vw,1.75rem)] leading-tight"
+                className="border-t border-slate-200/80 even:bg-slate-50/50 text-[clamp(0.78rem,1.2vw,1.55rem)] leading-tight"
               >
-                <td className="px-4 py-1.5 font-bold text-slate-900">
+                <td className="border-r border-slate-200/80 px-3 py-0.5 font-bold text-slate-900 xl:px-4">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="truncate">{person.nombre}</span>
                     {person.equipo_tecnico && (
@@ -260,13 +301,15 @@ export function PunctualityMonthSlideV2({ data }: { data: VistaPuntualidadMesRes
                     )}
                   </div>
                 </td>
-                <td className="px-2 py-1">
-                  <RowTrendChart
+                <td className="border-r border-slate-200/80 p-0">
+                  <RowTrendAligned
                     porcentajes={person.porcentajes}
+                    semanas={data.semanas}
                     evolucionTipo={person.evolucion.tipo}
+                    todayISO={todayISO}
                   />
                 </td>
-                <td className="whitespace-nowrap px-4 py-1.5 text-[clamp(0.75rem,1.25vw,1.5rem)]">
+                <td className="whitespace-nowrap px-3 py-0.5 text-[clamp(0.72rem,1.08vw,1.35rem)] xl:px-4">
                   <EvolucionBadge evolucion={person.evolucion} />
                 </td>
               </tr>
@@ -275,13 +318,20 @@ export function PunctualityMonthSlideV2({ data }: { data: VistaPuntualidadMesRes
         </table>
       </div>
 
-      {/* Exact Footer from SIMON.md */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#E6007E] pt-2 font-semibold text-slate-700 text-[clamp(0.75rem,1.15vw,1.4rem)]">
-        <p>
-          Porcentaje de llegadas a tiempo sobre los días con ingreso registrado. Faltas, permisos y
-          días sin registro no entran en el porcentaje. Cambio: última semana frente a la primera;
-          pp = puntos porcentuales.
-        </p>
+      {/* Footer matching approved screenshot */}
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#E6007E] pt-1.5 pb-0.5 font-semibold text-slate-700 text-[clamp(0.68rem,0.92vw,1.2rem)]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span>
+            <strong className="text-slate-900">Cambio:</strong> última semana vs. primera · pp =
+            puntos porcentuales
+          </span>
+          <span className="hidden text-[#E6007E] sm:inline">|</span>
+          <span>Cada fila usa la misma escala de 0 a 100%</span>
+          <span className="hidden text-[#E6007E] lg:inline">|</span>
+          <span>
+            Porcentajes calculados sobre ingresos válidos; ausencias y permisos se muestran aparte.
+          </span>
+        </div>
         {totalPages > 1 && (
           <span className="shrink-0 font-bold text-slate-900 tabular-nums">
             Página {currentPage}/{totalPages}
