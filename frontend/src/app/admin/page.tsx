@@ -157,6 +157,12 @@ export default function AdminPage() {
       icon: Tv,
     },
     {
+      id: 'servicios',
+      label: 'Servicios de hoy',
+      description: 'Servicios de hoy y programación técnica con catálogos de RP-TECH',
+      icon: ClipboardList,
+    },
+    {
       id: 'marcaciones',
       label: 'Marcaciones',
       description: 'Carga diaria HH:MM y grilla semanal con check de 3 estados',
@@ -179,12 +185,6 @@ export default function AdminPage() {
       label: 'Importar Huellero',
       description: 'Carga masiva de marcaciones CSV sin duplicados',
       icon: FileSpreadsheet,
-    },
-    {
-      id: 'servicios',
-      label: 'Servicios manuales',
-      description: 'Programación de servicios técnicos con catálogos de RP-TECH',
-      icon: ClipboardList,
     },
     {
       id: 'configuracion',

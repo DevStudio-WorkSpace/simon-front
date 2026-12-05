@@ -317,7 +317,7 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
                         {shortDateLabel(item.serviceDate, today)}
                       </td>
                       <td className="font-semibold tabular-nums text-slate-700">
-                        {item.time || '—'}
+                        {item.time || 'No asignado'}
                       </td>
                       <td className="font-bold">
                         {isUrgent ? (
@@ -327,17 +327,21 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
                         )}
                       </td>
                       <td className="break-words font-bold text-slate-900">
-                        {item.technicianName}
+                        {item.technicianName || 'No asignado'}
                       </td>
                       <td className="font-medium">
                         <span className="flex items-center">
                           {modalityIcons[item.modality]}
-                          <span className="min-w-0 break-words">{item.clientName}</span>
+                          <span className="min-w-0 break-words">
+                            {item.clientName || 'No asignado'}
+                          </span>
                         </span>
                       </td>
-                      <td className="break-words text-slate-700">{item.serviceDescription}</td>
+                      <td className="break-words text-slate-700">
+                        {item.serviceDescription || 'No asignado'}
+                      </td>
                       <td className="break-words font-medium text-slate-700">
-                        {item.machineModel}
+                        {item.machineModel || 'No asignado'}
                       </td>
                       <td className="text-center">
                         <Badge

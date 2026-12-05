@@ -202,29 +202,21 @@ export function ServiceEditor({
 
   function save() {
     const state = draft.state;
-    const missing = fields.find(
-      (field) =>
-        'maxLength' in field &&
-        !(field.name === 'technicianName' && state === 'sin_tecnico') &&
-        !draft[field.name].trim(),
-    );
-    if (missing && 'maxLength' in missing)
-      return reject(missing.name, `Completa el campo ${missing.label}.`);
-
-    const time = draft.time.trim().padStart(5, '0');
-    if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time))
+    // Todos los campos son opcionales: lo vacío se guarda como "No asignado".
+    const time = draft.time.trim();
+    if (time && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time.padStart(5, '0')))
       return reject('time', 'Escribe una hora válida, por ejemplo 09:30.');
 
     onSave({
       ...service,
       priority: draft.priority,
-      time,
-      technicianName: draft.technicianName.trim() || '—',
-      clientName: draft.clientName.trim(),
+      time: time ? time.padStart(5, '0') : '',
+      technicianName: draft.technicianName.trim() || 'No asignado',
+      clientName: draft.clientName.trim() || 'No asignado',
       modality: draft.modality,
       serviceDate: draft.serviceDate,
-      serviceDescription: draft.serviceDescription.trim(),
-      machineModel: draft.machineModel.trim(),
+      serviceDescription: draft.serviceDescription.trim() || 'No asignado',
+      machineModel: draft.machineModel.trim() || 'No asignado',
       state,
       waitReason: state === service.state ? service.waitReason : undefined,
     });

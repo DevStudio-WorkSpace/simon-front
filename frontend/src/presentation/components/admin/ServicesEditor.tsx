@@ -90,14 +90,33 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
   };
 
   const today = todayKey();
-  // Hoy primero, luego mañana y las fechas posteriores; dentro de cada día, por hora.
+  // Mismo criterio que la vista principal: hoy primero, urgentes, con hora y terminados al final.
   const dayOf = (item: ServiceItem) => {
     const group = dayGroupOf(item.serviceDate, today);
     return group === 'hoy' ? '' : group;
   };
-  const sorted = [...items].sort(
-    (a, b) => dayOf(a).localeCompare(dayOf(b)) || a.time.localeCompare(b.time),
-  );
+  const sorted = [...items].sort((a, b) => {
+    const dayCompare = dayOf(a).localeCompare(dayOf(b));
+    if (dayCompare !== 0) return dayCompare;
+
+    const aDone = a.state === 'terminado' ? 1 : 0;
+    const bDone = b.state === 'terminado' ? 1 : 0;
+    if (aDone !== bDone) return aDone - bDone;
+
+    const aUrgent = a.priority === 'urgente' ? 0 : 1;
+    const bUrgent = b.priority === 'urgente' ? 0 : 1;
+    if (aUrgent !== bUrgent) return aUrgent - bUrgent;
+
+    const aHasTime = a.time ? 0 : 1;
+    const bHasTime = b.time ? 0 : 1;
+    if (aHasTime !== bHasTime) return aHasTime - bHasTime;
+
+    if (a.time && b.time && a.time !== b.time) return a.time.localeCompare(b.time);
+    if ((a.serviceDate ?? '') !== (b.serviceDate ?? '')) {
+      return (a.serviceDate ?? '').localeCompare(b.serviceDate ?? '');
+    }
+    return a.clientName.localeCompare(b.clientName, 'es');
+  });
 
   const activeToday = items.filter(
     (item) => !item.closed && !item.cancelled && dayGroupOf(item.serviceDate, today) === 'hoy',
@@ -299,7 +318,7 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
                           {dayGroupLabel(group, today)}
                         </td>
                         <td className="px-3.5 py-2.5 font-mono text-xs tabular-nums text-slate-700 whitespace-nowrap">
-                          {item.time || '—'}
+                          {item.time || 'No asignado'}
                         </td>
                         <td className="px-3.5 py-2.5 whitespace-nowrap">
                           <span
@@ -313,10 +332,14 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
                           </span>
                         </td>
                         <td className="px-3.5 py-2.5 font-medium text-slate-900 whitespace-nowrap">
-                          {item.technicianName || '—'}
+                          {item.technicianName || 'No asignado'}
                         </td>
-                        <td className="px-3.5 py-2.5 text-slate-700">{item.clientName}</td>
-                        <td className="px-3.5 py-2.5 text-slate-600">{item.serviceDescription}</td>
+                        <td className="px-3.5 py-2.5 text-slate-700">
+                          {item.clientName || 'No asignado'}
+                        </td>
+                        <td className="px-3.5 py-2.5 text-slate-600">
+                          {item.serviceDescription || 'No asignado'}
+                        </td>
                         <td className="px-3.5 py-2.5 whitespace-nowrap">
                           <span
                             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${
