@@ -423,7 +423,7 @@ Las capturas aprobadas mandan en distribución y apariencia. Esta sección fija 
 ### **2\. Puntualidad de hoy**
 
 * Título "Puntualidad de hoy" con la fecha grande, por ejemplo "(03 dic 2026)".  
-* Lista completa del personal activo en dos columnas, "Ingresos de hoy" (1 a 8\) y "Continuación" (9 en adelante), con N.º, nombre, llave de equipo técnico y hora. Hasta 16 personas por página.  
+* Lista completa del personal activo en dos columnas, "Ingresos de hoy" y "Continuación", con N.º, nombre, llave de equipo técnico y hora. "Ingresos de hoy" se llena con todas las filas que quepan en su altura y el resto pasa a "Continuación"; cada página muestra el doble de esa cantidad (en pantallas angostas, con columnas apiladas, se usan 8 por columna).  
 * Orden: primero quienes tienen ingreso, por hora (a igual hora, por nombre); después sin registro, falta y no aplica, por nombre dentro de cada grupo.  
 * Oro, plata y bronce solo para los tres primeros que llegaron a tiempo.  
 * Tardanza: la hora en ámbar con ▲ y los minutos (por ejemplo "08:51 ▲ \+6"). Sin registro: "—" y la palabra "Sin registro". Falta: "Falta". No aplica: el motivo (Vacaciones, Permiso, Licencia o Feriado). Ingreso en cliente: la hora y "En cliente".  

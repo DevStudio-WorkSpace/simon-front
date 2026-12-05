@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AlertTriangle, BarChart3, CheckCircle2, Target, Wrench } from 'lucide-react';
 import type {
   PuntualidadDiaPersona,
@@ -9,7 +9,7 @@ import type {
 import { formatTardinessMinutes } from '../../../infrastructure/mocks/sprint2/attendanceEngine';
 import { useScreenPlayerStore } from '../../../application/store/screenPlayerStore';
 
-const PAGE_SIZE = 16;
+const DEFAULT_ROWS_PER_COLUMN = 8;
 const DAY_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
 function dayLabelFromISO(iso: string): string {
@@ -73,79 +73,139 @@ function ArrivalStatusCell({ person }: { person: PuntualidadDiaPersona }) {
   }
 }
 
+/**
+ * Calcula cuántas filas caben en la columna "Ingresos de hoy" según su altura real,
+ * para llenarla antes de pasar el resto a "Continuación". Debajo de `lg` (columnas
+ * apiladas) se mantiene el reparto fijo.
+ */
+function useRowsPerColumn() {
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [rowsPerColumn, setRowsPerColumn] = useState(DEFAULT_ROWS_PER_COLUMN);
+  // Alto de fila máximo visto para el ancho actual: nunca baja mientras no cambie el
+  // ancho, así una fila un poco más alta no hace oscilar el reparto entre columnas.
+  const rowHeightRef = useRef({ width: 0, height: 0 });
+
+  const measure = useCallback(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    if (!window.matchMedia('(min-width: 1024px)').matches) {
+      setRowsPerColumn(DEFAULT_ROWS_PER_COLUMN);
+      return;
+    }
+    const thead = body.querySelector('thead');
+    const rows = Array.from(body.querySelectorAll<HTMLTableRowElement>('tbody > tr'));
+    const width = body.clientWidth;
+    if (rowHeightRef.current.width !== width) rowHeightRef.current = { width, height: 0 };
+    const measured = rows.length
+      ? Math.max(...rows.map((r) => r.getBoundingClientRect().height))
+      : 0;
+    const rowHeight = Math.max(rowHeightRef.current.height, measured);
+    if (!rowHeight) return;
+    rowHeightRef.current.height = rowHeight;
+    const available = body.clientHeight - (thead?.getBoundingClientRect().height ?? 0);
+    const fit = Math.max(1, Math.floor((available + 1) / rowHeight));
+    setRowsPerColumn((prev) => (prev === fit ? prev : fit));
+  }, []);
+
+  // Re-medir tras cada render (cambian filas/página); solo actualiza si el valor cambia.
+  useLayoutEffect(() => {
+    measure();
+  });
+
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(body);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [measure]);
+
+  return { bodyRef, rowsPerColumn };
+}
+
 function PeopleColumn({
   title,
   rows,
   top3OnTimeIds,
+  bodyRef,
 }: {
   title: string;
   rows: PuntualidadDiaPersona[];
   top3OnTimeIds: string[];
+  bodyRef?: React.Ref<HTMLDivElement>;
 }) {
   return (
-    <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 xl:p-5">
+    <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 lg:absolute lg:inset-0 xl:p-5">
       <div className="mb-2.5 flex items-center gap-2.5">
         <span className="h-6 w-1.5 rounded-full bg-[#E6007E] xl:h-8" />
         <h2 className="font-extrabold text-slate-900 text-[clamp(1.05rem,1.65vw,2rem)]">{title}</h2>
       </div>
 
-      <table className="w-full table-fixed border-collapse">
-        <colgroup>
-          <col className="w-[12%]" />
-          <col className="w-[54%]" />
-          <col className="w-[34%]" />
-        </colgroup>
-        <thead>
-          <tr className="border-b border-slate-200 text-left font-extrabold uppercase tracking-wide text-slate-500 text-[clamp(0.7rem,0.9vw,1.05rem)]">
-            <th className="pb-1.5">N.º</th>
-            <th className="pb-1.5">Personal</th>
-            <th className="pb-1.5 text-right">Hora</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((p) => (
-            <tr
-              key={p.persona_id}
-              className="border-t border-slate-200/60 text-[clamp(0.85rem,1.4vw,1.75rem)] leading-tight"
-            >
-              <td className="py-1.5 xl:py-2.5">
-                <span
-                  className={`inline-grid h-6 w-6 place-items-center rounded-full text-xs font-extrabold tabular-nums xl:h-9 xl:w-9 xl:text-lg ${getMedalClass(p, top3OnTimeIds)}`}
-                >
-                  {p.orden}
-                </span>
-              </td>
-              <td className="py-1.5 pr-2 xl:py-2.5">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="truncate font-bold text-slate-900">{p.nombre}</span>
-                  {p.equipo_tecnico && (
-                    <Wrench
-                      className="h-3.5 w-3.5 shrink-0 text-emerald-600 xl:h-5 xl:w-5"
-                      aria-label="Equipo técnico"
-                    />
-                  )}
-                </div>
-              </td>
-              <td className="whitespace-nowrap py-1.5 text-right xl:py-2.5">
-                <ArrivalStatusCell person={p} />
-              </td>
+      <div ref={bodyRef} className="min-h-0 flex-1 overflow-hidden">
+        <table className="w-full table-fixed border-collapse">
+          <colgroup>
+            <col className="w-[12%]" />
+            <col className="w-[54%]" />
+            <col className="w-[34%]" />
+          </colgroup>
+          <thead>
+            <tr className="border-b border-slate-200 text-left font-extrabold uppercase tracking-wide text-slate-500 text-[clamp(0.7rem,0.9vw,1.05rem)]">
+              <th className="pb-1.5">N.º</th>
+              <th className="pb-1.5">Personal</th>
+              <th className="pb-1.5 text-right">Hora</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((p) => (
+              <tr
+                key={p.persona_id}
+                className="border-t border-slate-200/60 text-[clamp(0.85rem,1.4vw,1.75rem)] leading-tight"
+              >
+                <td className="py-1.5 xl:py-2.5">
+                  <span
+                    className={`inline-grid h-6 w-6 place-items-center rounded-full text-xs font-extrabold tabular-nums xl:h-9 xl:w-9 xl:text-lg ${getMedalClass(p, top3OnTimeIds)}`}
+                  >
+                    {p.orden}
+                  </span>
+                </td>
+                <td className="py-1.5 pr-2 xl:py-2.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="truncate font-bold text-slate-900">{p.nombre}</span>
+                    {p.equipo_tecnico && (
+                      <Wrench
+                        className="h-3.5 w-3.5 shrink-0 text-emerald-600 xl:h-5 xl:w-5"
+                        aria-label="Equipo técnico"
+                      />
+                    )}
+                  </div>
+                </td>
+                <td className="whitespace-nowrap py-1.5 text-right xl:py-2.5">
+                  <ArrivalStatusCell person={p} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
 
 export function PunctualityTodaySlideV2({ data }: { data: VistaPuntualidadDiaResponse }) {
   const progressPercent = useScreenPlayerStore((s) => s.progressPercent);
-  const totalPages = Math.max(1, Math.ceil(data.personas.length / PAGE_SIZE));
+  const { bodyRef, rowsPerColumn } = useRowsPerColumn();
+  const pageSize = rowsPerColumn * 2;
+  const totalPages = Math.max(1, Math.ceil(data.personas.length / pageSize));
   const currentPage = Math.min(totalPages, Math.floor((progressPercent / 100) * totalPages) + 1);
-  const startIdx = (currentPage - 1) * PAGE_SIZE;
-  const pagePeople = data.personas.slice(startIdx, startIdx + PAGE_SIZE);
+  const startIdx = (currentPage - 1) * pageSize;
+  const pagePeople = data.personas.slice(startIdx, startIdx + pageSize);
 
-  const leftRows = pagePeople.slice(0, 8);
-  const rightRows = pagePeople.slice(8, 16);
+  const leftRows = pagePeople.slice(0, rowsPerColumn);
+  const rightRows = pagePeople.slice(rowsPerColumn, pageSize);
 
   // Oro, plata y bronce SOLO para los 3 primeros que llegaron a tiempo
   const top3OnTimeIds = data.personas
@@ -161,13 +221,20 @@ export function PunctualityTodaySlideV2({ data }: { data: VistaPuntualidadDiaRes
     <section className="flex h-full w-full flex-col gap-3 xl:gap-4">
       {/* Main 3-column grid */}
       <div className="grid flex-1 grid-cols-1 gap-3 lg:grid-cols-12 xl:gap-4">
-        {/* Column 1: Ingresos de hoy (1-8) */}
-        <div className="lg:col-span-4">
-          <PeopleColumn title="Ingresos de hoy" rows={leftRows} top3OnTimeIds={top3OnTimeIds} />
+        {/* Column 1: Ingresos de hoy — se llena según la altura disponible.
+            En lg las columnas de personal van en absolute para que la altura de la fila
+            la marque la columna de resumen (o la pantalla), no la cantidad de filas. */}
+        <div className="relative lg:col-span-4">
+          <PeopleColumn
+            title="Ingresos de hoy"
+            rows={leftRows}
+            top3OnTimeIds={top3OnTimeIds}
+            bodyRef={bodyRef}
+          />
         </div>
 
-        {/* Column 2: Continuación (9-16) */}
-        <div className="lg:col-span-4">
+        {/* Column 2: Continuación — lo que no cupo en la columna 1 */}
+        <div className="relative lg:col-span-4">
           <PeopleColumn title="Continuación" rows={rightRows} top3OnTimeIds={top3OnTimeIds} />
         </div>
 
