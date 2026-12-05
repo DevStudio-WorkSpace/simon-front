@@ -102,7 +102,7 @@ export function getSlideTitle(_slideIndex?: number): string {
 }
 
 interface SlideRendererProps {
-  /** Vista fija (páginas de prueba por URL). Sin valor, usa la vista que rota en la TV. */
+  /** Vista fija (pÃ¡ginas de prueba por URL). Sin valor, usa la vista que rota en la TV. */
   viewTipo?: SlideViewType;
 }
 
@@ -122,7 +122,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
     if (!hydrated) hydrate();
   }, [hydrated, hydrate]);
 
-  // Para "Servicios de hoy" consulta Supabase RPC si está disponible en el proyecto configurado.
+  // Para "Servicios de hoy" consulta Supabase RPC si estÃ¡ disponible en el proyecto configurado.
   useEffect(() => {
     if (!isSupabaseConfigured || tipo !== 'servicios') return;
     let cancelled = false;
@@ -132,7 +132,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
         if (!cancelled && res) setRpcProgramacion(res);
       })
       .catch(() => {
-        // Si la función RPC simon_vista_programacion aún no existe, usa la tabla services de Supabase.
+        // Si la funciÃ³n RPC simon_vista_programacion aÃºn no existe, usa la tabla services de Supabase.
         if (!cancelled) setRpcProgramacion(null);
       });
     return () => {
@@ -148,6 +148,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
     return computeVistaProgramacion(dataset);
   }, [rpcProgramacion, data?.services, dataset]);
 
+  const programacionEsEjemplo = !rpcProgramacion && !(isSupabaseConfigured && data?.services);
   const diaData = useMemo(() => computeVistaPuntualidadDia(dataset), [dataset]);
   const semanaData = useMemo(() => computeVistaPuntualidadSemana(dataset), [dataset]);
   const mesData = useMemo(() => {
@@ -159,7 +160,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
 
   switch (tipo) {
     case 'servicios':
-      return <ServicesSlideV2 data={programacionData} />;
+      return <ServicesSlideV2 data={programacionData} esEjemplo={programacionEsEjemplo} />;
     case 'puntualidad':
       return <PunctualityTodaySlideV2 data={diaData} />;
     case 'puntualidad_semana':
@@ -177,6 +178,6 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
     case 'actividades':
       return <ActivitiesSlide data={data.activities} />;
     default:
-      return <ServicesSlideV2 data={programacionData} />;
+      return <ServicesSlideV2 data={programacionData} esEjemplo={programacionEsEjemplo} />;
   }
 };

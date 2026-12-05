@@ -15,6 +15,13 @@ import { useScreenPlayerStore } from '../../../application/store/screenPlayerSto
 
 const PAGE_SIZE = 9;
 
+const PILL_BASE =
+  'inline-flex w-[7.5em] max-w-full items-center justify-center whitespace-nowrap rounded-lg px-2 py-1 font-extrabold leading-tight text-[clamp(0.72rem,1.15vw,1.4rem)]';
+
+function plural(n: number, singular: string, pluralForm: string) {
+  return n === 1 ? singular : pluralForm;
+}
+
 function ModalityIcon({ atencion }: { atencion: SimonAtencionModalidad }) {
   const cls = 'h-4 w-4 shrink-0 text-slate-500 xl:h-6 xl:w-6';
   if (atencion === 'remoto') return <Monitor className={cls} aria-label="Remoto" />;
@@ -25,39 +32,61 @@ function ModalityIcon({ atencion }: { atencion: SimonAtencionModalidad }) {
 function StatePill({ estado, motivo }: { estado: SimonServicioEstado; motivo: string | null }) {
   switch (estado) {
     case 'atendiendo':
-      return (
-        <span className="inline-flex items-center rounded-lg bg-blue-100 px-2.5 py-1 text-xs font-bold text-blue-800 xl:text-lg">
-          Atendiendo
-        </span>
-      );
+      return <span className={`${PILL_BASE} bg-blue-100 text-blue-700`}>En atención</span>;
     case 'programado':
-      return (
-        <span className="inline-flex items-center rounded-lg bg-slate-200/80 px-2.5 py-1 text-xs font-bold text-slate-800 xl:text-lg">
-          Programado
-        </span>
-      );
+      return <span className={`${PILL_BASE} bg-slate-200/90 text-slate-800`}>Programado</span>;
     case 'en_espera':
       return (
-        <span className="inline-flex items-center rounded-lg bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 xl:text-lg">
-          {motivo ? `En espera · ${motivo}` : 'En espera'}
+        <span className={`${PILL_BASE} bg-amber-100 text-amber-900`} title={motivo ?? undefined}>
+          En espera
         </span>
       );
     case 'sin_tecnico':
-      return (
-        <span className="inline-flex items-center rounded-lg bg-purple-100 px-2.5 py-1 text-xs font-bold text-purple-800 xl:text-lg">
-          Sin técnico
-        </span>
-      );
+      return <span className={`${PILL_BASE} bg-purple-100 text-purple-700`}>Sin técnico</span>;
     case 'terminado':
-      return (
-        <span className="inline-flex items-center rounded-lg bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800 xl:text-lg">
-          Terminado
-        </span>
-      );
+      return <span className={`${PILL_BASE} bg-emerald-100 text-emerald-700`}>Finalizado</span>;
   }
 }
 
-export function ServicesSlideV2({ data }: { data: VistaProgramacionResponse }) {
+function KpiCard({
+  value,
+  label,
+  cardClass,
+  valueClass,
+  labelClass,
+}: {
+  value: number;
+  label: string;
+  cardClass: string;
+  valueClass: string;
+  labelClass: string;
+}) {
+  return (
+    <div
+      className={`flex items-center justify-center gap-3 rounded-xl px-4 py-2.5 xl:gap-4 xl:py-4 ${cardClass}`}
+    >
+      <span
+        className={`font-black leading-none tabular-nums text-[clamp(2rem,4vw,5rem)] ${valueClass}`}
+      >
+        {value}
+      </span>
+      <span
+        className={`font-extrabold leading-tight tracking-tight text-[clamp(0.95rem,1.7vw,2.1rem)] ${labelClass}`}
+      >
+        {label}
+      </span>
+    </div>
+  );
+}
+
+export function ServicesSlideV2({
+  data,
+  esEjemplo = false,
+}: {
+  data: VistaProgramacionResponse;
+  /** Muestra "Datos de ejemplo" en el pie cuando los datos no vienen de Supabase. */
+  esEjemplo?: boolean;
+}) {
   const pageIndex = useScreenPlayerStore((s) => s.pageIndex);
   const setServicesPages = useScreenPlayerStore((s) => s.setServicesPages);
   const today = limaTodayKey();
@@ -72,93 +101,73 @@ export function ServicesSlideV2({ data }: { data: VistaProgramacionResponse }) {
   const currentPage = Math.min(totalPages, pageIndex + 1);
   const startIdx = (currentPage - 1) * PAGE_SIZE;
   const pageItems = ordered.slice(startIdx, startIdx + PAGE_SIZE);
+  const shownUpTo = startIdx + pageItems.length;
+  const onlyToday = ordered.every((s) => s.fecha <= today);
 
   const { indicadores } = data;
 
   return (
-    <section className="flex h-full w-full flex-col gap-3 xl:gap-4">
-      {/* 5 KPI Cards */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5 xl:gap-4">
-        <div className="flex items-center gap-3 rounded-xl bg-slate-100/90 px-4 py-2.5 xl:px-5 xl:py-3.5">
-          <span className="text-3xl font-black leading-none text-slate-900 tabular-nums xl:text-6xl">
-            {indicadores.servicios_hoy}
-          </span>
-          <span className="text-sm font-bold leading-tight text-slate-800 xl:text-xl">
-            servicios hoy
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2.5 rounded-xl bg-red-50 px-3 py-2 sm:px-4 xl:px-5 xl:py-3.5">
-          <span className="font-black leading-none text-red-600 tabular-nums text-[clamp(1.75rem,3.6vw,4.5rem)]">
-            {indicadores.urgentes}
-          </span>
-          <span className="font-bold leading-tight text-red-700 text-[clamp(0.8rem,1.2vw,1.5rem)]">
-            urgentes
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2.5 rounded-xl bg-blue-50 px-3 py-2 sm:px-4 xl:px-5 xl:py-3.5">
-          <span className="font-black leading-none text-blue-700 tabular-nums text-[clamp(1.75rem,3.6vw,4.5rem)]">
-            {indicadores.atendiendo}
-          </span>
-          <span className="font-bold leading-tight text-blue-800 text-[clamp(0.8rem,1.2vw,1.5rem)]">
-            atendiendo ahora
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2.5 rounded-xl bg-purple-50 px-3 py-2 sm:px-4 xl:px-5 xl:py-3.5">
-          <span className="font-black leading-none text-purple-700 tabular-nums text-[clamp(1.75rem,3.6vw,4.5rem)]">
-            {indicadores.sin_tecnico}
-          </span>
-          <span className="font-bold leading-tight text-purple-800 text-[clamp(0.8rem,1.2vw,1.5rem)]">
-            sin técnico
-          </span>
-        </div>
-
-        <div className="col-span-2 flex items-center gap-2.5 rounded-xl bg-amber-50 px-3 py-2 sm:col-span-1 sm:px-4 xl:px-5 xl:py-3.5">
-          <span className="font-black leading-none text-amber-700 tabular-nums text-[clamp(1.75rem,3.6vw,4.5rem)]">
-            {indicadores.por_llamar}
-          </span>
-          <div className="leading-tight">
-            <span className="block font-bold text-amber-800 text-[clamp(0.8rem,1.2vw,1.5rem)]">
-              por llamar
-            </span>
-            <span className="block font-medium text-amber-700/90 text-[clamp(0.7rem,0.9vw,1.1rem)]">
-              (seguimiento)
-            </span>
-          </div>
-        </div>
+    <section className="flex min-h-0 w-full flex-1 flex-col gap-3 xl:gap-4">
+      {/* KPI Cards */}
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 xl:gap-4">
+        <KpiCard
+          value={indicadores.servicios_hoy}
+          label={plural(indicadores.servicios_hoy, 'servicio hoy', 'servicios hoy')}
+          cardClass="bg-gradient-to-br from-slate-100 to-blue-50"
+          valueClass="text-slate-900"
+          labelClass="text-slate-900"
+        />
+        <KpiCard
+          value={indicadores.urgentes}
+          label={plural(indicadores.urgentes, 'urgente', 'urgentes')}
+          cardClass="bg-gradient-to-br from-red-100/80 to-rose-50"
+          valueClass="text-red-600"
+          labelClass="text-red-600"
+        />
+        <KpiCard
+          value={indicadores.atendiendo}
+          label="en atención"
+          cardClass="bg-gradient-to-br from-blue-100/80 to-sky-50"
+          valueClass="text-blue-700"
+          labelClass="text-blue-700"
+        />
+        <KpiCard
+          value={indicadores.sin_tecnico}
+          label="sin técnico"
+          cardClass="bg-gradient-to-br from-purple-100/80 to-fuchsia-50"
+          valueClass="text-purple-700"
+          labelClass="text-purple-700"
+        />
       </div>
 
       {/* Main Table */}
-      <div className="flex-1 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div className="flex min-h-0 flex-1 flex-col overflow-x-auto rounded-xl border border-slate-200 bg-white">
         {pageItems.length > 0 ? (
-          <table className="w-full min-w-[660px] table-fixed border-collapse text-left">
+          <table className="w-full flex-1 min-w-[660px] table-fixed border-collapse text-left">
             <colgroup>
-              <col className="w-[6%]" />
-              <col className="w-[20%]" />
-              <col className="w-[27%]" />
-              <col className="w-[16%]" />
+              <col className="w-[8%]" />
+              <col className="w-[21%]" />
+              <col className="w-[22%]" />
+              <col className="w-[13%]" />
               <col className="w-[9%]" />
-              <col className="w-[10%]" />
               <col className="w-[12%]" />
+              <col className="w-[15%]" />
             </colgroup>
             <thead>
-              <tr className="border-b border-slate-200 bg-white font-extrabold text-slate-900 text-[clamp(0.75rem,1.15vw,1.45rem)]">
-                <th className="px-3 py-2.5 xl:py-3.5">N.º</th>
-                <th className="px-2 py-2.5 xl:py-3.5">Cliente</th>
+              <tr className="border-b-2 border-blue-100 bg-white font-extrabold text-slate-900 text-[clamp(0.8rem,1.35vw,1.65rem)]">
+                <th className="px-4 py-2.5 xl:py-3.5">N°</th>
+                <th className="px-2 py-2.5 pl-8 xl:py-3.5 xl:pl-12">Cliente</th>
                 <th className="px-2 py-2.5 xl:py-3.5">Servicio</th>
-                <th className="px-2 py-2.5 xl:py-3.5">Técnico</th>
-                <th className="px-2 py-2.5 xl:py-3.5">Hora</th>
-                <th className="px-2 py-2.5 xl:py-3.5">Prioridad</th>
-                <th className="px-3 py-2.5 xl:py-3.5">Estado</th>
+                <th className="px-2 py-2.5 text-center xl:py-3.5">Técnico</th>
+                <th className="px-2 py-2.5 text-center xl:py-3.5">Hora</th>
+                <th className="px-2 py-2.5 text-center xl:py-3.5">Prioridad</th>
+                <th className="px-3 py-2.5 text-center xl:py-3.5">Estado</th>
               </tr>
             </thead>
             <tbody>
               {pageItems.map((item, idx) => {
                 const prevItem = ordered[startIdx + idx - 1];
                 const startsTomorrow = item.fecha > today && (!prevItem || prevItem.fecha <= today);
-                const isUrgent = item.prioridad === 'urgente' && item.estado !== 'terminado';
                 const serviceLabel = item.maquina
                   ? `${item.servicio} (${item.maquina})`
                   : item.servicio;
@@ -166,58 +175,50 @@ export function ServicesSlideV2({ data }: { data: VistaProgramacionResponse }) {
                 return (
                   <Fragment key={`${item.n}-${item.cliente}-${item.fecha}`}>
                     {startsTomorrow && (
-                      <tr className="bg-blue-50">
+                      <tr className="bg-blue-100/70">
                         <td
                           colSpan={7}
-                          className="px-3 py-1.5 text-left font-extrabold leading-none tracking-wide text-blue-800 text-[clamp(0.85rem,1.1vw,1.35rem)]"
+                          className="px-4 py-1.5 text-left font-extrabold leading-none tracking-wide text-blue-800 text-[clamp(0.85rem,1.1vw,1.35rem)]"
                         >
                           MAÑANA
                         </td>
                       </tr>
                     )}
-                    <tr
-                      className={`border-t border-slate-200/70 text-[clamp(0.8rem,1.45vw,1.75rem)] leading-tight ${
-                        isUrgent
-                          ? 'border-l-4 border-l-red-600 bg-red-50/40'
-                          : 'even:bg-slate-50/70'
-                      }`}
-                    >
-                      <td className="whitespace-nowrap px-3 py-2.5 font-extrabold tabular-nums text-slate-900 xl:py-3">
-                        #{String(item.n).padStart(3, '0')}
+                    <tr className="border-t border-slate-100 leading-tight even:bg-blue-50/60 text-[clamp(0.8rem,1.4vw,1.7rem)]">
+                      <td className="whitespace-nowrap px-4 py-2 font-medium tabular-nums text-slate-900 xl:py-2.5">
+                        #{String(item.n).padStart(4, '0')}
                       </td>
-                      <td className="px-2 py-2.5 xl:py-3">
-                        <div className="flex items-center gap-2 min-w-0">
+                      <td className="px-2 py-2 xl:py-2.5">
+                        <div className="flex min-w-0 items-center gap-2 xl:gap-3">
                           <ModalityIcon atencion={item.atencion} />
-                          <span className="truncate font-semibold text-slate-800">
+                          <span className="truncate font-medium text-slate-800">
                             {cleanClientName(item.cliente)}
                           </span>
                         </div>
                       </td>
-                      <td className="truncate px-2 py-2.5 font-medium text-slate-800 xl:py-3">
+                      <td className="truncate px-2 py-2 font-medium text-slate-800 xl:py-2.5">
                         {serviceLabel}
                       </td>
-                      <td className="px-2 py-2.5 xl:py-3">
+                      <td className="px-2 py-2 text-center xl:py-2.5">
                         {item.tecnico ? (
-                          <span className="font-bold text-slate-900">{item.tecnico}</span>
+                          <span className="font-extrabold text-slate-900">{item.tecnico}</span>
                         ) : (
-                          <span className="inline-flex rounded-lg bg-purple-100 px-2.5 py-0.5 text-xs font-bold text-purple-800 xl:text-lg">
+                          <span className={`${PILL_BASE} bg-purple-100 text-purple-700`}>
                             Sin asignar
                           </span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-2 py-2.5 font-semibold tabular-nums text-slate-800 xl:py-3">
+                      <td className="whitespace-nowrap px-2 py-2 text-center font-medium tabular-nums text-slate-800 xl:py-2.5">
                         {item.hora ?? '—'}
                       </td>
-                      <td className="px-2 py-2.5 xl:py-3">
+                      <td className="px-2 py-2 text-center xl:py-2.5">
                         {item.prioridad === 'urgente' ? (
-                          <span className="inline-flex items-center rounded-lg bg-red-100 px-2.5 py-0.5 text-xs font-extrabold text-red-700 xl:text-lg">
-                            Urgente
-                          </span>
+                          <span className={`${PILL_BASE} bg-red-100 text-red-600`}>Urgente</span>
                         ) : (
-                          <span className="font-medium text-slate-700">Normal</span>
+                          <span className="font-medium text-slate-800">Normal</span>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 xl:py-3">
+                      <td className="px-3 py-2 text-center xl:py-2.5">
                         <StatePill estado={item.estado} motivo={item.motivo_espera} />
                       </td>
                     </tr>
@@ -235,25 +236,31 @@ export function ServicesSlideV2({ data }: { data: VistaProgramacionResponse }) {
         )}
       </div>
 
-      {/* Footer Legend & Pagination */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-1 font-semibold text-slate-700 text-[clamp(0.75rem,1.15vw,1.4rem)]">
-        <div className="flex flex-wrap items-center gap-4">
-          <span className="font-extrabold text-red-600">Urgente = máquina parada</span>
+      {/* Footer: leyenda · datos de ejemplo · urgente · conteo */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-2 pt-2.5 font-medium text-slate-700 text-[clamp(0.75rem,1.2vw,1.45rem)] xl:pt-3">
+        <div className="flex flex-wrap items-center gap-3 xl:gap-4">
+          <span className="inline-flex items-center gap-1.5">
+            <MapPin className="h-4 w-4 text-slate-600 xl:h-6 xl:w-6" /> Visita
+          </span>
           <span className="text-slate-300">|</span>
           <span className="inline-flex items-center gap-1.5">
-            <MapPin className="h-4 w-4 text-slate-500 xl:h-5 xl:w-5" /> Visita
+            <Monitor className="h-4 w-4 text-slate-600 xl:h-6 xl:w-6" /> Remoto
           </span>
+          <span className="text-slate-300">|</span>
           <span className="inline-flex items-center gap-1.5">
-            <Monitor className="h-4 w-4 text-slate-500 xl:h-5 xl:w-5" /> Remoto
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <Wrench className="h-4 w-4 text-slate-500 xl:h-5 xl:w-5" /> Taller
+            <Wrench className="h-4 w-4 text-slate-600 xl:h-6 xl:w-6" /> Taller
           </span>
         </div>
 
-        <div className="font-bold text-slate-800 tabular-nums">
-          Página {currentPage}/{totalPages} · {pageItems.length} de {data.servicios.length}{' '}
-          servicios
+        {esEjemplo && <span className="italic text-slate-700">Datos de ejemplo</span>}
+
+        <div className="flex flex-wrap items-center gap-3 xl:gap-4">
+          <span className="italic text-red-600">Urgente = máquina parada</span>
+          <span className="text-slate-300">|</span>
+          <span className="tabular-nums text-slate-900">
+            {totalPages > 1 && `Página ${currentPage}/${totalPages} · `}
+            {shownUpTo} de {ordered.length} servicios{onlyToday ? ' de hoy' : ''}
+          </span>
         </div>
       </div>
     </section>

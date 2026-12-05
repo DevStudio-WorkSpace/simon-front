@@ -144,7 +144,7 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, viewTipo }) =
 
   let displayTitle = currentView.title || title;
   if (currentView.tipo === 'servicios') {
-    displayTitle = `Servicios de hoy ${formatDateParen(todayISO)}`;
+    displayTitle = `Servicios de hoy · ${formatDateParen(todayISO).slice(1, -1)}`;
   } else if (currentView.tipo === 'puntualidad') {
     displayTitle = `Puntualidad de hoy ${formatDateParen(todayISO)}`;
   } else if (currentView.tipo === 'puntualidad_semana') {
