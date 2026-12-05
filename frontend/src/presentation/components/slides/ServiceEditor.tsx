@@ -9,32 +9,28 @@ import type {
   ServicePriority,
   ServiceState,
 } from '../../../domain/models';
-import { dayOptions, todayKey } from '../../../lib/serviceDays';
+import { todayKey } from '../../../lib/serviceDays';
+import { formatTimeInput24h } from '../../../infrastructure/mocks/sprint2/attendanceEngine';
+import { SimonDatePicker } from '../admin/sprint2/SimonDatePicker';
 
-const fields = [
-  { name: 'priority', label: 'Prioridad' },
-  { name: 'time', label: 'Hora', maxLength: 5 },
-  { name: 'technicianName', label: 'Técnico', maxLength: 45 },
-  { name: 'state', label: 'Estado' },
-  { name: 'modality', label: 'Tipo de cliente' },
-  { name: 'clientName', label: 'Cliente', maxLength: 45 },
-  { name: 'serviceDescription', label: 'Servicio', maxLength: 120 },
-  { name: 'machineModel', label: 'Máquina', maxLength: 45 },
-  { name: 'serviceDate', label: 'Día' },
-] as const;
+function splitClientAndCity(raw: string): { client: string; city: string } {
+  const trimmed = raw.trim();
+  const match = trimmed.match(/^(.+?)\s*\(([^()]+)\)$/);
+  if (match) {
+    return { client: match[1].trim(), city: match[2].trim() };
+  }
+  return { client: trimmed, city: '' };
+}
 
-type SelectValues = {
-  priority: ServicePriority;
-  modality: ServiceModality;
-  state: ServiceState;
-  serviceDate: string;
-};
-type FieldName = Exclude<(typeof fields)[number]['name'], keyof SelectValues>;
-type Draft = Record<FieldName, string> & SelectValues;
+function joinClientAndCity(client: string, city: string): string {
+  const c = client.trim();
+  const ct = city.trim();
+  return ct ? `${c} (${ct})` : c;
+}
 
 const priorityOptions: Record<ServicePriority, string> = {
+  programado: 'Normal',
   urgente: 'Urgente',
-  programado: 'Programado',
 };
 const modalityOptions: Record<ServiceModality, string> = {
   visita: 'Visita',
@@ -42,13 +38,21 @@ const modalityOptions: Record<ServiceModality, string> = {
   taller: 'Taller',
 };
 
+type FieldKey =
+  | 'clientName'
+  | 'clientCity'
+  | 'machineModel'
+  | 'time'
+  | 'technicianName'
+  | 'serviceDescription';
+
 interface ServiceEditorProps {
   service: ServiceItem;
   creating?: boolean;
   states: Record<ServiceState, { label: string }>;
   onCancel: () => void;
   onDelete?: () => void;
-  onSave: (service: ServiceItem) => void;
+  onSave: (service: ServiceItem) => void | Promise<void>;
 }
 
 export function ServiceEditor({
@@ -63,49 +67,40 @@ export function ServiceEditor({
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
   const keepButtonRef = useRef<HTMLButtonElement>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [editingField, setEditingField] = useState<FieldName | null>(null);
-  const [error, setError] = useState<{ field: FieldName; message: string } | null>(null);
-  const [draft, setDraft] = useState<Draft>({
-    priority: service.priority,
-    time: service.time,
-    technicianName: service.technicianName,
-    clientName: service.clientName,
-    serviceDescription: service.serviceDescription,
-    machineModel: service.machineModel,
-    state: service.state,
-    modality: service.modality,
-    serviceDate: service.serviceDate ?? todayKey(),
-  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<{ field?: FieldKey; message: string } | null>(null);
 
   const today = todayKey();
+  const parsedClient = splitClientAndCity(
+    service.clientName === 'No asignado' ? '' : service.clientName,
+  );
+  const initialTech =
+    service.technicianName === 'No asignado' || service.technicianName === 'Sin asignar'
+      ? ''
+      : service.technicianName;
+  const initialServiceDesc =
+    service.serviceDescription === 'No asignado' ? '' : service.serviceDescription;
+  const initialEquipment = service.machineModel === 'No asignado' ? '' : service.machineModel;
+
+  const [draft, setDraft] = useState({
+    priority: service.priority,
+    time: service.time ?? '',
+    technicianName: initialTech,
+    clientName: parsedClient.client,
+    clientCity: parsedClient.city,
+    serviceDescription: initialServiceDesc,
+    machineModel: initialEquipment,
+    state: service.state,
+    modality: service.modality,
+    serviceDate:
+      service.serviceDate === undefined ? today : service.serviceDate === '' ? '' : service.serviceDate,
+  });
+
+  const inputs = useRef<Partial<Record<FieldKey, HTMLInputElement>>>({});
+
   const stateOptions = Object.fromEntries(
     (Object.keys(states) as ServiceState[]).map((key) => [key, states[key].label]),
   ) as Record<ServiceState, string>;
-  const optionsFor = (name: keyof SelectValues): Record<string, string> =>
-    name === 'priority'
-      ? priorityOptions
-      : name === 'modality'
-        ? modalityOptions
-        : name === 'state'
-          ? stateOptions
-          : dayOptions(today);
-
-  const inputs = useRef<Partial<Record<FieldName, HTMLInputElement>>>({});
-
-  const startEditing = (input: HTMLInputElement) => {
-    if (!input.readOnly) return;
-    input.blur();
-    // Activate the real input while the interaction with the remote is still in progress.
-    flushSync(() => setEditingField(input.name as FieldName));
-    input.focus();
-    input.setSelectionRange(input.value.length, input.value.length);
-  };
-
-  const finishEditing = (input: HTMLInputElement) => {
-    input.blur();
-    flushSync(() => setEditingField(null));
-    input.focus();
-  };
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -114,69 +109,13 @@ export function ServiceEditor({
     const owner = dialog.parentElement;
     const { scrollX, scrollY } = window;
     dialog.showModal();
-    dialog.querySelector<HTMLSelectElement>('select[name="priority"]')?.focus();
+    inputs.current.clientName?.focus();
 
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey) return;
-      const current = document.activeElement;
-      if (!current || !dialog.contains(current)) return;
-
-      if (current instanceof HTMLInputElement && !current.readOnly) {
-        if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) {
-          event.preventDefault();
-          finishEditing(current);
-        }
-        return;
-      }
-
-      if (event.key === 'Enter' || event.key === ' ') {
-        if (current instanceof HTMLSelectElement) {
-          if (event.repeat) {
-            event.preventDefault();
-          } else if (typeof current.showPicker === 'function') {
-            try {
-              current.showPicker();
-              event.preventDefault();
-            } catch {
-              // Use the WebView's default select activation if showPicker is unavailable here.
-            }
-          }
-          return;
-        }
-        event.preventDefault();
-        if (event.repeat) return;
-        if (current instanceof HTMLInputElement) startEditing(current);
-        else if (current instanceof HTMLButtonElement) current.click();
-        return;
-      }
-
-      if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-      event.preventDefault();
-      const controls = [...dialog.querySelectorAll<HTMLElement>('button, input, select')];
-      const index = controls.indexOf(current as HTMLElement);
-      const fieldset = dialog.querySelector('fieldset');
-      const columns = fieldset
-        ? getComputedStyle(fieldset).gridTemplateColumns.split(' ').length
-        : 1;
-      const step =
-        event.key === 'ArrowLeft'
-          ? -1
-          : event.key === 'ArrowRight'
-            ? 1
-            : event.key === 'ArrowUp'
-              ? -columns
-              : columns;
-      const next = Math.max(0, Math.min(controls.length - 1, index + step));
-      controls[next]?.focus();
-    };
-
-    window.addEventListener('keydown', handleKey, true);
     return () => {
-      window.removeEventListener('keydown', handleKey, true);
       dialog.close();
-      if (opener instanceof HTMLElement && opener.isConnected)
+      if (opener instanceof HTMLElement && opener.isConnected) {
         opener.focus({ preventScroll: true });
-      else {
+      } else {
         const next =
           owner?.querySelector<HTMLButtonElement>('[data-service-row-editor]') ??
           owner?.querySelector<HTMLButtonElement>('[data-service-action]');
@@ -190,44 +129,58 @@ export function ServiceEditor({
     if (confirmDelete) keepButtonRef.current?.focus();
   }, [confirmDelete]);
 
-  const focusStyle = 'outline-none focus:ring-2 focus:ring-inset focus:ring-yellow-400';
-  const help: Partial<Record<FieldName, string>> = {
-    time: 'Formato de 24 horas, por ejemplo 09:30.',
-  };
+  const focusStyle = 'outline-none focus:border-[#E6007E] focus:ring-2 focus:ring-[#E6007E]/25';
 
-  function reject(field: FieldName, message: string) {
+  function reject(field: FieldKey, message: string) {
     setError({ field, message });
     inputs.current[field]?.focus();
   }
 
-  function save() {
-    const state = draft.state;
-    const missing = fields.find(
-      (field) =>
-        'maxLength' in field &&
-        !(field.name === 'technicianName' && state === 'sin_tecnico') &&
-        !draft[field.name].trim(),
-    );
-    if (missing && 'maxLength' in missing)
-      return reject(missing.name, `Completa el campo ${missing.label}.`);
+  async function save() {
+    if (saving) return;
+    const client = draft.clientName.trim();
+    const city = draft.clientCity.trim();
+    const equipment = draft.machineModel.trim();
 
-    const time = draft.time.trim().padStart(5, '0');
-    if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time))
-      return reject('time', 'Escribe una hora válida, por ejemplo 09:30.');
+    if (!client) return reject('clientName', 'El campo Cliente es obligatorio.');
+    if (!city) return reject('clientCity', 'El campo Ciudad es obligatorio.');
+    if (!equipment) return reject('machineModel', 'El campo Equipo es obligatorio.');
 
-    onSave({
-      ...service,
-      priority: draft.priority,
-      time,
-      technicianName: draft.technicianName.trim() || '—',
-      clientName: draft.clientName.trim(),
-      modality: draft.modality,
-      serviceDate: draft.serviceDate,
-      serviceDescription: draft.serviceDescription.trim(),
-      machineModel: draft.machineModel.trim(),
-      state,
-      waitReason: state === service.state ? service.waitReason : undefined,
-    });
+    const rawTime = draft.time.trim();
+    let normalizedTime = '';
+    if (rawTime) {
+      const formatted = formatTimeInput24h(rawTime);
+      if (!formatted) return reject('time', 'Escribe una hora válida en formato 24h (ej. 09:30).');
+      normalizedTime = formatted;
+    }
+
+    const tech = draft.technicianName.trim();
+    const baseState: ServiceState = creating ? 'programado' : draft.state;
+    const resolvedState: ServiceState = !tech && baseState === 'programado' ? 'sin_tecnico' : baseState;
+
+    setSaving(true);
+    setError(null);
+    try {
+      await onSave({
+        ...service,
+        priority: draft.priority,
+        time: normalizedTime,
+        technicianName: tech || 'Sin asignar',
+        clientName: joinClientAndCity(client, city),
+        modality: draft.modality,
+        serviceDate: draft.serviceDate,
+        serviceDescription: draft.serviceDescription.trim() || 'Mantenimiento',
+        machineModel: equipment,
+        state: resolvedState,
+        waitReason: resolvedState === service.state ? service.waitReason : undefined,
+      });
+    } catch (err) {
+      setError({
+        message: err instanceof Error ? err.message : 'No se pudo guardar el servicio.',
+      });
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -239,14 +192,12 @@ export function ServiceEditor({
         event.preventDefault();
         onCancel();
       }}
-      className="m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-2xl bg-white p-4 text-slate-900 shadow-xl backdrop:bg-slate-950/50 xl:max-w-3xl xl:p-6"
+      className="fixed bottom-auto left-1/2 right-auto top-1/2 m-0 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-visible rounded-2xl bg-white p-4 text-slate-900 shadow-2xl backdrop:bg-slate-950/50 xl:max-w-3xl xl:p-6"
     >
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          const input = editingField && inputs.current[editingField];
-          if (input) finishEditing(input);
-          else if (!confirmDelete) save();
+          if (!confirmDelete) void save();
         }}
       >
         <header className="mb-3 flex items-start justify-between gap-4">
@@ -265,13 +216,10 @@ export function ServiceEditor({
               </span>
             </h2>
             {creating && (
-              <p className="text-xs font-semibold text-blue-800">Asignación automática</p>
+              <p className="text-xs font-semibold text-blue-800">
+                Campos obligatorios: Cliente, Ciudad y Equipo (*)
+              </p>
             )}
-            <p className="text-xs text-slate-600 xl:text-sm">
-              {confirmDelete
-                ? `Se quitará la fila de ${service.clientName} de esta demo.`
-                : 'Usa las flechas para moverte y OK para editar el campo.'}
-            </p>
           </div>
           <button
             type="button"
@@ -306,92 +254,218 @@ export function ServiceEditor({
           </div>
         ) : (
           <>
-            <fieldset aria-label="Datos del servicio" className="grid grid-cols-2 gap-x-3 gap-y-2">
-              {fields.map((field) => {
-                if (!('maxLength' in field)) {
-                  const { name, label } = field;
-                  const options = optionsFor(name);
-                  return (
-                    <label key={name} className="block min-w-0 text-xs font-semibold xl:text-sm">
-                      {label}
-                      <select
-                        name={name}
-                        value={draft[name]}
-                        onChange={(event) => {
-                          const value = event.target.value;
-                          if (Object.hasOwn(options, value)) {
-                            setDraft((current) => ({ ...current, [name]: value }));
-                          }
-                        }}
-                        className={`mt-0.5 block w-full cursor-pointer rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-sm font-medium xl:py-2.5 xl:text-base ${focusStyle}`}
-                      >
-                        {Object.entries(options).map(([value, optionLabel]) => (
-                          <option key={value} value={value}>
-                            {optionLabel}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  );
-                }
+            <fieldset aria-label="Datos del servicio" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {/* Cliente * */}
+              <label className="block min-w-0 text-xs font-bold text-slate-700">
+                Cliente <span className="text-[#E6007E]">*</span>
+                <input
+                  ref={(el) => {
+                    if (el) inputs.current.clientName = el;
+                  }}
+                  type="text"
+                  name="clientName"
+                  placeholder="Ej. Dávila"
+                  maxLength={45}
+                  value={draft.clientName}
+                  onChange={(e) => {
+                    setDraft((c) => ({ ...c, clientName: e.target.value }));
+                    if (error?.field === 'clientName') setError(null);
+                  }}
+                  className={`mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold ${focusStyle}`}
+                />
+              </label>
 
-                const { name, label, maxLength } = field;
-                return (
-                  <label key={name} className="block min-w-0 text-xs font-semibold xl:text-sm">
-                    {label}
-                    <input
-                      ref={(input) => {
-                        if (input) inputs.current[name] = input;
-                        else delete inputs.current[name];
-                      }}
-                      type="text"
-                      name={name}
-                      value={draft[name]}
-                      readOnly={editingField !== name}
-                      maxLength={maxLength}
-                      enterKeyHint="done"
-                      onClick={(event) => startEditing(event.currentTarget)}
-                      onBlur={() => setEditingField((active) => (active === name ? null : active))}
-                      onChange={(event) => {
-                        setDraft((current) => ({ ...current, [name]: event.target.value }));
-                        if (error?.field === name) setError(null);
-                      }}
-                      aria-invalid={error?.field === name}
-                      aria-describedby={
-                        error?.field === name
-                          ? 'service-edit-error'
-                          : editingField === name && help[name]
-                            ? 'service-edit-help'
-                            : undefined
-                      }
-                      className={`mt-0.5 block w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-sm font-medium xl:py-2.5 xl:text-base ${focusStyle} ${editingField === name ? 'bg-white' : 'cursor-pointer bg-slate-50'}`}
-                    />
-                  </label>
-                );
-              })}
+              {/* Ciudad * */}
+              <label className="block min-w-0 text-xs font-bold text-slate-700">
+                Ciudad <span className="text-[#E6007E]">*</span>
+                <input
+                  ref={(el) => {
+                    if (el) inputs.current.clientCity = el;
+                  }}
+                  type="text"
+                  name="clientCity"
+                  placeholder="Ej. Lima, Ica, Huancayo"
+                  maxLength={35}
+                  value={draft.clientCity}
+                  onChange={(e) => {
+                    setDraft((c) => ({ ...c, clientCity: e.target.value }));
+                    if (error?.field === 'clientCity') setError(null);
+                  }}
+                  className={`mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold ${focusStyle}`}
+                />
+              </label>
+
+              {/* Equipo * (antes Máquina) */}
+              <label className="block min-w-0 text-xs font-bold text-slate-700">
+                Equipo <span className="text-[#E6007E]">*</span>
+                <input
+                  ref={(el) => {
+                    if (el) inputs.current.machineModel = el;
+                  }}
+                  type="text"
+                  name="machineModel"
+                  placeholder="Ej. DTF, TX4, Sublimación"
+                  maxLength={45}
+                  value={draft.machineModel}
+                  onChange={(e) => {
+                    setDraft((c) => ({ ...c, machineModel: e.target.value }));
+                    if (error?.field === 'machineModel') setError(null);
+                  }}
+                  className={`mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold ${focusStyle}`}
+                />
+              </label>
+
+              {/* Servicio (opcional) */}
+              <label className="block min-w-0 text-xs font-bold text-slate-700">
+                Servicio <span className="font-normal text-slate-400">(opcional)</span>
+                <input
+                  ref={(el) => {
+                    if (el) inputs.current.serviceDescription = el;
+                  }}
+                  type="text"
+                  name="serviceDescription"
+                  placeholder="Ej. Mantenimiento, Perfilación"
+                  maxLength={120}
+                  value={draft.serviceDescription}
+                  onChange={(e) => setDraft((c) => ({ ...c, serviceDescription: e.target.value }))}
+                  className={`mt-1 block w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium ${focusStyle}`}
+                />
+              </label>
+
+              {/* Técnico (opcional -> Sin asignar) */}
+              <label className="block min-w-0 text-xs font-bold text-slate-700">
+                Técnico <span className="font-normal text-slate-400">(vacío = Sin asignar)</span>
+                <input
+                  ref={(el) => {
+                    if (el) inputs.current.technicianName = el;
+                  }}
+                  type="text"
+                  name="technicianName"
+                  placeholder="Sin asignar"
+                  maxLength={45}
+                  value={draft.technicianName}
+                  onChange={(e) => setDraft((c) => ({ ...c, technicianName: e.target.value }))}
+                  className={`mt-1 block w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium ${focusStyle}`}
+                />
+              </label>
+
+              {/* Hora (opcional -> Por confirmar) */}
+              <label className="block min-w-0 text-xs font-bold text-slate-700">
+                Hora 24h <span className="font-normal text-slate-400">(vacío = Por confirmar)</span>
+                <input
+                  ref={(el) => {
+                    if (el) inputs.current.time = el;
+                  }}
+                  type="text"
+                  name="time"
+                  placeholder="Por confirmar (ej. 09:30)"
+                  maxLength={5}
+                  value={draft.time}
+                  onChange={(e) => {
+                    setDraft((c) => ({ ...c, time: e.target.value }));
+                    if (error?.field === 'time') setError(null);
+                  }}
+                  onBlur={(e) => {
+                    const fmt = formatTimeInput24h(e.target.value);
+                    if (fmt) setDraft((c) => ({ ...c, time: fmt }));
+                  }}
+                  className={`mt-1 block w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm font-semibold ${focusStyle}`}
+                />
+              </label>
+
+              {/* Prioridad */}
+              <label className="block min-w-0 text-xs font-bold text-slate-700">
+                Prioridad
+                <select
+                  name="priority"
+                  value={draft.priority}
+                  onChange={(e) =>
+                    setDraft((c) => ({ ...c, priority: e.target.value as ServicePriority }))
+                  }
+                  className={`mt-1 block w-full cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium ${focusStyle}`}
+                >
+                  {Object.entries(priorityOptions).map(([val, lbl]) => (
+                    <option key={val} value={val}>
+                      {lbl}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {/* Estado (solo disponible al editar) */}
+              {!creating && (
+                <label className="block min-w-0 text-xs font-bold text-slate-700">
+                  Estado
+                  <select
+                    name="state"
+                    value={draft.state}
+                    onChange={(e) =>
+                      setDraft((c) => ({ ...c, state: e.target.value as ServiceState }))
+                    }
+                    className={`mt-1 block w-full cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium ${focusStyle}`}
+                  >
+                    {Object.entries(stateOptions).map(([val, lbl]) => (
+                      <option key={val} value={val}>
+                        {lbl}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+
+              {/* Tipo de cliente */}
+              <label className="block min-w-0 text-xs font-bold text-slate-700">
+                Modalidad
+                <select
+                  name="modality"
+                  value={draft.modality}
+                  onChange={(e) =>
+                    setDraft((c) => ({ ...c, modality: e.target.value as ServiceModality }))
+                  }
+                  className={`mt-1 block w-full cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium ${focusStyle}`}
+                >
+                  {Object.entries(modalityOptions).map(([val, lbl]) => (
+                    <option key={val} value={val}>
+                      {lbl}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {/* Fecha (Calendario >= hoy + opción Por agendar) */}
+              <div className="block min-w-0 text-xs font-bold text-slate-700">
+                <span className="mb-1 block">
+                  Fecha <span className="font-normal text-slate-400">(opcional = Por agendar)</span>
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <SimonDatePicker
+                    value={draft.serviceDate}
+                    minDate={today}
+                    allowEmpty={true}
+                    emptyLabel="Por agendar (sin fecha)"
+                    onChange={(nextISO) => setDraft((c) => ({ ...c, serviceDate: nextISO }))}
+                  />
+                </div>
+              </div>
             </fieldset>
 
-            {editingField && help[editingField] && (
-              <p id="service-edit-help" className="mt-2 text-xs text-slate-600">
-                {help[editingField]}
-              </p>
-            )}
             {error && (
               <p
                 id="service-edit-error"
                 role="alert"
-                className="mt-2 text-xs font-semibold text-red-700"
+                className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-700"
               >
                 {error.message}
               </p>
             )}
-            <div className="mt-3 flex gap-3">
+
+            <div className="mt-4 flex gap-3">
               {!creating && onDelete && (
                 <button
                   ref={deleteButtonRef}
                   type="button"
                   onClick={() => setConfirmDelete(true)}
-                  className={`inline-flex items-center justify-center gap-2 rounded-lg bg-red-50 px-4 py-2 text-sm font-bold text-red-800 xl:text-base ${focusStyle}`}
+                  className={`inline-flex items-center justify-center gap-2 rounded-lg bg-red-50 px-4 py-2 text-sm font-bold text-red-800 ${focusStyle}`}
                 >
                   <Trash2 aria-hidden="true" className="h-4 w-4" />
                   Eliminar
@@ -399,9 +473,10 @@ export function ServiceEditor({
               )}
               <button
                 type="submit"
-                className={`flex-1 rounded-lg bg-blue-700 px-3 py-2 text-sm font-bold text-white xl:text-base ${focusStyle}`}
+                disabled={saving}
+                className={`flex-1 rounded-lg bg-[#E6007E] px-4 py-2.5 text-sm font-extrabold text-white shadow-sm hover:bg-[#C9006E] disabled:opacity-60 ${focusStyle}`}
               >
-                Guardar
+                {saving ? 'Guardando...' : 'Guardar servicio'}
               </button>
             </div>
           </>

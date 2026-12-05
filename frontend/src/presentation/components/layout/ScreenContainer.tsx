@@ -4,14 +4,12 @@ import React, { useEffect } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import {
   getRotationElapsed,
-  selectCurrentView,
   useScreenPlayerStore,
 } from '../../../application/store/screenPlayerStore';
 import { useRemoteControlKeyboard } from '../../../application/hooks/useRemoteControlKeyboard';
 import { formatSimonDateTime } from '../../../application/hooks/useCurrentDateTime';
 import { ScreenHeader } from './ScreenHeader';
-import { ScreenTicker } from './ScreenTicker';
-import { BackgroundPlaylist } from './BackgroundPlaylist';
+import { useSimonModuleStore } from '../../../application/store/simonModuleStore';
 
 interface ScreenContainerProps {
   children: React.ReactNode;
@@ -25,7 +23,6 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
     data,
     isLoading,
     error,
-    showTicker,
     refreshDemoServices,
     refreshAnnouncements,
     refreshPunctuality,
@@ -37,7 +34,6 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
       data: state.data,
       isLoading: state.isLoading,
       error: state.error,
-      showTicker: selectCurrentView(state).tipo !== 'actividades',
       refreshDemoServices: state.refreshDemoServices,
       refreshAnnouncements: state.refreshAnnouncements,
       refreshPunctuality: state.refreshPunctuality,
@@ -45,19 +41,18 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
     })),
   );
 
-  const theme = useScreenPlayerStore((state) => state.theme);
-
   // Listen to remote control and keyboard events
   useRemoteControlKeyboard();
 
-  // El atributo en <html> permite que todo el CSS del tema oscuro aplique a la TV.
+  // En Sprint 2 el tema claro es el diseño aprobado por defecto en la TV.
   useEffect(() => {
+    useSimonModuleStore.getState().hydrate();
     const root = document.documentElement;
-    root.setAttribute('data-screen-theme', theme);
+    root.setAttribute('data-screen-theme', 'light');
     return () => {
       root.removeAttribute('data-screen-theme');
     };
-  }, [theme]);
+  }, []);
 
   useEffect(() => {
     initialize('TV-SALA-01');
@@ -138,9 +133,6 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
 
   return (
     <>
-      {/* Fixed background playlist: no panel, no user link, always mounted */}
-      <BackgroundPlaylist />
-
       {isLoading ? (
         <div className="h-screen w-screen flex flex-col items-center justify-center bg-[var(--background)] text-slate-800">
           <div className="w-12 h-12 border-4 border-[#e6007e] border-t-transparent rounded-full animate-spin mb-4" />
@@ -159,16 +151,14 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
           </div>
         </div>
       ) : (
-        <div className="flex min-h-screen w-full flex-col overflow-x-hidden md:min-h-dvh bg-[var(--background)] text-[var(--foreground)] transition-colors duration-300">
+        <div className="flex min-h-screen w-full flex-col overflow-x-hidden md:min-h-dvh bg-white text-slate-900">
           {/* Shared Header */}
           <ScreenHeader title={title} />
 
           {/* Main Slide Content Area */}
-          <main className="mx-auto flex w-full max-w-[1920px] flex-1 flex-col px-3 py-2 sm:px-6 xl:py-4">
+          <main className="mx-auto flex w-full max-w-[1920px] flex-1 flex-col px-3 py-2 sm:px-6 xl:py-3">
             {children}
           </main>
-
-          {showTicker && <ScreenTicker items={data.tickerItems} />}
         </div>
       )}
     </>

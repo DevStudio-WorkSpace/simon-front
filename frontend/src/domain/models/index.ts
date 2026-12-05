@@ -277,6 +277,7 @@ export interface ScreenDataUpdate {
 
 export type SlideViewType =
   | 'servicios'
+  | 'proximos_servicios'
   | 'puntualidad'
   | 'puntualidad_semana'
   | 'puntualidad_mes'
@@ -294,9 +295,18 @@ export interface SlideViewConfig {
   active: boolean;
 }
 
+export * from './sprint2';
+
 export const DEFAULT_VIEWS_CONFIG: SlideViewConfig[] = [
   { id: 1, tipo: 'servicios', title: 'Servicios de hoy', order: 1, seconds: 10, active: true },
-  { id: 3, tipo: 'ranking', title: 'Ranking del mes', order: 2, seconds: 10, active: true },
+  {
+    id: 9,
+    tipo: 'proximos_servicios',
+    title: 'Próximos servicios y por agendar',
+    order: 2,
+    seconds: 10,
+    active: true,
+  },
   { id: 2, tipo: 'puntualidad', title: 'Puntualidad de hoy', order: 3, seconds: 10, active: true },
   {
     id: 7,
@@ -314,14 +324,15 @@ export const DEFAULT_VIEWS_CONFIG: SlideViewConfig[] = [
     seconds: 10,
     active: true,
   },
-  { id: 4, tipo: 'meta', title: 'Meta del mes', order: 6, seconds: 10, active: true },
-  { id: 5, tipo: 'anuncio', title: 'Anuncio de hoy', order: 7, seconds: 10, active: true },
+  { id: 3, tipo: 'ranking', title: 'Ranking del mes', order: 6, seconds: 10, active: false },
+  { id: 4, tipo: 'meta', title: 'Meta del mes', order: 7, seconds: 10, active: false },
+  { id: 5, tipo: 'anuncio', title: 'Anuncio de hoy', order: 8, seconds: 10, active: false },
   {
     id: 6,
     tipo: 'actividades',
     title: 'Actividades internas',
-    order: 8,
+    order: 9,
     seconds: 10,
-    active: true,
+    active: false,
   },
 ];

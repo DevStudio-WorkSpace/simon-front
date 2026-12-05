@@ -35,7 +35,9 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="antialiased min-h-screen">{children}</body>
+      <body className="antialiased min-h-screen" suppressHydrationWarning>
+        {children}
+      </body>
     </html>
   );
 }
