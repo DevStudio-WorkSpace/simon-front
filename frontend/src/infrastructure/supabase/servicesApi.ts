@@ -13,6 +13,8 @@ const TABLE = 'services';
 const BOARD_TABLE = 'service_board';
 const LOCAL_SERVICES_KEY = 'simon-local-services';
 const LOCAL_FOLLOWUP_KEY = 'simon-local-services-followup';
+// Sentinel ISO date used only if Supabase's `services.service_date` column still has a NOT NULL constraint.
+const UNSCHEDULED_DATE_SENTINEL = '9999-12-31';
 
 let memoryServices: ServiceItem[] | null = null;
 let memoryFollowup: number | null = null;
@@ -98,7 +100,8 @@ function toModel(row: ServiceRow): ServiceItem {
     machineModel: row.machine_model,
     state: row.state,
     waitReason: row.wait_reason ?? undefined,
-    serviceDate: row.service_date ?? '',
+    serviceDate:
+      !row.service_date || row.service_date === UNSCHEDULED_DATE_SENTINEL ? '' : row.service_date,
     closed: row.closed,
     cancelled: row.cancelled,
   };
@@ -158,7 +161,10 @@ export async function savePendingFollowup(count: number): Promise<void> {
 export async function saveService(item: ServiceItem): Promise<void> {
   if (!isSupabaseConfigured) {
     const current = readLocalServices();
-    const normalized: ServiceItem = { ...item, serviceDate: item.serviceDate ?? todayKey() };
+    const normalized: ServiceItem = {
+      ...item,
+      serviceDate: item.serviceDate === undefined ? todayKey() : item.serviceDate,
+    };
     const exists = current.some((entry) => entry.id === normalized.id);
     const next = exists
       ? current.map((entry) => (entry.id === normalized.id ? normalized : entry))
@@ -166,8 +172,22 @@ export async function saveService(item: ServiceItem): Promise<void> {
     writeLocalServices(next);
     return;
   }
-  const { error } = await getSupabase().from(TABLE).upsert(toRow(item));
-  if (error) throw new Error(error.message);
+  const row = toRow(item);
+  const { error } = await getSupabase().from(TABLE).upsert(row);
+  if (error) {
+    // If `service_date` is still NOT NULL in Postgres, persist unscheduled services using the sentinel date.
+    const isNullDateConstraint =
+      row.service_date === null &&
+      (error.code === '23502' || error.message.toLowerCase().includes('service_date'));
+    if (isNullDateConstraint) {
+      const retry = await getSupabase()
+        .from(TABLE)
+        .upsert({ ...row, service_date: UNSCHEDULED_DATE_SENTINEL });
+      if (!retry.error) return;
+      throw new Error(retry.error.message);
+    }
+    throw new Error(error.message);
+  }
 }
 
 export async function deleteService(id: string): Promise<void> {

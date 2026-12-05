@@ -52,7 +52,7 @@ interface ServiceEditorProps {
   states: Record<ServiceState, { label: string }>;
   onCancel: () => void;
   onDelete?: () => void;
-  onSave: (service: ServiceItem) => void;
+  onSave: (service: ServiceItem) => void | Promise<void>;
 }
 
 export function ServiceEditor({
@@ -67,7 +67,8 @@ export function ServiceEditor({
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
   const keepButtonRef = useRef<HTMLButtonElement>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [error, setError] = useState<{ field: FieldKey; message: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<{ field?: FieldKey; message: string } | null>(null);
 
   const today = todayKey();
   const parsedClient = splitClientAndCity(
@@ -135,7 +136,8 @@ export function ServiceEditor({
     inputs.current[field]?.focus();
   }
 
-  function save() {
+  async function save() {
+    if (saving) return;
     const client = draft.clientName.trim();
     const city = draft.clientCity.trim();
     const equipment = draft.machineModel.trim();
@@ -153,21 +155,32 @@ export function ServiceEditor({
     }
 
     const tech = draft.technicianName.trim();
-    const resolvedState: ServiceState = !tech && draft.state === 'programado' ? 'sin_tecnico' : draft.state;
+    const baseState: ServiceState = creating ? 'programado' : draft.state;
+    const resolvedState: ServiceState = !tech && baseState === 'programado' ? 'sin_tecnico' : baseState;
 
-    onSave({
-      ...service,
-      priority: draft.priority,
-      time: normalizedTime,
-      technicianName: tech || 'Sin asignar',
-      clientName: joinClientAndCity(client, city),
-      modality: draft.modality,
-      serviceDate: draft.serviceDate,
-      serviceDescription: draft.serviceDescription.trim() || 'Mantenimiento',
-      machineModel: equipment,
-      state: resolvedState,
-      waitReason: resolvedState === service.state ? service.waitReason : undefined,
-    });
+    setSaving(true);
+    setError(null);
+    try {
+      await onSave({
+        ...service,
+        priority: draft.priority,
+        time: normalizedTime,
+        technicianName: tech || 'Sin asignar',
+        clientName: joinClientAndCity(client, city),
+        modality: draft.modality,
+        serviceDate: draft.serviceDate,
+        serviceDescription: draft.serviceDescription.trim() || 'Mantenimiento',
+        machineModel: equipment,
+        state: resolvedState,
+        waitReason: resolvedState === service.state ? service.waitReason : undefined,
+      });
+    } catch (err) {
+      setError({
+        message: err instanceof Error ? err.message : 'No se pudo guardar el servicio.',
+      });
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -179,12 +192,12 @@ export function ServiceEditor({
         event.preventDefault();
         onCancel();
       }}
-      className="m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-2rem)] max-w-2xl overflow-visible rounded-2xl bg-white p-4 text-slate-900 shadow-2xl backdrop:bg-slate-950/50 xl:max-w-3xl xl:p-6"
+      className="fixed bottom-auto left-1/2 right-auto top-1/2 m-0 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-visible rounded-2xl bg-white p-4 text-slate-900 shadow-2xl backdrop:bg-slate-950/50 xl:max-w-3xl xl:p-6"
     >
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (!confirmDelete) save();
+          if (!confirmDelete) void save();
         }}
       >
         <header className="mb-3 flex items-start justify-between gap-4">
@@ -379,24 +392,26 @@ export function ServiceEditor({
                 </select>
               </label>
 
-              {/* Estado */}
-              <label className="block min-w-0 text-xs font-bold text-slate-700">
-                Estado
-                <select
-                  name="state"
-                  value={draft.state}
-                  onChange={(e) =>
-                    setDraft((c) => ({ ...c, state: e.target.value as ServiceState }))
-                  }
-                  className={`mt-1 block w-full cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium ${focusStyle}`}
-                >
-                  {Object.entries(stateOptions).map(([val, lbl]) => (
-                    <option key={val} value={val}>
-                      {lbl}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {/* Estado (solo disponible al editar) */}
+              {!creating && (
+                <label className="block min-w-0 text-xs font-bold text-slate-700">
+                  Estado
+                  <select
+                    name="state"
+                    value={draft.state}
+                    onChange={(e) =>
+                      setDraft((c) => ({ ...c, state: e.target.value as ServiceState }))
+                    }
+                    className={`mt-1 block w-full cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium ${focusStyle}`}
+                  >
+                    {Object.entries(stateOptions).map(([val, lbl]) => (
+                      <option key={val} value={val}>
+                        {lbl}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
 
               {/* Tipo de cliente */}
               <label className="block min-w-0 text-xs font-bold text-slate-700">
@@ -458,9 +473,10 @@ export function ServiceEditor({
               )}
               <button
                 type="submit"
-                className={`flex-1 rounded-lg bg-[#E6007E] px-4 py-2.5 text-sm font-extrabold text-white shadow-sm hover:bg-[#C9006E] ${focusStyle}`}
+                disabled={saving}
+                className={`flex-1 rounded-lg bg-[#E6007E] px-4 py-2.5 text-sm font-extrabold text-white shadow-sm hover:bg-[#C9006E] disabled:opacity-60 ${focusStyle}`}
               >
-                Guardar servicio
+                {saving ? 'Guardando...' : 'Guardar servicio'}
               </button>
             </div>
           </>

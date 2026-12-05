@@ -82,7 +82,9 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
       onNotify('Servicio guardado: la TV se actualiza en unos segundos');
       await reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo guardar el servicio');
+      const msg = err instanceof Error ? err.message : 'No se pudo guardar el servicio';
+      setError(msg);
+      throw err;
     }
   };
 

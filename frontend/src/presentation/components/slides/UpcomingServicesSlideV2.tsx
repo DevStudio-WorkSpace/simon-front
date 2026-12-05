@@ -146,8 +146,13 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
             </thead>
             <tbody>
               {/* Future dates grouped with "En X días" */}
-              {groupedFuture.map((group) => (
+              {groupedFuture.map((group, groupIdx) => (
                 <Fragment key={group.fecha}>
+                  {groupIdx > 0 && (
+                    <tr aria-hidden="true" className="h-4 bg-white">
+                      <td colSpan={7} className="border-0 p-0" />
+                    </tr>
+                  )}
                   <tr className="bg-slate-100/90">
                     <td colSpan={7} className="border-l-4 border-l-[#E6007E] px-3 py-1.5 xl:py-2">
                       <div className="flex items-center gap-2.5">
@@ -235,6 +240,11 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
               {/* Unscheduled section: POR AGENDAR · SIN FECHA */}
               {unscheduledItems.length > 0 && (
                 <>
+                  {groupedFuture.length > 0 && (
+                    <tr aria-hidden="true" className="h-4 bg-white">
+                      <td colSpan={7} className="border-0 p-0" />
+                    </tr>
+                  )}
                   <tr className="bg-amber-50">
                     <td colSpan={7} className="border-t border-amber-200 px-3 py-1.5 xl:py-2">
                       <div className="flex items-center gap-2 font-black tracking-wide text-amber-950 text-[clamp(0.8rem,1.15vw,1.35rem)]">
@@ -302,7 +312,7 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
                           )}
                         </td>
                         <td className="px-3 py-2 text-center xl:py-2.5">
-                          <span className="inline-flex w-full max-w-[160px] items-center justify-center gap-1.5 rounded-lg bg-amber-100 px-2.5 py-1 font-extrabold text-amber-900 text-[clamp(0.72rem,1.05vw,1.2rem)]">
+                          <span className="inline-flex w-full max-w-[160px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-amber-100 px-2.5 py-1 font-extrabold text-amber-900 text-[clamp(0.72rem,1.05vw,1.2rem)]">
                             <Clock className="h-3.5 w-3.5 shrink-0 text-amber-700" />
                             <span>Por agendar</span>
                           </span>
