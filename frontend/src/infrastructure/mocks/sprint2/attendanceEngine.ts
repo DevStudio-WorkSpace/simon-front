@@ -457,12 +457,14 @@ export function computeVistaProgramacion(
   // Por llamar: casos terminados con posventa_pendiente de CUALQUIER fecha
   const porLlamar = allowedOrigin.filter((s) => s.estado === 'terminado' && s.posventa_pendiente).length;
 
-  // Qué entra en la lista: visitas con fecha hoy, casos sin técnico y casos en espera
+  // Qué entra en la lista: hoy, futuros, sin fecha (por agendar), sin técnico y en espera
   const visibleRaw = allowedOrigin.filter((s) => {
     const isSinTecnico = !s.tecnico_id && s.estado !== 'terminado';
     const isEnEspera = s.estado === 'en_espera';
     const isHoy = s.fecha === fecha;
-    return isHoy || isSinTecnico || isEnEspera;
+    const isFuture = Boolean(s.fecha) && s.fecha > fecha && s.estado !== 'terminado';
+    const isUnscheduled = !s.fecha && s.estado !== 'terminado';
+    return isHoy || isFuture || isUnscheduled || isSinTecnico || isEnEspera;
   });
 
   const mapped: Omit<ProgramacionServicioItem, 'n'>[] = visibleRaw.map((s) => {

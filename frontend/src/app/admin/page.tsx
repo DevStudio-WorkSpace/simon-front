@@ -586,6 +586,7 @@ export default function AdminPage() {
                               {idx + 1}.{' '}
                               {{
                                 servicios: 'Servicios',
+                                proximos_servicios: 'Próximos serv.',
                                 puntualidad: 'Punt. hoy',
                                 puntualidad_semana: 'Punt. semana',
                                 puntualidad_mes: 'Punt. mes',

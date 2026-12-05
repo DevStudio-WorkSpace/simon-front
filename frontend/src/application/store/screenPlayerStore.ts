@@ -152,6 +152,7 @@ interface ScreenPlayerState {
   initialize: (code: string) => Promise<void>;
   nextSlide: () => void;
   setServicesPages: (pages: number) => void;
+  setPageIndex: (pageIndex: number) => void;
   prevSlide: () => void;
   togglePause: () => void;
   setPause: (paused: boolean) => void;
@@ -381,7 +382,16 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
 
     setServicesPages: (pages: number) => {
       const next = Math.max(1, pages);
-      if (next !== get().servicesPages) set({ servicesPages: next });
+      const { servicesPages, pageIndex } = get();
+      if (next !== servicesPages || pageIndex >= next) {
+        set({ servicesPages: next, pageIndex: Math.min(pageIndex, next - 1) });
+      }
+    },
+
+    setPageIndex: (targetPageIndex: number) => {
+      const { servicesPages } = get();
+      const clamped = Math.max(0, Math.min(servicesPages - 1, targetPageIndex));
+      updatePlayback({ pageIndex: clamped }, true);
     },
 
     nextSlide: () => {
@@ -403,7 +413,11 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
     prevSlide: () => {
       const active = get().getActiveViews();
       if (active.length === 0) return;
-      const { currentViewIndex } = get();
+      const { currentViewIndex, pageIndex } = get();
+      if (selectCurrentView(get()).tipo === 'servicios' && pageIndex > 0) {
+        updatePlayback({ pageIndex: pageIndex - 1 }, true);
+        return;
+      }
       const prevIndex = currentViewIndex <= 0 ? active.length - 1 : currentViewIndex - 1;
       updatePlayback(
         { currentViewIndex: prevIndex, currentSlide: prevIndex + 1, pageIndex: 0 },

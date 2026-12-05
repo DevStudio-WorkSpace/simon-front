@@ -1,7 +1,16 @@
 'use client';
 
 import React, { Fragment, useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, ClipboardList, Pencil, Plus, UserX, Wrench } from 'lucide-react';
+import {
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  Pencil,
+  Plus,
+  UserX,
+  Wrench,
+} from 'lucide-react';
 import type { ServiceItem } from '../../../domain/models';
 import {
   deleteService,
@@ -27,12 +36,26 @@ const stateBadgeClasses: Record<string, string> = {
   success: 'bg-emerald-50 text-emerald-700 border-emerald-200',
 };
 
+const ADMIN_PAGE_SIZE = 12;
+
+function parseOrderNumber(order: string): number {
+  const m = order.match(/(\d+)/);
+  return m ? Number.parseInt(m[1], 10) : Number.MAX_SAFE_INTEGER;
+}
+
+function isUnassignedTech(name: string | undefined): boolean {
+  if (!name) return true;
+  const t = name.trim().toLowerCase();
+  return t === '' || t === '-' || t === '—' || t === 'sin asignar' || t === 'no asignado';
+}
+
 export function ServicesEditor({ onNotify }: ServicesEditorProps) {
   const [items, setItems] = useState<ServiceItem[]>([]);
   const [followup, setFollowup] = useState('0');
   const [editing, setEditing] = useState<{ service: ServiceItem; creating: boolean } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -90,42 +113,30 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
   };
 
   const today = todayKey();
-  // Mismo criterio que la vista principal: hoy primero, urgentes, con hora y terminados al final.
-  const dayOf = (item: ServiceItem) => {
-    const group = dayGroupOf(item.serviceDate, today);
-    return group === 'hoy' ? '' : group;
-  };
-  const sorted = [...items].sort((a, b) => {
-    const dayCompare = dayOf(a).localeCompare(dayOf(b));
-    if (dayCompare !== 0) return dayCompare;
+  // Orden numérico por N° (#0001, #0002, #0003...)
+  const sorted = [...items].sort(
+    (a, b) => parseOrderNumber(a.orderNumber) - parseOrderNumber(b.orderNumber),
+  );
 
-    const aDone = a.state === 'terminado' ? 1 : 0;
-    const bDone = b.state === 'terminado' ? 1 : 0;
-    if (aDone !== bDone) return aDone - bDone;
-
-    const aUrgent = a.priority === 'urgente' ? 0 : 1;
-    const bUrgent = b.priority === 'urgente' ? 0 : 1;
-    if (aUrgent !== bUrgent) return aUrgent - bUrgent;
-
-    const aHasTime = a.time ? 0 : 1;
-    const bHasTime = b.time ? 0 : 1;
-    if (aHasTime !== bHasTime) return aHasTime - bHasTime;
-
-    if (a.time && b.time && a.time !== b.time) return a.time.localeCompare(b.time);
-    if ((a.serviceDate ?? '') !== (b.serviceDate ?? '')) {
-      return (a.serviceDate ?? '').localeCompare(b.serviceDate ?? '');
-    }
-    return a.clientName.localeCompare(b.clientName, 'es');
-  });
+  const totalPages = Math.max(1, Math.ceil(sorted.length / ADMIN_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageItems = sorted.slice((safePage - 1) * ADMIN_PAGE_SIZE, safePage * ADMIN_PAGE_SIZE);
 
   const activeToday = items.filter(
-    (item) => !item.closed && !item.cancelled && dayGroupOf(item.serviceDate, today) === 'hoy',
+    (item) =>
+      !item.closed &&
+      !item.cancelled &&
+      Boolean(item.serviceDate) &&
+      dayGroupOf(item.serviceDate, today) === 'hoy',
   );
   const urgentCount = activeToday.filter((item) => item.priority === 'urgente').length;
   const inProgressCount = activeToday.filter((item) => item.state === 'atendiendo').length;
-  const unassignedCount = activeToday.filter((item) => item.state === 'sin_tecnico').length;
+  const unassignedCount = activeToday.filter((item) => isUnassignedTech(item.technicianName)).length;
   const futureCount = items.filter(
-    (item) => !item.closed && !item.cancelled && dayGroupOf(item.serviceDate, today) !== 'hoy',
+    (item) =>
+      !item.closed &&
+      !item.cancelled &&
+      (!item.serviceDate || dayGroupOf(item.serviceDate, today) !== 'hoy'),
   ).length;
 
   return (
@@ -291,34 +302,32 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/80">
-                {sorted.map((item, index) => {
-                  const group = dayGroupOf(item.serviceDate, today);
-                  const previous = sorted[index - 1];
-                  const previousGroup = previous
-                    ? dayGroupOf(previous.serviceDate, today)
-                    : undefined;
+                {pageItems.map((item) => {
+                  const isUnscheduled = !item.serviceDate || item.serviceDate.trim() === '';
+                  const group = isUnscheduled ? 'por_agendar' : dayGroupOf(item.serviceDate, today);
                   const stateMeta = stateVariantMap[item.state];
+                  const techUnassigned = isUnassignedTech(item.technicianName);
                   return (
                     <Fragment key={item.id}>
-                      {group !== 'hoy' && group !== previousGroup && (
-                        <tr className="bg-[#E6007E]">
-                          <td
-                            colSpan={9}
-                            className="px-3.5 py-2 text-xs font-extrabold tracking-widest text-white"
-                          >
-                            {dayGroupLabel(group, today)}
-                          </td>
-                        </tr>
-                      )}
                       <tr className="hover:bg-slate-50/70 transition-colors align-middle">
-                        <td className="px-3.5 py-2.5 font-mono text-xs text-slate-400 whitespace-nowrap">
+                        <td className="px-3.5 py-2.5 font-mono text-xs font-bold text-slate-700 whitespace-nowrap">
                           {item.orderNumber}
                         </td>
                         <td className="px-3.5 py-2.5 text-xs text-slate-500 whitespace-nowrap">
-                          {dayGroupLabel(group, today)}
+                          {isUnscheduled ? (
+                            <span className="rounded bg-amber-50 px-2 py-0.5 font-bold text-amber-800">
+                              Por agendar
+                            </span>
+                          ) : (
+                            dayGroupLabel(group, today)
+                          )}
                         </td>
                         <td className="px-3.5 py-2.5 font-mono text-xs tabular-nums text-slate-700 whitespace-nowrap">
-                          {item.time || 'No asignado'}
+                          {item.time || (
+                            <span className="font-sans text-amber-700 font-semibold">
+                              Por confirmar
+                            </span>
+                          )}
                         </td>
                         <td className="px-3.5 py-2.5 whitespace-nowrap">
                           <span
@@ -328,17 +337,23 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
                                 : 'bg-slate-100 text-slate-600 border-slate-200'
                             }`}
                           >
-                            {item.priority === 'urgente' ? 'Urgente' : 'Programado'}
+                            {item.priority === 'urgente' ? 'Urgente' : 'Normal'}
                           </span>
                         </td>
                         <td className="px-3.5 py-2.5 font-medium text-slate-900 whitespace-nowrap">
-                          {item.technicianName || 'No asignado'}
+                          {techUnassigned ? (
+                            <span className="inline-flex items-center rounded-md bg-purple-100 px-2 py-0.5 text-xs font-bold text-purple-800">
+                              Sin asignar
+                            </span>
+                          ) : (
+                            item.technicianName
+                          )}
                         </td>
                         <td className="px-3.5 py-2.5 text-slate-700">
-                          {item.clientName || 'No asignado'}
+                          {item.clientName || 'Sin asignar'}
                         </td>
                         <td className="px-3.5 py-2.5 text-slate-600">
-                          {item.serviceDescription || 'No asignado'}
+                          {item.serviceDescription || 'Mantenimiento'}
                         </td>
                         <td className="px-3.5 py-2.5 whitespace-nowrap">
                           <span
@@ -372,6 +387,37 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {/* Paginación de 12 en 12 en /admin */}
+        {!loading && sorted.length > ADMIN_PAGE_SIZE && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 text-xs">
+            <span className="font-semibold text-slate-500 tabular-nums">
+              Mostrando {(safePage - 1) * ADMIN_PAGE_SIZE + 1}–
+              {Math.min(safePage * ADMIN_PAGE_SIZE, sorted.length)} de {sorted.length} servicios
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" /> Anterior
+              </button>
+              <span className="rounded-lg bg-slate-100 px-3 py-1.5 font-extrabold text-slate-800 tabular-nums">
+                {safePage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Siguiente <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         )}
 

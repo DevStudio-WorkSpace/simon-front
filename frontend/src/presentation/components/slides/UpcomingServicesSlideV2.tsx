@@ -1,0 +1,348 @@
+'use client';
+
+import React, { Fragment } from 'react';
+import {
+  AlertTriangle,
+  Calendar,
+  CalendarClock,
+  Clock,
+  MapPin,
+  Monitor,
+  UserX,
+  Wrench,
+} from 'lucide-react';
+import type {
+  ProgramacionServicioItem,
+  SimonAtencionModalidad,
+  VistaProgramacionResponse,
+} from '../../../domain/models/sprint2';
+import {
+  cleanClientName,
+  limaTodayKey,
+  parseDateUTC,
+} from '../../../infrastructure/mocks/sprint2/attendanceEngine';
+
+const MONTHS_SHORT_UPPER = [
+  'ENE',
+  'FEB',
+  'MAR',
+  'ABR',
+  'MAY',
+  'JUN',
+  'JUL',
+  'AGO',
+  'SEP',
+  'OCT',
+  'NOV',
+  'DIC',
+];
+
+function formatDateHeaderUpper(iso: string): string {
+  const parts = iso.split('-');
+  if (parts.length !== 3) return iso;
+  const day = parts[2];
+  const monthIdx = Math.max(0, Math.min(11, Number(parts[1]) - 1));
+  return `${day} ${MONTHS_SHORT_UPPER[monthIdx]}`;
+}
+
+function diffDaysFromToday(iso: string, todayISO: string): number {
+  const a = parseDateUTC(todayISO).getTime();
+  const b = parseDateUTC(iso).getTime();
+  return Math.max(0, Math.round((b - a) / 86400000));
+}
+
+function ModalityIcon({ atencion }: { atencion: SimonAtencionModalidad }) {
+  const cls = 'h-4 w-4 shrink-0 text-slate-500 xl:h-5 xl:w-5';
+  if (atencion === 'remoto') return <Monitor className={cls} aria-label="Remoto" />;
+  if (atencion === 'local') return <Wrench className={cls} aria-label="Taller" />;
+  return <MapPin className={cls} aria-label="Visita" />;
+}
+
+export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionResponse }) {
+  const today = data.fecha || limaTodayKey();
+
+  // Servicios con fecha futura (> hoy) y servicios sin fecha (por agendar)
+  const futureItems = data.servicios
+    .filter((s) => Boolean(s.fecha) && s.fecha > today && s.estado !== 'terminado')
+    .sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.hora ?? '99:99').localeCompare(b.hora ?? '99:99'));
+
+  const unscheduledItems = data.servicios.filter(
+    (s) => (!s.fecha || s.fecha.trim() === '') && s.estado !== 'terminado',
+  );
+
+  // Agrupamos los futuros por fecha
+  const groupedFuture: Array<{ fecha: string; daysAway: number; items: ProgramacionServicioItem[] }> =
+    [];
+  for (const item of futureItems) {
+    const existing = groupedFuture.find((g) => g.fecha === item.fecha);
+    if (existing) {
+      existing.items.push(item);
+    } else {
+      groupedFuture.push({
+        fecha: item.fecha,
+        daysAway: diffDaysFromToday(item.fecha, today),
+        items: [item],
+      });
+    }
+  }
+
+  const totalAgenda = futureItems.length + unscheduledItems.length;
+
+  return (
+    <section className="flex h-full w-full flex-col gap-3 xl:gap-4">
+      {/* 3 KPI Cards matching Screenshot 3 */}
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 xl:gap-4">
+        <div className="flex items-center justify-center gap-2.5 rounded-xl bg-sky-50/90 px-4 py-2.5 xl:py-3.5">
+          <span className="font-black leading-none text-slate-900 tabular-nums text-[clamp(1.75rem,3.6vw,4.5rem)]">
+            {futureItems.length}
+          </span>
+          <span className="font-bold leading-tight text-slate-800 text-[clamp(0.85rem,1.25vw,1.55rem)]">
+            con fecha futura
+          </span>
+        </div>
+
+        <div className="flex items-center justify-center gap-2.5 rounded-xl bg-amber-50 px-4 py-2.5 xl:py-3.5">
+          <span className="font-black leading-none text-amber-700 tabular-nums text-[clamp(1.75rem,3.6vw,4.5rem)]">
+            {unscheduledItems.length}
+          </span>
+          <span className="font-bold leading-tight text-amber-800 text-[clamp(0.85rem,1.25vw,1.55rem)]">
+            por agendar
+          </span>
+        </div>
+
+        <div className="flex items-center justify-center gap-2.5 rounded-xl bg-purple-50 px-4 py-2.5 xl:py-3.5">
+          <span className="font-black leading-none text-purple-700 tabular-nums text-[clamp(1.75rem,3.6vw,4.5rem)]">
+            {totalAgenda}
+          </span>
+          <span className="font-bold leading-tight text-purple-800 text-[clamp(0.85rem,1.25vw,1.55rem)]">
+            solicitudes en agenda
+          </span>
+        </div>
+      </div>
+
+      {/* Main Grouped Table */}
+      <div className="flex-1 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+        {totalAgenda > 0 ? (
+          <table className="w-full min-w-[700px] table-fixed border-collapse text-left">
+            <colgroup>
+              <col className="w-[8%]" />
+              <col className="w-[21%]" />
+              <col className="w-[23%]" />
+              <col className="w-[14%]" />
+              <col className="w-[11%]" />
+              <col className="w-[10%]" />
+              <col className="w-[13%]" />
+            </colgroup>
+            <thead>
+              <tr className="border-b border-slate-200 bg-white font-extrabold text-slate-900 text-[clamp(0.75rem,1.15vw,1.4rem)]">
+                <th className="px-3 py-2.5 xl:py-3">N°</th>
+                <th className="px-2 py-2.5 xl:py-3">Cliente</th>
+                <th className="px-2 py-2.5 xl:py-3">Servicio</th>
+                <th className="px-2 py-2.5 xl:py-3">Técnico</th>
+                <th className="px-2 py-2.5 text-center xl:py-3">Hora</th>
+                <th className="px-2 py-2.5 text-center xl:py-3">Prioridad</th>
+                <th className="px-3 py-2.5 text-center xl:py-3">Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {/* Future dates grouped with "En X días" */}
+              {groupedFuture.map((group) => (
+                <Fragment key={group.fecha}>
+                  <tr className="bg-slate-100/90">
+                    <td colSpan={7} className="border-l-4 border-l-[#E6007E] px-3 py-1.5 xl:py-2">
+                      <div className="flex items-center gap-2.5">
+                        <Calendar className="h-4 w-4 text-slate-700 xl:h-5 xl:w-5" />
+                        <span className="font-black tracking-wide text-slate-900 text-[clamp(0.8rem,1.15vw,1.35rem)]">
+                          {formatDateHeaderUpper(group.fecha)} ·
+                        </span>
+                        <span className="rounded-md bg-slate-200/90 px-2 py-0.5 font-extrabold text-slate-800 text-[clamp(0.7rem,0.95vw,1.1rem)]">
+                          {group.daysAway === 1 ? 'En 1 día' : `En ${group.daysAway} días`}
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                  {group.items.map((item) => {
+                    const hasTech =
+                      Boolean(item.tecnico) &&
+                      item.tecnico !== 'Sin asignar' &&
+                      item.tecnico !== 'No asignado';
+                    const serviceLabel = item.maquina
+                      ? `${item.servicio} (${item.maquina})`
+                      : item.servicio;
+                    const orderCode =
+                      item.numero_orden || `#${String(item.n).padStart(4, '0')}`;
+
+                    return (
+                      <tr
+                        key={`${item.n}-${item.cliente}-${item.fecha}`}
+                        className="border-t border-slate-200/70 text-[clamp(0.8rem,1.35vw,1.65rem)] leading-tight even:bg-slate-50/50"
+                      >
+                        <td className="whitespace-nowrap px-3 py-2 font-extrabold tabular-nums text-slate-900 xl:py-2.5">
+                          {orderCode}
+                        </td>
+                        <td className="px-2 py-2 xl:py-2.5">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <ModalityIcon atencion={item.atencion} />
+                            <span className="truncate font-semibold text-slate-900">
+                              {cleanClientName(item.cliente)}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="truncate px-2 py-2 font-medium text-slate-800 xl:py-2.5">
+                          {serviceLabel}
+                        </td>
+                        <td className="px-2 py-2 xl:py-2.5">
+                          {hasTech ? (
+                            <span className="font-bold text-slate-900">{item.tecnico}</span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-purple-100 px-2.5 py-0.5 font-extrabold text-purple-800 text-[clamp(0.7rem,1vw,1.15rem)]">
+                              <UserX className="h-3.5 w-3.5 shrink-0" />
+                              <span>Sin asignar</span>
+                            </span>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-2 py-2 text-center font-semibold tabular-nums text-slate-800 xl:py-2.5">
+                          {item.hora ? (
+                            item.hora
+                          ) : (
+                            <span className="inline-flex rounded-lg bg-amber-100 px-2 py-0.5 font-bold text-amber-900 text-[clamp(0.68rem,0.95vw,1.1rem)]">
+                              Por confirmar
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-2 py-2 text-center xl:py-2.5">
+                          {item.prioridad === 'urgente' ? (
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-red-100 px-2.5 py-0.5 font-extrabold text-red-700 text-[clamp(0.7rem,1vw,1.15rem)]">
+                              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                              <span>Urgente</span>
+                            </span>
+                          ) : (
+                            <span className="font-medium text-slate-700">Normal</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-center xl:py-2.5">
+                          <span className="inline-flex w-full max-w-[160px] items-center justify-center gap-1.5 rounded-lg bg-slate-200/85 px-2.5 py-1 font-extrabold text-slate-800 text-[clamp(0.72rem,1.05vw,1.2rem)]">
+                            <CalendarClock className="h-3.5 w-3.5 shrink-0 text-slate-600" />
+                            <span>Programado</span>
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </Fragment>
+              ))}
+
+              {/* Unscheduled section: POR AGENDAR · SIN FECHA */}
+              {unscheduledItems.length > 0 && (
+                <>
+                  <tr className="bg-amber-50">
+                    <td colSpan={7} className="border-t border-amber-200 px-3 py-1.5 xl:py-2">
+                      <div className="flex items-center gap-2 font-black tracking-wide text-amber-950 text-[clamp(0.8rem,1.15vw,1.35rem)]">
+                        <CalendarClock className="h-4 w-4 text-amber-700 xl:h-5 xl:w-5" />
+                        <span>
+                          POR AGENDAR · SIN FECHA · {unscheduledItems.length}{' '}
+                          {unscheduledItems.length === 1 ? 'solicitud' : 'solicitudes'}
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                  {unscheduledItems.map((item) => {
+                    const hasTech =
+                      Boolean(item.tecnico) &&
+                      item.tecnico !== 'Sin asignar' &&
+                      item.tecnico !== 'No asignado';
+                    const serviceLabel = item.maquina
+                      ? `${item.servicio} (${item.maquina})`
+                      : item.servicio;
+                    const orderCode =
+                      item.numero_orden || `#${String(item.n).padStart(4, '0')}`;
+
+                    return (
+                      <tr
+                        key={`unsched-${item.n}-${item.cliente}`}
+                        className="border-t border-slate-200/70 text-[clamp(0.8rem,1.35vw,1.65rem)] leading-tight even:bg-slate-50/50"
+                      >
+                        <td className="whitespace-nowrap px-3 py-2 font-extrabold tabular-nums text-slate-900 xl:py-2.5">
+                          {orderCode}
+                        </td>
+                        <td className="px-2 py-2 xl:py-2.5">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <ModalityIcon atencion={item.atencion} />
+                            <span className="truncate font-semibold text-slate-900">
+                              {cleanClientName(item.cliente)}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="truncate px-2 py-2 font-medium text-slate-800 xl:py-2.5">
+                          {serviceLabel}
+                        </td>
+                        <td className="px-2 py-2 xl:py-2.5">
+                          {hasTech ? (
+                            <span className="font-bold text-slate-900">{item.tecnico}</span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-purple-100 px-2.5 py-0.5 font-extrabold text-purple-800 text-[clamp(0.7rem,1vw,1.15rem)]">
+                              <UserX className="h-3.5 w-3.5 shrink-0" />
+                              <span>Sin asignar</span>
+                            </span>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-2 py-2 text-center xl:py-2.5">
+                          <span className="inline-flex rounded-lg bg-amber-100 px-2 py-0.5 font-bold text-amber-900 text-[clamp(0.68rem,0.95vw,1.1rem)]">
+                            {item.hora || 'Por definir'}
+                          </span>
+                        </td>
+                        <td className="px-2 py-2 text-center xl:py-2.5">
+                          {item.prioridad === 'urgente' ? (
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-red-100 px-2.5 py-0.5 font-extrabold text-red-700 text-[clamp(0.7rem,1vw,1.15rem)]">
+                              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                              <span>Urgente</span>
+                            </span>
+                          ) : (
+                            <span className="font-medium text-slate-700">Normal</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-center xl:py-2.5">
+                          <span className="inline-flex w-full max-w-[160px] items-center justify-center gap-1.5 rounded-lg bg-amber-100 px-2.5 py-1 font-extrabold text-amber-900 text-[clamp(0.72rem,1.05vw,1.2rem)]">
+                            <Clock className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                            <span>Por agendar</span>
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </>
+              )}
+            </tbody>
+          </table>
+        ) : (
+          <div className="flex h-full min-h-[240px] items-center justify-center p-8 text-center">
+            <p className="font-semibold text-slate-500 text-[clamp(0.95rem,1.4vw,1.6rem)]">
+              No hay próximos servicios ni solicitudes por agendar.
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Footer Legend */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-2 font-semibold text-slate-700 text-[clamp(0.72rem,1.05vw,1.3rem)]">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="inline-flex items-center gap-1.5">
+            <MapPin className="h-4 w-4 text-slate-500 xl:h-5 xl:w-5" /> Visita
+          </span>
+          <span className="text-slate-300">|</span>
+          <span className="inline-flex items-center gap-1.5">
+            <Monitor className="h-4 w-4 text-slate-500 xl:h-5 xl:w-5" /> Remoto
+          </span>
+          <span className="text-slate-300">|</span>
+          <span className="inline-flex items-center gap-1.5">
+            <Wrench className="h-4 w-4 text-slate-500 xl:h-5 xl:w-5" /> Taller
+          </span>
+        </div>
+
+        <div className="font-bold text-slate-800 tabular-nums">
+          {totalAgenda} de {totalAgenda} solicitudes
+        </div>
+      </div>
+    </section>
+  );
+}

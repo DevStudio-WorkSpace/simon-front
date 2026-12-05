@@ -88,8 +88,8 @@ function PlaybackProgress() {
   }, []);
 
   return (
-    // Línea rosada bajo el encabezado; la parte llena avanza con el tiempo de la vista.
-    <div className="relative h-1 w-full overflow-hidden bg-[#E6007E]/55 sm:h-1.5">
+    // Barra de progreso bajo el encabezado: fondo plomo suave y avance en magenta.
+    <div className="relative h-1 w-full overflow-hidden bg-slate-200 sm:h-1.5">
       <div
         ref={barRef}
         className="h-full origin-left scale-x-0 bg-[#E6007E] shadow-[0_0_8px_#E6007E]"
@@ -107,10 +107,11 @@ interface ScreenHeaderProps {
 // Orden de las vistas en la TV; se usa para el número de vista en páginas de prueba.
 const VIEW_ORDER: SlideViewType[] = [
   'servicios',
-  'ranking',
+  'proximos_servicios',
   'puntualidad',
   'puntualidad_semana',
   'puntualidad_mes',
+  'ranking',
   'meta',
   'anuncio',
   'actividades',
@@ -147,6 +148,8 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, viewTipo }) =
   let displayTitle = currentView.title || title;
   if (currentView.tipo === 'servicios') {
     displayTitle = `Servicios de hoy · ${formatDateParen(todayISO).slice(1, -1)}`;
+  } else if (currentView.tipo === 'proximos_servicios') {
+    displayTitle = 'Próximos servicios y por agendar';
   } else if (currentView.tipo === 'puntualidad') {
     displayTitle = `Puntualidad de hoy ${formatDateParen(todayISO)}`;
   } else if (currentView.tipo === 'puntualidad_semana') {

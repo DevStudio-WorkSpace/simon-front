@@ -36,25 +36,34 @@ function formatReadable(iso: string): string {
 }
 
 interface SimonDatePickerProps {
-  value: string; // YYYY-MM-DD
+  value: string; // YYYY-MM-DD o '' cuando allowEmpty es true
   onChange: (nextISO: string) => void;
   isDark?: boolean;
+  minDate?: string; // YYYY-MM-DD: bloquea días anteriores
+  allowEmpty?: boolean;
+  emptyLabel?: string;
 }
 
-export function SimonDatePicker({ value, onChange, isDark = false }: SimonDatePickerProps) {
+export function SimonDatePicker({
+  value,
+  onChange,
+  isDark = false,
+  minDate,
+  allowEmpty = false,
+  emptyLabel = 'Sin fecha (Por agendar)',
+}: SimonDatePickerProps) {
   const [open, setOpen] = useState(false);
-  const initial = parseISO(value);
+  const todayISO = limaTodayKey();
+  const initial = parseISO(value || todayISO);
   const [viewYear, setViewYear] = useState(initial.y);
   const [viewMonth, setViewMonth] = useState(initial.m); // 1..12
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const todayISO = limaTodayKey();
-
   useEffect(() => {
-    const parsed = parseISO(value);
+    const parsed = parseISO(value || todayISO);
     setViewYear(parsed.y);
     setViewMonth(parsed.m);
-  }, [value]);
+  }, [value, todayISO]);
 
   useEffect(() => {
     if (!open) return;
@@ -113,7 +122,9 @@ export function SimonDatePicker({ value, onChange, isDark = false }: SimonDatePi
         aria-haspopup="dialog"
       >
         <Calendar className="h-4 w-4 text-[#E6007E]" />
-        <span className="capitalize">{formatReadable(value)}</span>
+        <span className={value ? 'capitalize' : 'text-amber-700'}>
+          {value ? formatReadable(value) : emptyLabel}
+        </span>
       </button>
 
       {open && (
@@ -168,26 +179,33 @@ export function SimonDatePicker({ value, onChange, isDark = false }: SimonDatePi
           <div className="grid grid-cols-7 gap-1 text-center text-xs">
             {cells.map((cell, idx) => {
               if (!cell) return <span key={`empty-${idx}`} />;
-              const isSelected = cell.iso === value;
+              const isSelected = Boolean(value) && cell.iso === value;
               const isToday = cell.iso === todayISO;
+              const isDisabled = Boolean(minDate && cell.iso < minDate);
               return (
                 <button
                   key={cell.iso}
                   type="button"
+                  disabled={isDisabled}
                   onClick={() => {
+                    if (isDisabled) return;
                     onChange(cell.iso);
                     setOpen(false);
                   }}
                   className={`flex h-8 w-8 items-center justify-center rounded-lg font-bold tabular-nums transition-all ${
-                    isSelected
-                      ? 'bg-[#E6007E] text-white shadow-md shadow-[#E6007E]/40 ring-2 ring-[#E6007E]/30'
-                      : isToday
-                        ? isDark
-                          ? 'border border-[#E6007E] bg-[#E6007E]/20 text-fuchsia-200'
-                          : 'border border-[#E6007E] bg-fuchsia-50 text-[#E6007E]'
-                        : isDark
-                          ? 'text-slate-200 hover:bg-slate-800'
-                          : 'text-slate-800 hover:bg-fuchsia-50 hover:text-[#E6007E]'
+                    isDisabled
+                      ? isDark
+                        ? 'cursor-not-allowed bg-slate-900/50 text-slate-600 line-through'
+                        : 'cursor-not-allowed bg-slate-100/70 text-slate-300'
+                      : isSelected
+                        ? 'bg-[#E6007E] text-white shadow-md shadow-[#E6007E]/40 ring-2 ring-[#E6007E]/30'
+                        : isToday
+                          ? isDark
+                            ? 'border border-[#E6007E] bg-[#E6007E]/20 text-fuchsia-200'
+                            : 'border border-[#E6007E] bg-fuchsia-50 text-[#E6007E]'
+                          : isDark
+                            ? 'text-slate-200 hover:bg-slate-800'
+                            : 'text-slate-800 hover:bg-fuchsia-50 hover:text-[#E6007E]'
                   }`}
                 >
                   {cell.day}
@@ -198,18 +216,31 @@ export function SimonDatePicker({ value, onChange, isDark = false }: SimonDatePi
 
           {/* Footer shortcut */}
           <div
-            className={`mt-3 flex items-center justify-between border-t pt-2.5 text-[11px] ${
+            className={`mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-2.5 text-[11px] ${
               isDark ? 'border-slate-800' : 'border-slate-100'
             }`}
           >
-            <span className="font-mono text-slate-400">{value}</span>
+            {allowEmpty ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onChange('');
+                  setOpen(false);
+                }}
+                className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 font-extrabold text-amber-800 transition-colors hover:bg-amber-100"
+              >
+                Sin fecha (Por agendar)
+              </button>
+            ) : (
+              <span className="font-mono text-slate-400">{value}</span>
+            )}
             <button
               type="button"
               onClick={() => {
                 onChange(todayISO);
                 setOpen(false);
               }}
-              className="rounded-lg bg-[#E6007E]/10 px-2.5 py-1 font-extrabold text-[#E6007E] hover:bg-[#E6007E] hover:text-white transition-colors"
+              className="rounded-lg bg-[#E6007E]/10 px-2.5 py-1 font-extrabold text-[#E6007E] transition-colors hover:bg-[#E6007E] hover:text-white"
             >
               Ir a hoy
             </button>

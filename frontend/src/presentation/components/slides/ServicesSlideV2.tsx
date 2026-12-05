@@ -1,8 +1,20 @@
 'use client';
 
-import React, { Fragment, useEffect } from 'react';
-import { MapPin, Monitor, Wrench } from 'lucide-react';
+import React, { useEffect } from 'react';
+import {
+  AlertTriangle,
+  CalendarClock,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  MapPin,
+  Monitor,
+  UserX,
+  Wrench,
+} from 'lucide-react';
 import type {
+  ProgramacionServicioItem,
   SimonAtencionModalidad,
   SimonServicioEstado,
   VistaProgramacionResponse,
@@ -13,38 +25,86 @@ import {
 } from '../../../infrastructure/mocks/sprint2/attendanceEngine';
 import { useScreenPlayerStore } from '../../../application/store/screenPlayerStore';
 
-const PAGE_SIZE = 9;
+const PAGE_SIZE = 12;
 
 const PILL_BASE =
-  'inline-flex w-[7.5em] max-w-full items-center justify-center whitespace-nowrap rounded-lg px-2 py-1 font-extrabold leading-tight text-[clamp(0.72rem,1.15vw,1.4rem)]';
+  'inline-flex min-w-[7.5em] max-w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 font-extrabold leading-tight text-[clamp(0.7rem,1.05vw,1.3rem)]';
 
 function plural(n: number, singular: string, pluralForm: string) {
   return n === 1 ? singular : pluralForm;
 }
 
+function cleanBlank(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed === '-' || trimmed === '—' || trimmed === '–') return null;
+  const lower = trimmed.toLowerCase();
+  if (lower === 'sin asignar' || lower === 'no asignado') return null;
+  return trimmed;
+}
+
+function parseOrderNum(item: ProgramacionServicioItem): number {
+  if (item.numero_orden) {
+    const match = item.numero_orden.match(/\d+/);
+    if (match) return Number.parseInt(match[0], 10);
+  }
+  return item.n;
+}
+
+function formatOrderBadge(item: ProgramacionServicioItem): string {
+  if (item.numero_orden && item.numero_orden.trim().length > 0) {
+    return item.numero_orden.trim().startsWith('#')
+      ? item.numero_orden.trim()
+      : `#${item.numero_orden.trim()}`;
+  }
+  return `#${String(item.n).padStart(4, '0')}`;
+}
+
 function ModalityIcon({ atencion }: { atencion: SimonAtencionModalidad }) {
-  const cls = 'h-4 w-4 shrink-0 text-slate-500 xl:h-6 xl:w-6';
+  const cls = 'h-4 w-4 shrink-0 text-slate-500 xl:h-5 xl:w-5';
   if (atencion === 'remoto') return <Monitor className={cls} aria-label="Remoto" />;
   if (atencion === 'local') return <Wrench className={cls} aria-label="Taller" />;
   return <MapPin className={cls} aria-label="Visita" />;
 }
 
 function StatePill({ estado, motivo }: { estado: SimonServicioEstado; motivo: string | null }) {
+  const iconCls = 'h-[1em] w-[1em] shrink-0';
   switch (estado) {
     case 'atendiendo':
-      return <span className={`${PILL_BASE} bg-blue-100 text-blue-700`}>En atención</span>;
+      return (
+        <span className={`${PILL_BASE} bg-sky-100 text-sky-800`}>
+          <Wrench className={iconCls} aria-hidden />
+          En atención
+        </span>
+      );
     case 'programado':
-      return <span className={`${PILL_BASE} bg-slate-200/90 text-slate-800`}>Programado</span>;
+      return (
+        <span className={`${PILL_BASE} bg-slate-200/90 text-slate-800`}>
+          <CalendarClock className={iconCls} aria-hidden />
+          Programado
+        </span>
+      );
     case 'en_espera':
       return (
         <span className={`${PILL_BASE} bg-amber-100 text-amber-900`} title={motivo ?? undefined}>
+          <Clock className={iconCls} aria-hidden />
           En espera
         </span>
       );
     case 'sin_tecnico':
-      return <span className={`${PILL_BASE} bg-purple-100 text-purple-700`}>Sin técnico</span>;
+      return (
+        <span className={`${PILL_BASE} bg-slate-200/90 text-slate-800`}>
+          <CalendarClock className={iconCls} aria-hidden />
+          Programado
+        </span>
+      );
     case 'terminado':
-      return <span className={`${PILL_BASE} bg-emerald-100 text-emerald-700`}>Finalizado</span>;
+      return (
+        <span className={`${PILL_BASE} bg-emerald-100 text-emerald-700`}>
+          <CheckCircle2 className={iconCls} aria-hidden />
+          Finalizado
+        </span>
+      );
   }
 }
 
@@ -63,15 +123,15 @@ function KpiCard({
 }) {
   return (
     <div
-      className={`flex items-center justify-center gap-3 rounded-2xl border px-4 py-2 shadow-sm xl:gap-5 2xl:py-4 ${cardClass}`}
+      className={`flex items-center justify-center gap-3 rounded-2xl border px-4 py-2 shadow-sm xl:gap-5 2xl:py-3.5 ${cardClass}`}
     >
       <span
-        className={`font-extrabold leading-none tabular-nums text-[clamp(2.25rem,4.2vw,5.25rem)] ${valueClass}`}
+        className={`font-extrabold leading-none tabular-nums text-[clamp(2rem,3.8vw,4.75rem)] ${valueClass}`}
       >
         {value}
       </span>
       <span
-        className={`font-bold leading-tight tracking-tight text-[clamp(1rem,1.75vw,2.25rem)] ${labelClass}`}
+        className={`font-bold leading-tight tracking-tight text-[clamp(0.95rem,1.6vw,2.1rem)] ${labelClass}`}
       >
         {label}
       </span>
@@ -89,50 +149,68 @@ export function ServicesSlideV2({
 }) {
   const pageIndex = useScreenPlayerStore((s) => s.pageIndex);
   const setServicesPages = useScreenPlayerStore((s) => s.setServicesPages);
-  const today = limaTodayKey();
-  // Hoy primero; los de otros días (mañana y después) van al final, en su orden.
-  const ordered = [...data.servicios].sort(
-    (a, b) => Number(a.fecha > today) - Number(b.fecha > today),
-  );
-  const totalPages = Math.max(1, Math.ceil(ordered.length / PAGE_SIZE));
+  const setPageIndex = useScreenPlayerStore((s) => s.setPageIndex);
+
+  const today = data.fecha || limaTodayKey();
+
+  // Solo servicios vigentes de hoy (fecha <= hoy). Futuros y sin fecha se muestran en "Próximos servicios y por agendar".
+  const todayServices = data.servicios
+    .filter((s) => Boolean(s.fecha) && s.fecha <= today)
+    .sort((a, b) => {
+      const aDone = a.estado === 'terminado' ? 1 : 0;
+      const bDone = b.estado === 'terminado' ? 1 : 0;
+      if (aDone !== bDone) return aDone - bDone;
+      const aUrg = a.prioridad === 'urgente' ? 0 : 1;
+      const bUrg = b.prioridad === 'urgente' ? 0 : 1;
+      if (aUrg !== bUrg) return aUrg - bUrg;
+      return parseOrderNum(a) - parseOrderNum(b);
+    });
+
+  const totalPages = Math.max(1, Math.ceil(todayServices.length / PAGE_SIZE));
+
   useEffect(() => {
     setServicesPages(totalPages);
   }, [totalPages, setServicesPages]);
-  const currentPage = Math.min(totalPages, pageIndex + 1);
-  const startIdx = (currentPage - 1) * PAGE_SIZE;
-  const pageItems = ordered.slice(startIdx, startIdx + PAGE_SIZE);
-  const shownUpTo = startIdx + pageItems.length;
-  const onlyToday = ordered.every((s) => s.fecha <= today);
 
-  const { indicadores } = data;
+  const safePageIndex = Math.min(pageIndex, totalPages - 1);
+  const currentPage = safePageIndex + 1;
+  const startIdx = safePageIndex * PAGE_SIZE;
+  const pageItems = todayServices.slice(startIdx, startIdx + PAGE_SIZE);
+  const rangeStart = pageItems.length > 0 ? startIdx + 1 : 0;
+  const rangeEnd = startIdx + pageItems.length;
+
+  const totalToday = todayServices.length;
+  const urgentCount = todayServices.filter((s) => s.prioridad === 'urgente').length;
+  const inProgressCount = todayServices.filter((s) => s.estado === 'atendiendo').length;
+  const unassignedCount = todayServices.filter((s) => !cleanBlank(s.tecnico)).length;
 
   return (
-    <section className="flex min-h-0 w-full flex-1 flex-col gap-3 xl:gap-4">
+    <section className="flex min-h-0 w-full flex-1 flex-col gap-2.5 xl:gap-3.5">
       {/* KPI Cards */}
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 xl:gap-4">
         <KpiCard
-          value={indicadores.servicios_hoy}
-          label={plural(indicadores.servicios_hoy, 'servicio hoy', 'servicios hoy')}
+          value={totalToday}
+          label={plural(totalToday, 'servicio hoy', 'servicios hoy')}
           cardClass="border-slate-200/80 bg-gradient-to-br from-slate-100 to-blue-50"
           valueClass="text-slate-950"
           labelClass="text-slate-900"
         />
         <KpiCard
-          value={indicadores.urgentes}
-          label={plural(indicadores.urgentes, 'urgente', 'urgentes')}
+          value={urgentCount}
+          label={plural(urgentCount, 'urgente', 'urgentes')}
           cardClass="border-red-100 bg-gradient-to-br from-red-100/80 to-rose-50"
           valueClass="text-red-600"
           labelClass="text-red-600"
         />
         <KpiCard
-          value={indicadores.atendiendo}
+          value={inProgressCount}
           label="en atención"
           cardClass="border-blue-100 bg-gradient-to-br from-blue-100/80 to-sky-50"
           valueClass="text-blue-700"
           labelClass="text-blue-700"
         />
         <KpiCard
-          value={indicadores.sin_tecnico}
+          value={unassignedCount}
           label="sin técnico"
           cardClass="border-purple-100 bg-gradient-to-br from-purple-100/80 to-fuchsia-50"
           valueClass="text-purple-700"
@@ -143,86 +221,87 @@ export function ServicesSlideV2({
       {/* Main Table */}
       <div className="flex min-h-0 flex-1 flex-col overflow-x-auto rounded-xl border border-slate-200 bg-white">
         {pageItems.length > 0 ? (
-          <table className="w-full flex-1 min-w-[660px] table-fixed border-collapse text-left">
+          <table className="w-full min-w-[660px] flex-1 table-fixed border-collapse text-left">
             <colgroup>
               <col className="w-[8%]" />
               <col className="w-[21%]" />
               <col className="w-[22%]" />
-              <col className="w-[13%]" />
-              <col className="w-[9%]" />
-              <col className="w-[12%]" />
-              <col className="w-[15%]" />
+              <col className="w-[14%]" />
+              <col className="w-[10%]" />
+              <col className="w-[11%]" />
+              <col className="w-[14%]" />
             </colgroup>
             <thead>
-              <tr className="border-b-2 border-blue-100 bg-white font-extrabold text-slate-900 text-[clamp(0.8rem,1.35vw,1.65rem)]">
-                <th className="px-4 py-2.5 xl:py-3.5">N°</th>
-                <th className="px-2 py-2.5 pl-8 xl:py-3.5 xl:pl-12">Cliente</th>
-                <th className="px-2 py-2.5 xl:py-3.5">Servicio</th>
-                <th className="px-2 py-2.5 text-center xl:py-3.5">Técnico</th>
-                <th className="px-2 py-2.5 text-center xl:py-3.5">Hora</th>
-                <th className="px-2 py-2.5 text-center xl:py-3.5">Prioridad</th>
-                <th className="px-3 py-2.5 text-center xl:py-3.5">Estado</th>
+              <tr className="border-b-2 border-blue-100 bg-white font-extrabold text-slate-900 text-[clamp(0.78rem,1.25vw,1.5rem)]">
+                <th className="px-4 py-2 xl:py-2.5">N°</th>
+                <th className="px-2 py-2 pl-8 xl:py-2.5 xl:pl-11">Cliente</th>
+                <th className="px-2 py-2 xl:py-2.5">Servicio</th>
+                <th className="px-2 py-2 text-center xl:py-2.5">Técnico</th>
+                <th className="px-2 py-2 text-center xl:py-2.5">Hora</th>
+                <th className="px-2 py-2 text-center xl:py-2.5">Prioridad</th>
+                <th className="px-3 py-2 text-center xl:py-2.5">Estado</th>
               </tr>
             </thead>
             <tbody>
-              {pageItems.map((item, idx) => {
-                const prevItem = ordered[startIdx + idx - 1];
-                const startsTomorrow = item.fecha > today && (!prevItem || prevItem.fecha <= today);
-                const serviceLabel = item.maquina
-                  ? `${item.servicio} (${item.maquina})`
-                  : item.servicio;
+              {pageItems.map((item) => {
+                const tech = cleanBlank(item.tecnico);
+                const machine = cleanBlank(item.maquina);
+                const time = cleanBlank(item.hora);
+                const serviceLabel = machine ? `${item.servicio} (${machine})` : item.servicio;
 
                 return (
-                  <Fragment key={`${item.n}-${item.cliente}-${item.fecha}`}>
-                    {startsTomorrow && (
-                      <tr className="bg-blue-100/70">
-                        <td
-                          colSpan={7}
-                          className="px-4 py-1.5 text-left font-extrabold leading-none tracking-wide text-blue-800 text-[clamp(0.85rem,1.1vw,1.35rem)]"
-                        >
-                          MAÑANA
-                        </td>
-                      </tr>
-                    )}
-                    <tr className="border-t border-slate-100 leading-tight even:bg-blue-50/60 text-[clamp(0.8rem,1.4vw,1.7rem)]">
-                      <td className="whitespace-nowrap px-4 py-2 font-medium tabular-nums text-slate-900 xl:py-2.5">
-                        #{String(item.n).padStart(4, '0')}
-                      </td>
-                      <td className="px-2 py-2 xl:py-2.5">
-                        <div className="flex min-w-0 items-center gap-2 xl:gap-3">
-                          <ModalityIcon atencion={item.atencion} />
-                          <span className="truncate font-medium text-slate-800">
-                            {cleanClientName(item.cliente)}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="truncate px-2 py-2 font-medium text-slate-800 xl:py-2.5">
-                        {serviceLabel}
-                      </td>
-                      <td className="px-2 py-2 text-center xl:py-2.5">
-                        {item.tecnico ? (
-                          <span className="font-extrabold text-slate-900">{item.tecnico}</span>
-                        ) : (
-                          <span className={`${PILL_BASE} bg-purple-100 text-purple-700`}>
-                            Sin asignar
-                          </span>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-2 py-2 text-center font-medium tabular-nums text-slate-800 xl:py-2.5">
-                        {item.hora ?? '—'}
-                      </td>
-                      <td className="px-2 py-2 text-center xl:py-2.5">
-                        {item.prioridad === 'urgente' ? (
-                          <span className={`${PILL_BASE} bg-red-100 text-red-600`}>Urgente</span>
-                        ) : (
-                          <span className="font-medium text-slate-800">Normal</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 text-center xl:py-2.5">
-                        <StatePill estado={item.estado} motivo={item.motivo_espera} />
-                      </td>
-                    </tr>
-                  </Fragment>
+                  <tr
+                    key={`${item.numero_orden ?? item.n}-${item.cliente}-${item.fecha}`}
+                    className="border-t border-slate-100 leading-tight even:bg-blue-50/60 text-[clamp(0.78rem,1.25vw,1.5rem)]"
+                  >
+                    <td className="whitespace-nowrap px-4 py-1.5 font-bold tabular-nums text-slate-900 xl:py-2">
+                      {formatOrderBadge(item)}
+                    </td>
+                    <td className="px-2 py-1.5 xl:py-2">
+                      <div className="flex min-w-0 items-center gap-2 xl:gap-2.5">
+                        <ModalityIcon atencion={item.atencion} />
+                        <span className="truncate font-medium text-slate-800">
+                          {cleanClientName(item.cliente)}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="truncate px-2 py-1.5 font-medium text-slate-800 xl:py-2">
+                      {serviceLabel}
+                    </td>
+                    <td className="px-2 py-1.5 text-center xl:py-2">
+                      {tech ? (
+                        <span className="font-extrabold text-slate-900">{tech}</span>
+                      ) : (
+                        <span className={`${PILL_BASE} bg-purple-100 text-purple-700`}>
+                          <UserX className="h-[1em] w-[1em] shrink-0" aria-hidden />
+                          Sin asignar
+                        </span>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-center font-medium tabular-nums text-slate-800 xl:py-2">
+                      {time ? (
+                        time
+                      ) : (
+                        <span className={`${PILL_BASE} bg-amber-100 text-amber-800`}>
+                          <Clock className="h-[1em] w-[1em] shrink-0" aria-hidden />
+                          Por confirmar
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-2 py-1.5 text-center xl:py-2">
+                      {item.prioridad === 'urgente' ? (
+                        <span className={`${PILL_BASE} bg-red-100 text-red-600`}>
+                          <AlertTriangle className="h-[1em] w-[1em] shrink-0" aria-hidden />
+                          Urgente
+                        </span>
+                      ) : (
+                        <span className="font-medium text-slate-700">Normal</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-1.5 text-center xl:py-2">
+                      <StatePill estado={item.estado} motivo={item.motivo_espera} />
+                    </td>
+                  </tr>
                 );
               })}
             </tbody>
@@ -236,19 +315,19 @@ export function ServicesSlideV2({
         )}
       </div>
 
-      {/* Footer: leyenda · datos de ejemplo · urgente · conteo */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-2 pt-2.5 font-medium text-slate-700 text-[clamp(0.75rem,1.2vw,1.45rem)] xl:pt-3">
+      {/* Footer: leyenda · datos de ejemplo · urgente · paginación y conteo */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-2 pt-2 font-medium text-slate-700 text-[clamp(0.74rem,1.1vw,1.35rem)] xl:pt-2.5">
         <div className="flex flex-wrap items-center gap-3 xl:gap-4">
           <span className="inline-flex items-center gap-1.5">
-            <MapPin className="h-4 w-4 text-slate-600 xl:h-6 xl:w-6" /> Visita
+            <MapPin className="h-4 w-4 text-slate-600 xl:h-5 xl:w-5" /> Visita
           </span>
           <span className="text-slate-300">|</span>
           <span className="inline-flex items-center gap-1.5">
-            <Monitor className="h-4 w-4 text-slate-600 xl:h-6 xl:w-6" /> Remoto
+            <Monitor className="h-4 w-4 text-slate-600 xl:h-5 xl:w-5" /> Remoto
           </span>
           <span className="text-slate-300">|</span>
           <span className="inline-flex items-center gap-1.5">
-            <Wrench className="h-4 w-4 text-slate-600 xl:h-6 xl:w-6" /> Taller
+            <Wrench className="h-4 w-4 text-slate-600 xl:h-5 xl:w-5" /> Taller
           </span>
         </div>
 
@@ -257,9 +336,36 @@ export function ServicesSlideV2({
         <div className="flex flex-wrap items-center gap-3 xl:gap-4">
           <span className="italic text-red-600">Urgente = máquina parada</span>
           <span className="text-slate-300">|</span>
+          {totalPages > 1 && (
+            <div className="inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPageIndex(safePageIndex - 1)}
+                disabled={safePageIndex <= 0}
+                aria-label="Página anterior"
+                className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white p-1 text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="font-bold tabular-nums text-slate-900">
+                Página {currentPage}/{totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPageIndex(safePageIndex + 1)}
+                disabled={safePageIndex >= totalPages - 1}
+                aria-label="Página siguiente"
+                className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white p-1 text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              <span className="text-slate-300">·</span>
+            </div>
+          )}
           <span className="tabular-nums text-slate-900">
-            {totalPages > 1 && `Página ${currentPage}/${totalPages} · `}
-            {shownUpTo} de {ordered.length} servicios{onlyToday ? ' de hoy' : ''}
+            {totalPages > 1
+              ? `${rangeStart}–${rangeEnd} de ${totalToday} servicios de hoy`
+              : `${totalToday} de ${totalToday} servicios de hoy`}
           </span>
         </div>
       </div>

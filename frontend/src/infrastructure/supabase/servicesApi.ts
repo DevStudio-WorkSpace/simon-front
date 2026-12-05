@@ -80,7 +80,7 @@ interface ServiceRow {
   machine_model: string;
   state: ServiceState;
   wait_reason: string | null;
-  service_date: string;
+  service_date: string | null;
   closed: boolean;
   cancelled: boolean;
 }
@@ -98,7 +98,7 @@ function toModel(row: ServiceRow): ServiceItem {
     machineModel: row.machine_model,
     state: row.state,
     waitReason: row.wait_reason ?? undefined,
-    serviceDate: row.service_date,
+    serviceDate: row.service_date ?? '',
     closed: row.closed,
     cancelled: row.cancelled,
   };
@@ -117,7 +117,7 @@ function toRow(item: ServiceItem): ServiceRow {
     machine_model: item.machineModel,
     state: item.state,
     wait_reason: item.waitReason ?? null,
-    service_date: item.serviceDate ?? todayKey(),
+    service_date: item.serviceDate === undefined ? todayKey() : item.serviceDate || null,
     closed: item.closed,
     cancelled: item.cancelled,
   };
