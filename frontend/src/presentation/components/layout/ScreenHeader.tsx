@@ -2,6 +2,7 @@
 
 import React, { useLayoutEffect, useMemo, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { CalendarDays } from 'lucide-react';
 import {
   getRotationElapsed,
   selectCurrentView,
@@ -87,7 +88,8 @@ function PlaybackProgress() {
   }, []);
 
   return (
-    <div className="relative h-1 w-full overflow-hidden bg-slate-100 sm:h-1.5">
+    // Línea rosada bajo el encabezado; la parte llena avanza con el tiempo de la vista.
+    <div className="relative h-1 w-full overflow-hidden bg-[#E6007E]/55 sm:h-1.5">
       <div
         ref={barRef}
         className="h-full origin-left scale-x-0 bg-[#E6007E] shadow-[0_0_8px_#E6007E]"
@@ -155,13 +157,14 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, viewTipo }) =
     displayTitle = `Puntualidad mensual · ${monthName} ${mesInfo.anio} (${suffix})`;
   }
 
-  const playbackStatus = paused ? 'En pausa' : 'Reproduciendo';
+  // Solo la hora (HH:mm); la fecha ya va en el título.
+  const currentTime = currentDateTime.split('·').pop()?.trim() ?? '';
 
   return (
-    <header className="relative z-20 w-full border-b border-slate-200 bg-white backdrop-blur-md">
-      <div className="mx-auto flex max-w-[1920px] items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-6">
+    <header className="relative z-20 w-full bg-white">
+      <div className="mx-auto flex max-w-[1920px] items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-6 2xl:py-3">
         {/* Brand section */}
-        <div className="flex shrink-0 items-center gap-2 md:gap-3">
+        <div className="flex shrink-0 items-center gap-3 md:gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/go-service-latam.png"
@@ -170,39 +173,36 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, viewTipo }) =
             height={285}
             className="h-auto w-24 shrink-0 sm:w-28 xl:w-40"
           />
-          <span className="hidden whitespace-nowrap border-l border-slate-200 pl-3 font-bold text-slate-800 lg:inline text-[clamp(0.8rem,1.05vw,1.45rem)]">
+          <span className="hidden whitespace-nowrap border-l-2 border-slate-300 pl-3 font-bold tracking-tight text-slate-900 md:pl-4 lg:inline text-[clamp(0.95rem,1.5vw,2rem)]">
             {areaLabel}
           </span>
         </div>
 
-        {/* Center View Title (Visible on md and larger, never collides with sides) */}
-        <div className="hidden min-w-0 flex-1 px-2 text-center md:block">
-          <h1 className="truncate font-extrabold tracking-tight text-slate-900 text-[clamp(1rem,1.55vw,2.1rem)]">
+        {/* Center View Title, entre separadores verticales */}
+        <div className="hidden min-w-0 flex-1 items-center md:flex">
+          <span className="hidden h-8 w-0.5 shrink-0 bg-slate-300 lg:block xl:h-11" />
+          <h1 className="min-w-0 flex-1 truncate px-2 text-center font-extrabold tracking-tight text-slate-900 text-[clamp(1.1rem,2.1vw,2.75rem)]">
             {displayTitle}
           </h1>
+          <span className="h-8 w-0.5 shrink-0 bg-slate-300 xl:h-11" />
         </div>
 
-        {/* Right Status & Meta (never wraps) */}
-        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap sm:gap-3 md:gap-4">
-          <span
-            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 font-bold text-[clamp(0.72rem,0.95vw,1.25rem)] ${
-              paused ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'
-            }`}
-          >
-            <span
-              className={`h-2 w-2 shrink-0 rounded-full xl:h-2.5 xl:w-2.5 ${
-                paused ? 'bg-amber-500' : 'bg-emerald-500'
-              }`}
-            />
-            {playbackStatus}
+        {/* Right: hora y número de vista (never wraps) */}
+        <div className="flex shrink-0 items-center gap-2.5 whitespace-nowrap sm:gap-3 md:gap-4">
+          {paused && (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 font-bold text-amber-900 text-[clamp(0.72rem,0.95vw,1.25rem)]">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500 xl:h-2.5 xl:w-2.5" />
+              En pausa
+            </span>
+          )}
+
+          <span className="inline-flex items-center gap-2 font-bold tabular-nums text-slate-900 text-[clamp(0.95rem,1.5vw,2rem)]">
+            <CalendarDays className="h-[1.1em] w-[1.1em] shrink-0 text-[#E6007E]" aria-hidden />
+            {currentTime}
           </span>
 
-          <span className="shrink-0 whitespace-nowrap border-l border-slate-200 pl-2.5 font-black tabular-nums text-slate-900 sm:pl-3 text-[clamp(0.95rem,1.45vw,1.9rem)]">
+          <span className="rounded-lg bg-slate-100 px-2.5 py-0.5 font-bold tabular-nums text-slate-800 text-[clamp(0.85rem,1.2vw,1.6rem)]">
             {currentSlide}/{totalSlides}
-          </span>
-
-          <span className="hidden shrink-0 whitespace-nowrap border-l border-slate-200 pl-2.5 font-bold tabular-nums text-slate-700 sm:inline sm:pl-3 text-[clamp(0.72rem,1vw,1.3rem)]">
-            {currentDateTime}
           </span>
         </div>
       </div>

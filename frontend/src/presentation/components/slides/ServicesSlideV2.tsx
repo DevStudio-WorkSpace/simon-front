@@ -63,15 +63,15 @@ function KpiCard({
 }) {
   return (
     <div
-      className={`flex items-center justify-center gap-3 rounded-xl px-4 py-2.5 xl:gap-4 xl:py-4 ${cardClass}`}
+      className={`flex items-center justify-center gap-3 rounded-2xl border px-4 py-2 shadow-sm xl:gap-5 2xl:py-4 ${cardClass}`}
     >
       <span
-        className={`font-black leading-none tabular-nums text-[clamp(2rem,4vw,5rem)] ${valueClass}`}
+        className={`font-extrabold leading-none tabular-nums text-[clamp(2.25rem,4.2vw,5.25rem)] ${valueClass}`}
       >
         {value}
       </span>
       <span
-        className={`font-extrabold leading-tight tracking-tight text-[clamp(0.95rem,1.7vw,2.1rem)] ${labelClass}`}
+        className={`font-bold leading-tight tracking-tight text-[clamp(1rem,1.75vw,2.25rem)] ${labelClass}`}
       >
         {label}
       </span>
@@ -113,28 +113,28 @@ export function ServicesSlideV2({
         <KpiCard
           value={indicadores.servicios_hoy}
           label={plural(indicadores.servicios_hoy, 'servicio hoy', 'servicios hoy')}
-          cardClass="bg-gradient-to-br from-slate-100 to-blue-50"
-          valueClass="text-slate-900"
+          cardClass="border-slate-200/80 bg-gradient-to-br from-slate-100 to-blue-50"
+          valueClass="text-slate-950"
           labelClass="text-slate-900"
         />
         <KpiCard
           value={indicadores.urgentes}
           label={plural(indicadores.urgentes, 'urgente', 'urgentes')}
-          cardClass="bg-gradient-to-br from-red-100/80 to-rose-50"
+          cardClass="border-red-100 bg-gradient-to-br from-red-100/80 to-rose-50"
           valueClass="text-red-600"
           labelClass="text-red-600"
         />
         <KpiCard
           value={indicadores.atendiendo}
           label="en atención"
-          cardClass="bg-gradient-to-br from-blue-100/80 to-sky-50"
+          cardClass="border-blue-100 bg-gradient-to-br from-blue-100/80 to-sky-50"
           valueClass="text-blue-700"
           labelClass="text-blue-700"
         />
         <KpiCard
           value={indicadores.sin_tecnico}
           label="sin técnico"
-          cardClass="bg-gradient-to-br from-purple-100/80 to-fuchsia-50"
+          cardClass="border-purple-100 bg-gradient-to-br from-purple-100/80 to-fuchsia-50"
           valueClass="text-purple-700"
           labelClass="text-purple-700"
         />

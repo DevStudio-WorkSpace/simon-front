@@ -147,54 +147,64 @@ export default function AdminPage() {
   const navItems: {
     id: typeof activeTab;
     label: string;
+    /** Nombre que se muestra en el menú: la pantalla de la TV a la que corresponde. */
+    tv: string;
     description: string;
     icon: React.ComponentType<{ className?: string }>;
   }[] = [
     {
       id: 'control',
       label: 'Control de TV',
+      tv: 'Todas las vistas',
       description: 'Transmisión, orden, vistas activas y tiempos de rotación',
       icon: Tv,
     },
     {
       id: 'servicios',
       label: 'Servicios de hoy',
+      tv: 'Servicios de hoy',
       description: 'Servicios de hoy y programación técnica con catálogos de RP-TECH',
       icon: ClipboardList,
     },
     {
       id: 'marcaciones',
       label: 'Marcaciones',
+      tv: 'Puntualidad',
       description: 'Carga diaria HH:MM y grilla semanal con check de 3 estados',
       icon: Clock,
     },
     {
       id: 'personal',
       label: 'Personal',
+      tv: 'Puntualidad',
       description: 'Directorio del equipo, códigos de huellero y pendientes por revisar',
       icon: Users,
     },
     {
       id: 'novedades',
       label: 'Novedades',
+      tv: 'Puntualidad',
       description: 'Faltas, permisos, vacaciones, licencias, feriados e ingresos en cliente',
       icon: CalendarOff,
     },
     {
       id: 'importacion',
       label: 'Importar Huellero',
+      tv: 'Puntualidad',
       description: 'Carga masiva de marcaciones CSV sin duplicados',
       icon: FileSpreadsheet,
     },
     {
       id: 'configuracion',
       label: 'Configuración',
+      tv: 'Servicios y Puntualidad',
       description: 'Horarios, tolerancia, fuente de servicios, meta y pausa',
       icon: Settings,
     },
     {
       id: 'vistas',
       label: 'Vistas de prueba',
+      tv: 'Vistas de prueba',
       description: 'Enlaces para revisar cada vista sin tocar la TV',
       icon: Code,
     },
@@ -323,7 +333,7 @@ export default function AdminPage() {
                 key={item.id}
                 type="button"
                 onClick={() => handleSelectTab(item.id)}
-                title={item.label}
+                title={`${item.tv} — ${item.label}`}
                 className={`w-full flex items-center ${
                   sidebarCollapsed ? 'lg:justify-center lg:px-0 px-2.5' : 'px-2.5'
                 } gap-2.5 py-2 rounded-lg text-[13px] transition-colors text-left ${
@@ -334,7 +344,7 @@ export default function AdminPage() {
               >
                 <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#E6007E]' : ''}`} />
                 <span className={`truncate ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
-                  {item.label}
+                  {item.tv}
                 </span>
               </button>
             );
