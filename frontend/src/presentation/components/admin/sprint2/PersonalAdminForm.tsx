@@ -381,7 +381,30 @@ export function PersonalAdminForm({ onNotify }: { onNotify: (msg: string) => voi
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex items-center justify-between gap-2 pt-2">
+              {dataset.personas.some((p) => p.id === editing.id) ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const persona = editing;
+                    if (
+                      window.confirm(
+                        `¿Borrar a ${persona.nombre_mostrar}? Se borran también sus marcaciones y novedades. No se puede deshacer.`,
+                      )
+                    ) {
+                      deletePersona(persona.id);
+                      setEditing(null);
+                      onNotify(`Personal borrado: ${persona.nombre_mostrar}`);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Borrar
+                </button>
+              ) : (
+                <span />
+              )}
+              <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => setEditing(null)}
@@ -395,6 +418,7 @@ export function PersonalAdminForm({ onNotify }: { onNotify: (msg: string) => voi
               >
                 Guardar ficha
               </button>
+              </div>
             </div>
           </form>
         )}

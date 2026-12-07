@@ -26,6 +26,7 @@ import {
   runImportacionMarcaciones,
 } from '../../infrastructure/mocks/sprint2/attendanceEngine';
 import { buildInitialSprint2Dataset } from '../../infrastructure/mocks/sprint2/fixtures';
+import { loadSimonDataset, saveSimonDataset } from '../../infrastructure/supabase/simonApi';
 
 export const SIMON_S2_STORAGE_KEY = 'simon-s2-dataset-v1';
 
@@ -152,6 +153,10 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
   const commit = (next: SimonModuleDataset) => {
     persistDataset(next);
     set({ dataset: next, lastUpdatedAt: new Date().toISOString() });
+    // Supabase es la fuente compartida entre admin y TV; la copia local solo sirve de respaldo.
+    saveSimonDataset(next).catch((err: unknown) => {
+      console.warn('[simon] no se pudo guardar en Supabase', err);
+    });
   };
 
   return {
@@ -169,6 +174,17 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
         persistDataset(fresh);
         set({ dataset: fresh, hydrated: true, lastUpdatedAt: new Date().toISOString() });
       }
+
+      // Si Supabase ya tiene el módulo cargado, esa versión manda sobre la copia local.
+      loadSimonDataset()
+        .then((remote) => {
+          if (!remote) return;
+          persistDataset(remote);
+          set({ dataset: remote, lastUpdatedAt: new Date().toISOString() });
+        })
+        .catch((err: unknown) => {
+          console.warn('[simon] no se pudo leer Supabase, se usa la copia local', err);
+        });
     },
 
     resetDataset: () => {
