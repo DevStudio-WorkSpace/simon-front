@@ -2,17 +2,26 @@
 
 import React, { useState } from 'react';
 import {
-  Check,
+  ArrowRight,
   CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   ClipboardList,
   Clock,
+  Eye,
+  EyeOff,
   PauseCircle,
   Pencil,
   PlayCircle,
   Plus,
+  Save,
   Trash2,
+  User,
   X,
 } from 'lucide-react';
+import { AdminFormModal } from './AdminFormModal';
 import type {
   ActivityLogAction,
   ActivityLogEntry,
@@ -29,11 +38,14 @@ interface ActivitiesEditorProps {
   onNotify: (message: string) => void;
 }
 
+const ADMIN_PAGE_SIZE = 12;
+
 const STATE_META: Record<ActivityState, { label: string; badge: string }> = {
+  iniciado: { label: 'Iniciado', badge: 'bg-sky-50 text-sky-700 border-sky-200' },
   asignada: { label: 'Asignada', badge: 'bg-slate-100 text-slate-600 border-slate-200' },
   en_curso: { label: 'En curso', badge: 'bg-blue-50 text-blue-700 border-blue-200' },
   pausada_por_servicio: {
-    label: 'Pausada por servicio',
+    label: 'Pausado por servicio',
     badge: 'bg-amber-50 text-amber-800 border-amber-200',
   },
   bloqueada: { label: 'Bloqueada', badge: 'bg-red-50 text-red-700 border-red-200' },
@@ -41,6 +53,7 @@ const STATE_META: Record<ActivityState, { label: string; badge: string }> = {
     label: 'Lista para revisión',
     badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   },
+  cancelado: { label: 'Cancelado', badge: 'bg-red-50 text-red-700 border-red-200' },
   validada: { label: 'Validada', badge: 'bg-slate-100 text-slate-500 border-slate-200' },
 };
 
@@ -54,13 +67,12 @@ const ACTION_LABELS: Record<ActivityLogAction, string> = {
   validacion: 'Validación',
 };
 
-const ALL_STATES: ActivityState[] = [
-  'asignada',
+const SELECT_STATES: ActivityState[] = [
+  'iniciado',
   'en_curso',
   'pausada_por_servicio',
-  'bloqueada',
   'lista_para_revision',
-  'validada',
+  'cancelado',
 ];
 
 function stateToLogAction(state: ActivityState): ActivityLogAction {
@@ -95,10 +107,15 @@ export function ActivitiesEditor({ onNotify }: ActivitiesEditorProps) {
     recalculateActivities(readStoredActivities() ?? storeActivities ?? mockActivities),
   );
 
-  const [newTech, setNewTech] = useState('');
-  const [newTitle, setNewTitle] = useState('');
-  const [newNextStep, setNewNextStep] = useState('');
-  const [editing, setEditing] = useState<InternalActivityItem | null>(null);
+  const [page, setPage] = useState(0);
+  const [showLog, setShowLog] = useState(false);
+  const [draft, setDraft] = useState<{
+    id?: string;
+    technicianName: string;
+    activityTitle: string;
+    state: ActivityState;
+    nextStep: string;
+  } | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -121,78 +138,78 @@ export function ActivitiesEditor({ onNotify }: ActivitiesEditorProps) {
     onNotify(notice);
   };
 
-  const handleAdd = (e: React.FormEvent) => {
-    e.preventDefault();
-    const tech = newTech.trim();
-    const title = newTitle.trim();
-    const nextStep = newNextStep.trim() || 'Iniciar actividad.';
-    if (!tech || !title) {
-      setError('Completá técnico y actividad antes de agregar.');
-      return;
-    }
-
-    const id = `act-${Date.now()}`;
-    const created: InternalActivityItem = {
-      id,
-      technicianName: tech,
-      activityTitle: title,
-      state: 'en_curso',
-      nextStep,
-    };
-    const log: ActivityLogEntry = {
-      id: `log-${Date.now()}`,
-      activityId: id,
-      authorName: tech,
-      action: 'inicio',
-      whatDidYouDo: `Inicia "${title}".`,
-      pending: nextStep,
-      nextStep,
-      createdAt: new Date().toISOString(),
-    };
-
-    commit(
-      [created, ...activitiesData.activities],
-      log,
-      'Actividad agregada y registrada en bitácora',
-    );
-    setNewTech('');
-    setNewTitle('');
-    setNewNextStep('');
+  const startNew = () => {
     setError(null);
+    setConfirmDeleteId(null);
+    setDraft({
+      technicianName: '',
+      activityTitle: '',
+      state: 'iniciado',
+      nextStep: '',
+    });
   };
 
-  const handleConfirmEdit = () => {
-    if (!editing) return;
-    const tech = editing.technicianName.trim();
-    const title = editing.activityTitle.trim();
-    const nextStep = editing.nextStep.trim();
+  const handleSaveDraft = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!draft) return;
+    const tech = draft.technicianName.trim();
+    const title = draft.activityTitle.trim();
+    const nextStep = draft.nextStep.trim() || 'Iniciar actividad.';
     if (!tech || !title) {
-      setError('Técnico y actividad son obligatorios.');
+      setError('Completá técnico y actividad interna antes de guardar.');
       return;
     }
 
-    const updatedItem: InternalActivityItem = {
-      ...editing,
-      technicianName: tech,
-      activityTitle: title,
-      nextStep: nextStep || '—',
-    };
-    const nextList = activitiesData.activities.map((item) =>
-      item.id === editing.id ? updatedItem : item,
-    );
-    const log: ActivityLogEntry = {
-      id: `log-${Date.now()}`,
-      activityId: editing.id,
-      authorName,
-      action: stateToLogAction(updatedItem.state),
-      whatDidYouDo: `Actualizó "${title}" a ${STATE_META[updatedItem.state].label}.`,
-      pending: updatedItem.nextStep,
-      nextStep: updatedItem.nextStep,
-      createdAt: new Date().toISOString(),
-    };
+    if (draft.id) {
+      const updatedItem: InternalActivityItem = {
+        id: draft.id,
+        technicianName: tech,
+        activityTitle: title,
+        state: draft.state,
+        nextStep,
+      };
+      const nextList = activitiesData.activities.map((item) =>
+        item.id === draft.id ? updatedItem : item,
+      );
+      const log: ActivityLogEntry = {
+        id: `log-${Date.now()}`,
+        activityId: draft.id,
+        authorName,
+        action: stateToLogAction(updatedItem.state),
+        whatDidYouDo: `Actualizó "${title}" a ${STATE_META[updatedItem.state].label}.`,
+        pending: updatedItem.nextStep,
+        nextStep: updatedItem.nextStep,
+        createdAt: new Date().toISOString(),
+      };
+      commit(nextList, log, 'Actividad actualizada en la TV y bitácora');
+    } else {
+      const id = `act-${Date.now()}`;
+      const created: InternalActivityItem = {
+        id,
+        technicianName: tech,
+        activityTitle: title,
+        state: draft.state,
+        nextStep,
+      };
+      const log: ActivityLogEntry = {
+        id: `log-${Date.now()}`,
+        activityId: id,
+        authorName: tech,
+        action: stateToLogAction(draft.state),
+        whatDidYouDo: `Agregó "${title}" (${STATE_META[draft.state].label}).`,
+        pending: nextStep,
+        nextStep,
+        createdAt: new Date().toISOString(),
+      };
+      commit(
+        [created, ...activitiesData.activities],
+        log,
+        'Actividad agregada y registrada en bitácora',
+      );
+      setPage(0);
+    }
 
-    commit(nextList, log, 'Actividad actualizada en la TV y bitácora');
-    setEditing(null);
+    setDraft(null);
     setError(null);
   };
 
@@ -220,6 +237,10 @@ export function ActivitiesEditor({ onNotify }: ActivitiesEditorProps) {
   };
 
   const titleById = new Map(activitiesData.activities.map((item) => [item.id, item.activityTitle]));
+  const totalPages = Math.max(1, Math.ceil(activitiesData.activities.length / ADMIN_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages - 1);
+  const pageStart = safePage * ADMIN_PAGE_SIZE;
+  const pageItems = activitiesData.activities.slice(pageStart, pageStart + ADMIN_PAGE_SIZE);
 
   return (
     <div className="space-y-4">
@@ -280,67 +301,159 @@ export function ActivitiesEditor({ onNotify }: ActivitiesEditorProps) {
         </div>
       </div>
 
-      {/* Card 1: Tabla editable de actividades internas */}
+      {/* Card 1: Tabla de actividades internas */}
       <div className="glass-panel neumorph-shadow rounded-xl p-5 border border-slate-200 space-y-5">
-        <div className="pb-4 border-b border-slate-100">
-          <h2 className="text-base font-semibold text-slate-900">Actividades internas</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Las actividades no validadas se muestran en la TV. Cada cambio genera un registro en la
-            bitácora inferior.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">Actividades internas</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Las actividades vigentes se muestran en la TV paginadas de a 12. Cada cambio se
+              registra en la bitácora.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={startNew}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#E6007E] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:bg-[#C9006E] active:scale-95"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Nueva actividad</span>
+          </button>
         </div>
 
-        {error && (
-          <p role="alert" className="text-xs font-medium text-red-600">
-            {error}
-          </p>
-        )}
-
-        <form
-          onSubmit={handleAdd}
-          className="px-3.5 py-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-end gap-2.5"
+        {/* Create / Edit Modal */}
+        <AdminFormModal
+          open={Boolean(draft)}
+          maxWidthClass="max-w-2xl"
+          onClose={() => {
+            setDraft(null);
+            setError(null);
+          }}
         >
-          <label className="w-36">
-            <span className="text-[11px] uppercase font-medium text-slate-500">Técnico</span>
-            <input
-              type="text"
-              placeholder="Ej. Billy"
-              value={newTech}
-              onChange={(e) => setNewTech(e.target.value)}
-              className="mt-1 w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-900"
-            />
-          </label>
+          {draft && (
+            <form onSubmit={handleSaveDraft} className="bg-white">
+              <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 bg-gradient-to-r from-[#E6007E]/[0.07] via-fuchsia-50/40 to-white px-5 py-3.5">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#E6007E] text-white shadow-sm">
+                    <ClipboardList className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <h3 className="text-sm font-extrabold text-slate-900">
+                      {draft.id ? 'Editar actividad interna' : 'Nueva actividad interna'}
+                    </h3>
+                    <p className="text-[11px] font-medium text-slate-500">
+                      Por defecto inicia en estado Iniciado
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraft(null);
+                    setError(null);
+                  }}
+                  aria-label="Cerrar formulario"
+                  className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
 
-          <label className="flex-1 min-w-[180px]">
-            <span className="text-[11px] uppercase font-medium text-slate-500">Actividad</span>
-            <input
-              type="text"
-              placeholder="Ej. Completar maletín 2"
-              value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
-              className="mt-1 w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-900"
-            />
-          </label>
+              <div className="space-y-4 p-5">
+                {error && (
+                  <p role="alert" className="text-xs font-semibold text-red-600">
+                    {error}
+                  </p>
+                )}
 
-          <label className="flex-1 min-w-[180px]">
-            <span className="text-[11px] uppercase font-medium text-slate-500">Siguiente paso</span>
-            <input
-              type="text"
-              placeholder="Ej. Verificar stock de puntas"
-              value={newNextStep}
-              onChange={(e) => setNewNextStep(e.target.value)}
-              className="mt-1 w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-900"
-            />
-          </label>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <label className="block">
+                    <span className="mb-1.5 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                      <User className="h-3 w-3 text-[#E6007E]" />
+                      <span>Técnico *</span>
+                    </span>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ej. Billy"
+                      value={draft.technicianName}
+                      onChange={(e) => setDraft({ ...draft, technicianName: e.target.value })}
+                      className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 transition-all placeholder:text-slate-400 focus:border-[#E6007E] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E6007E]/20"
+                    />
+                  </label>
 
-          <button
-            type="submit"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E6007E] hover:bg-[#C9006E] text-white font-semibold text-xs transition-all active:scale-95"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Agregar</span>
-          </button>
-        </form>
+                  <label className="block">
+                    <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                      Estado
+                    </span>
+                    <select
+                      value={draft.state}
+                      onChange={(e) =>
+                        setDraft({ ...draft, state: e.target.value as ActivityState })
+                      }
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 focus:border-[#E6007E] focus:outline-none focus:ring-2 focus:ring-[#E6007E]/20"
+                    >
+                      {SELECT_STATES.map((state) => (
+                        <option key={state} value={state}>
+                          {STATE_META[state].label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                <label className="block">
+                  <span className="mb-1.5 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                    <ClipboardList className="h-3 w-3 text-[#E6007E]" />
+                    <span>Actividad interna *</span>
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ej. Completar maletín 2"
+                    value={draft.activityTitle}
+                    onChange={(e) => setDraft({ ...draft, activityTitle: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 transition-all placeholder:text-slate-400 focus:border-[#E6007E] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E6007E]/20"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="mb-1.5 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                    <ArrowRight className="h-3 w-3 text-[#E6007E]" />
+                    <span>Siguiente paso</span>
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="Ej. Verificar stock de puntas"
+                    value={draft.nextStep}
+                    onChange={(e) => setDraft({ ...draft, nextStep: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 transition-all placeholder:text-slate-400 focus:border-[#E6007E] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E6007E]/20"
+                  />
+                </label>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 border-t border-slate-200/80 bg-slate-50/80 px-5 py-3.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraft(null);
+                    setError(null);
+                  }}
+                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#E6007E] px-5 py-2 text-xs font-bold text-white shadow-sm transition-all hover:bg-[#C9006E] active:scale-95"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  <span>{draft.id ? 'Guardar cambios' : 'Agregar actividad'}</span>
+                </button>
+              </div>
+            </form>
+          )}
+        </AdminFormModal>
 
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
           <table className="w-full text-sm">
@@ -354,10 +467,9 @@ export function ActivitiesEditor({ onNotify }: ActivitiesEditorProps) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200/80">
-              {activitiesData.activities.map((item) => {
-                const isEditing = editing?.id === item.id;
+              {pageItems.map((item) => {
                 const isConfirmingDelete = confirmDeleteId === item.id;
-                const meta = STATE_META[item.state];
+                const meta = STATE_META[item.state] ?? STATE_META.iniciado;
 
                 return (
                   <tr
@@ -367,102 +479,27 @@ export function ActivitiesEditor({ onNotify }: ActivitiesEditorProps) {
                     }`}
                   >
                     <td className="px-3.5 py-2.5 whitespace-nowrap">
-                      {isEditing ? (
-                        <input
-                          type="text"
-                          aria-label="Editar técnico"
-                          value={editing.technicianName}
-                          onChange={(e) =>
-                            setEditing({ ...editing, technicianName: e.target.value })
-                          }
-                          className="w-28 px-2 py-1 rounded-lg border border-[#E6007E] bg-white text-sm font-medium"
-                        />
-                      ) : (
-                        <span className="font-medium text-slate-900">{item.technicianName}</span>
-                      )}
+                      <span className="font-medium text-slate-900">{item.technicianName}</span>
                     </td>
 
                     <td className="px-3.5 py-2.5">
-                      {isEditing ? (
-                        <input
-                          type="text"
-                          aria-label="Editar actividad"
-                          value={editing.activityTitle}
-                          onChange={(e) =>
-                            setEditing({ ...editing, activityTitle: e.target.value })
-                          }
-                          className="w-full min-w-[160px] px-2 py-1 rounded-lg border border-[#E6007E] bg-white text-sm"
-                        />
-                      ) : (
-                        <span className="text-slate-800">{item.activityTitle}</span>
-                      )}
+                      <span className="text-slate-800">{item.activityTitle}</span>
                     </td>
 
                     <td className="px-3.5 py-2.5 whitespace-nowrap">
-                      {isEditing ? (
-                        <select
-                          aria-label="Editar estado"
-                          value={editing.state}
-                          onChange={(e) =>
-                            setEditing({ ...editing, state: e.target.value as ActivityState })
-                          }
-                          className="px-2 py-1 rounded-lg border border-[#E6007E] bg-white text-xs font-medium"
-                        >
-                          {ALL_STATES.map((state) => (
-                            <option key={state} value={state}>
-                              {STATE_META[state].label}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${meta.badge}`}
-                        >
-                          {meta.label}
-                        </span>
-                      )}
+                      <span
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${meta.badge}`}
+                      >
+                        {meta.label}
+                      </span>
                     </td>
 
                     <td className="px-3.5 py-2.5">
-                      {isEditing ? (
-                        <input
-                          type="text"
-                          aria-label="Editar siguiente paso"
-                          value={editing.nextStep}
-                          onChange={(e) => setEditing({ ...editing, nextStep: e.target.value })}
-                          className="w-full min-w-[160px] px-2 py-1 rounded-lg border border-[#E6007E] bg-white text-sm"
-                        />
-                      ) : (
-                        <span className="text-xs sm:text-sm text-slate-600">{item.nextStep}</span>
-                      )}
+                      <span className="text-xs sm:text-sm text-slate-600">{item.nextStep}</span>
                     </td>
 
                     <td className="px-3.5 py-2.5 text-right whitespace-nowrap">
-                      {isEditing ? (
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={handleConfirmEdit}
-                            title="Confirmar"
-                            aria-label="Confirmar edición"
-                            className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white"
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditing(null);
-                              setError(null);
-                            }}
-                            title="Cancelar"
-                            aria-label="Cancelar edición"
-                            className="p-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      ) : isConfirmingDelete ? (
+                      {isConfirmingDelete ? (
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
@@ -497,7 +534,7 @@ export function ActivitiesEditor({ onNotify }: ActivitiesEditorProps) {
                             onClick={() => {
                               setConfirmDeleteId(null);
                               setError(null);
-                              setEditing({ ...item });
+                              setDraft({ ...item });
                             }}
                             title="Editar"
                             aria-label={`Editar ${item.activityTitle}`}
@@ -508,7 +545,7 @@ export function ActivitiesEditor({ onNotify }: ActivitiesEditorProps) {
                           <button
                             type="button"
                             onClick={() => {
-                              setEditing(null);
+                              setDraft(null);
                               setConfirmDeleteId(item.id);
                             }}
                             title="Eliminar"
@@ -532,59 +569,118 @@ export function ActivitiesEditor({ onNotify }: ActivitiesEditorProps) {
             </p>
           )}
         </div>
+
+        {/* Pagination bar (12 per page) */}
+        {activitiesData.activities.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-600">
+            <span className="tabular-nums">
+              Mostrando {pageStart + 1}–{pageStart + pageItems.length} de{' '}
+              {activitiesData.activities.length} actividades
+            </span>
+            {totalPages > 1 && (
+              <div className="inline-flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.max(0, p - 1))}
+                  disabled={safePage <= 0}
+                  aria-label="Página anterior"
+                  className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white p-1 text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <span className="font-bold tabular-nums text-slate-900">
+                  Página {safePage + 1}/{totalPages}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+                  disabled={safePage >= totalPages - 1}
+                  aria-label="Página siguiente"
+                  className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white p-1 text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Card 2: Bitácora de trazabilidad */}
+      {/* Card 2: Bitácora de trazabilidad (oculta/visible con botón) */}
       <div className="glass-panel neumorph-shadow rounded-xl p-5 border border-slate-200 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-          <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-            <Clock className="w-4 h-4 text-[#E6007E]" />
-            <span>Bitácora de trazabilidad</span>
-          </h2>
-          <span className="text-xs font-mono text-slate-500">
-            {activitiesData.activityLog.length} registros
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
+              <Clock className="w-4 h-4 text-[#E6007E]" />
+              <span>Bitácora de trazabilidad</span>
+            </h2>
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-mono font-semibold text-slate-600">
+              {activitiesData.activityLog.length} registros
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowLog((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100"
+          >
+            {showLog ? (
+              <>
+                <EyeOff className="h-3.5 w-3.5 text-slate-500" />
+                <span>Ocultar bitácora</span>
+                <ChevronUp className="h-3.5 w-3.5 text-slate-400" />
+              </>
+            ) : (
+              <>
+                <Eye className="h-3.5 w-3.5 text-[#E6007E]" />
+                <span>Mostrar bitácora</span>
+                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+              </>
+            )}
+          </button>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50/90 border-b border-slate-200">
-              <tr className="text-left text-[11px] uppercase tracking-wide font-medium text-slate-500">
-                <th className="px-3.5 py-2.5 w-20">Hora</th>
-                <th className="px-3.5 py-2.5 w-32">Autor</th>
-                <th className="px-3.5 py-2.5 w-28">Acción</th>
-                <th className="px-3.5 py-2.5">Detalle</th>
-                <th className="px-3.5 py-2.5">Siguiente paso</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200/80">
-              {activitiesData.activityLog.map((log) => (
-                <tr key={log.id} className="hover:bg-slate-50/70 transition-colors align-middle">
-                  <td className="px-3.5 py-2.5 font-mono text-xs text-slate-400 whitespace-nowrap">
-                    {formatLogTime(log.createdAt)}
-                  </td>
-                  <td className="px-3.5 py-2.5 font-medium text-slate-900 whitespace-nowrap">
-                    {log.authorName}
-                  </td>
-                  <td className="px-3.5 py-2.5 whitespace-nowrap">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
-                      {ACTION_LABELS[log.action] ?? log.action}
-                    </span>
-                  </td>
-                  <td className="px-3.5 py-2.5 text-slate-700">
-                    {log.whatDidYouDo}
-                    {titleById.get(log.activityId) && (
-                      <span className="block text-[11px] text-slate-400">
-                        {titleById.get(log.activityId)}
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-3.5 py-2.5 text-xs text-slate-500">{log.nextStep}</td>
+        {showLog && (
+          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50/90 border-b border-slate-200">
+                <tr className="text-left text-[11px] uppercase tracking-wide font-medium text-slate-500">
+                  <th className="px-3.5 py-2.5 w-20">Hora</th>
+                  <th className="px-3.5 py-2.5 w-32">Autor</th>
+                  <th className="px-3.5 py-2.5 w-28">Acción</th>
+                  <th className="px-3.5 py-2.5">Detalle</th>
+                  <th className="px-3.5 py-2.5">Siguiente paso</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-200/80">
+                {activitiesData.activityLog.map((log) => (
+                  <tr key={log.id} className="hover:bg-slate-50/70 transition-colors align-middle">
+                    <td className="px-3.5 py-2.5 font-mono text-xs text-slate-400 whitespace-nowrap">
+                      {formatLogTime(log.createdAt)}
+                    </td>
+                    <td className="px-3.5 py-2.5 font-medium text-slate-900 whitespace-nowrap">
+                      {log.authorName}
+                    </td>
+                    <td className="px-3.5 py-2.5 whitespace-nowrap">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
+                        {ACTION_LABELS[log.action] ?? log.action}
+                      </span>
+                    </td>
+                    <td className="px-3.5 py-2.5 text-slate-700">
+                      {log.whatDidYouDo}
+                      {titleById.get(log.activityId) && (
+                        <span className="block text-[11px] text-slate-400">
+                          {titleById.get(log.activityId)}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3.5 py-2.5 text-xs text-slate-500">{log.nextStep}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

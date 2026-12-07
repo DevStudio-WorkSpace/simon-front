@@ -8,11 +8,13 @@ import { useAuthStore } from '../../application/store/authStore';
 import { AdminLogin } from '../../presentation/components/admin/AdminLogin';
 import { MusicControl } from '../../presentation/components/admin/MusicControl';
 import { ServicesEditor } from '../../presentation/components/admin/ServicesEditor';
+import { GoalEditor } from '../../presentation/components/admin/GoalEditor';
+import { AnnouncementsEditor } from '../../presentation/components/admin/AnnouncementsEditor';
+import { ActivitiesEditor } from '../../presentation/components/admin/ActivitiesEditor';
 import { VistasPruebaPanel } from '../../presentation/components/admin/VistasPruebaPanel';
 import { isSupabaseConfigured } from '../../infrastructure/supabase/client';
 import { MarcacionesAdminForm } from '../../presentation/components/admin/sprint2/MarcacionesAdminForm';
 import { PersonalAdminForm } from '../../presentation/components/admin/sprint2/PersonalAdminForm';
-import { NovedadesAdminForm } from '../../presentation/components/admin/sprint2/NovedadesAdminForm';
 import { ImportacionHuelleroForm } from '../../presentation/components/admin/sprint2/ImportacionHuelleroForm';
 import { ServiciosManualesAdminForm } from '../../presentation/components/admin/sprint2/ServiciosManualesAdminForm';
 import { ConfiguracionAdminForm } from '../../presentation/components/admin/sprint2/ConfiguracionAdminForm';
@@ -41,10 +43,12 @@ import {
   Menu,
   X,
   Users,
-  CalendarOff,
   FileSpreadsheet,
   Settings,
   Code,
+  Target,
+  Megaphone,
+  ListTodo,
 } from 'lucide-react';
 
 export default function AdminPage() {
@@ -78,9 +82,11 @@ export default function AdminPage() {
     | 'control'
     | 'marcaciones'
     | 'personal'
-    | 'novedades'
     | 'importacion'
     | 'servicios'
+    | 'meta'
+    | 'anuncios'
+    | 'actividades'
     | 'configuracion'
     | 'vistas'
   >('control');
@@ -182,18 +188,32 @@ export default function AdminPage() {
       icon: Users,
     },
     {
-      id: 'novedades',
-      label: 'Novedades',
-      tv: 'Novedades',
-      description: 'Faltas, permisos, vacaciones, licencias, feriados e ingresos en cliente',
-      icon: CalendarOff,
-    },
-    {
       id: 'importacion',
       label: 'Huellero',
       tv: 'Huellero',
       description: 'Carga masiva de marcaciones CSV sin duplicados',
       icon: FileSpreadsheet,
+    },
+    {
+      id: 'meta',
+      label: 'Meta del mes',
+      tv: 'Meta del mes',
+      description: 'Metas mensuales, avance, estados, días restantes e imagen opcional',
+      icon: Target,
+    },
+    {
+      id: 'anuncios',
+      label: 'Anuncio de hoy',
+      tv: 'Anuncio de hoy',
+      description: 'Crear, editar, ocultar o mostrar anuncios en la pantalla principal',
+      icon: Megaphone,
+    },
+    {
+      id: 'actividades',
+      label: 'Actividades Internas',
+      tv: 'Actividades Internas',
+      description: 'Seguimiento paginado de actividades internas del equipo técnico',
+      icon: ListTodo,
     },
     {
       id: 'vistas',
@@ -918,15 +938,6 @@ export default function AdminPage() {
             />
           )}
 
-          {activeTab === 'novedades' && (
-            <NovedadesAdminForm
-              onNotify={(message) => {
-                setNotification(message);
-                setTimeout(() => setNotification(null), 3000);
-              }}
-            />
-          )}
-
           {activeTab === 'importacion' && (
             <ImportacionHuelleroForm
               onNotify={(message) => {
@@ -952,6 +963,33 @@ export default function AdminPage() {
                 }}
               />
             ))}
+
+          {activeTab === 'meta' && (
+            <GoalEditor
+              onNotify={(message) => {
+                setNotification(message);
+                setTimeout(() => setNotification(null), 3000);
+              }}
+            />
+          )}
+
+          {activeTab === 'anuncios' && (
+            <AnnouncementsEditor
+              onNotify={(message) => {
+                setNotification(message);
+                setTimeout(() => setNotification(null), 3000);
+              }}
+            />
+          )}
+
+          {activeTab === 'actividades' && (
+            <ActivitiesEditor
+              onNotify={(message) => {
+                setNotification(message);
+                setTimeout(() => setNotification(null), 3000);
+              }}
+            />
+          )}
 
           {activeTab === 'vistas' && <VistasPruebaPanel />}
 

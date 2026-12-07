@@ -1,7 +1,30 @@
-import { useMemo } from 'react';
-import { useShallow } from 'zustand/react/shallow';
-import { useScreenPlayerStore } from '../../../application/store/screenPlayerStore';
+'use client';
+
+import React, { useMemo } from 'react';
+import { Calendar, Megaphone } from 'lucide-react';
 import type { AnnouncementData } from '../../../domain/models';
+import { limaTodayKey } from '../../../infrastructure/mocks/sprint2/attendanceEngine';
+
+const MONTHS_SHORT = [
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
+];
+
+function formatTodayLabel(): string {
+  const [y, m, d] = limaTodayKey().split('-');
+  const mon = MONTHS_SHORT[Math.max(0, Math.min(11, Number(m) - 1))];
+  return `${d} ${mon} ${y}`;
+}
 
 interface AnnouncementSlideProps {
   announcements: AnnouncementData[];
@@ -12,48 +35,98 @@ export function AnnouncementSlide({ announcements }: AnnouncementSlideProps) {
     () => announcements.filter((announcement) => announcement.active),
     [announcements],
   );
-  const { index, remaining } = useScreenPlayerStore(
-    useShallow(({ progressPercent, secondsPerSlide }) => {
-      if (!active.length) return { index: -1, remaining: 0 };
-      const elapsed = Math.min(100, Math.max(0, progressPercent)) / 100;
-      const index = Math.min(active.length - 1, Math.floor(elapsed * active.length));
-      const remaining = Math.max(
-        0,
-        Math.ceil(((index + 1) / active.length - elapsed) * secondsPerSlide),
-      );
-      return { index, remaining };
-    }),
-  );
-  const announcement = active[index];
-  if (!announcement) {
+  const todayLabel = formatTodayLabel();
+
+  if (active.length === 0) {
     return (
-      <p className="m-auto py-6 text-center text-lg text-slate-600">No hay anuncios vigentes.</p>
+      <section className="flex min-h-0 w-full flex-1 flex-col items-center justify-center p-8 text-center">
+        <p className="text-lg font-semibold text-slate-500 xl:text-2xl">
+          No hay anuncios vigentes para hoy ({todayLabel}).
+        </p>
+      </section>
     );
   }
+
+  const isSingle = active.length === 1;
+  const gridClass =
+    active.length === 1
+      ? 'grid-cols-1'
+      : active.length === 2
+        ? 'grid-cols-1 md:grid-cols-2'
+        : active.length === 3
+          ? 'grid-cols-1 md:grid-cols-3'
+          : active.length === 4
+            ? 'grid-cols-1 md:grid-cols-2'
+            : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3';
+
   return (
-    <article className="mx-auto my-2 flex min-h-[320px] w-full flex-1 flex-col justify-between gap-6 rounded-r-2xl border-l-4 border-blue-600 bg-blue-50/90 p-5 sm:p-7 xl:gap-8 xl:p-10 2xl:p-12">
-      <div className="flex items-center justify-between gap-3 text-blue-700">
-        <span className="rounded-full bg-blue-100 px-3.5 py-1 text-xs font-semibold xl:px-5 xl:py-1.5 xl:text-xl">
-          {announcement.timeTag}
+    <section className="flex min-h-0 w-full flex-1 flex-col justify-between gap-3">
+      <div className={`grid min-h-0 flex-1 gap-3 xl:gap-4 ${gridClass}`}>
+        {active.map((announcement, idx) => (
+          <article
+            key={announcement.id}
+            className={`flex min-h-0 flex-col justify-between gap-4 rounded-r-2xl border-l-4 border-blue-600 bg-blue-50/90 ${
+              isSingle ? 'p-6 sm:p-8 xl:p-12' : 'p-4 sm:p-6 xl:p-7'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 text-blue-700">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 px-3.5 py-1 text-xs font-semibold xl:px-4 xl:py-1.5 xl:text-lg">
+                <Megaphone className="h-3.5 w-3.5 xl:h-4 xl:w-4" />
+                {announcement.timeTag || `Hoy · ${todayLabel}`}
+              </span>
+              {active.length > 1 && (
+                <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-blue-800 xl:text-base">
+                  {idx + 1}/{active.length}
+                </span>
+              )}
+            </div>
+
+            <div className="space-y-3 xl:space-y-5">
+              <h2
+                className={
+                  isSingle
+                    ? 'max-w-[32ch] text-balance break-words text-3xl font-extrabold leading-snug text-slate-900 md:text-5xl xl:text-6xl'
+                    : 'text-balance break-words text-xl font-extrabold leading-snug text-slate-900 md:text-2xl xl:text-4xl'
+                }
+              >
+                {announcement.title}
+              </h2>
+              {announcement.description && (
+                <p
+                  className={
+                    isSingle
+                      ? 'max-w-[68ch] break-words text-base leading-relaxed text-slate-600 md:text-xl xl:text-3xl'
+                      : 'break-words text-sm leading-relaxed text-slate-600 md:text-base xl:text-xl'
+                  }
+                >
+                  {announcement.description}
+                </p>
+              )}
+            </div>
+
+            <p
+              className={`border-t border-blue-100 pt-3 font-bold text-blue-700 ${
+                isSingle ? 'text-sm md:text-lg xl:text-2xl' : 'text-xs md:text-sm xl:text-lg'
+              }`}
+            >
+              {announcement.responsibleGuides.length > 0
+                ? `Guías: ${announcement.responsibleGuides.join(', ')}`
+                : `Hoy · ${todayLabel}`}
+            </p>
+          </article>
+        ))}
+      </div>
+
+      {/* Footer anchored at bottom */}
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-2 pt-2 text-xs font-semibold text-slate-600 xl:text-base">
+        <span className="inline-flex items-center gap-1.5">
+          <Calendar className="h-4 w-4 text-[#E6007E]" />
+          <span>Hoy · {todayLabel}</span>
         </span>
-        <span
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-100 text-lg font-extrabold tabular-nums xl:h-16 xl:w-16 xl:text-3xl"
-          aria-label="Segundos para el siguiente anuncio"
-        >
-          {remaining}
+        <span className="tabular-nums text-slate-700">
+          {active.length === 1 ? '1 anuncio activo' : `${active.length} anuncios activos`}
         </span>
       </div>
-      <div className="max-w-5xl space-y-5 xl:space-y-6 2xl:space-y-8">
-        <h2 className="max-w-[32ch] text-balance break-words text-2xl leading-snug font-extrabold tracking-normal sm:text-3xl sm:leading-snug md:text-4xl md:leading-snug xl:text-5xl xl:leading-[1.3] 2xl:text-6xl 2xl:leading-snug">
-          {announcement.title}
-        </h2>
-        <p className="max-w-[68ch] break-words text-base leading-relaxed text-slate-600 md:text-lg md:leading-relaxed xl:text-2xl xl:leading-[1.55] 2xl:text-3xl 2xl:leading-[1.5]">
-          {announcement.description}
-        </p>
-      </div>
-      <p className="border-t border-blue-100 pt-3 text-sm font-bold leading-relaxed text-blue-700 md:text-base md:leading-relaxed xl:pt-5 xl:text-xl xl:leading-relaxed 2xl:text-2xl 2xl:leading-[1.5]">
-        Guías: {announcement.responsibleGuides.join(', ')}
-      </p>
-    </article>
+    </section>
   );
 }

@@ -15,6 +15,7 @@ import {
 import type { SimonArea, SimonPersona } from '../../../../domain/models/sprint2';
 import { useSimonModuleStore } from '../../../../application/store/simonModuleStore';
 import { limaTodayKey } from '../../../../infrastructure/mocks/sprint2/attendanceEngine';
+import { SimonDatePicker } from './SimonDatePicker';
 
 const AREAS: Array<{ value: SimonArea; label: string }> = [
   { value: 'soporte_tecnico', label: 'Soporte técnico' },
@@ -347,21 +348,19 @@ export function PersonalAdminForm({ onNotify }: { onNotify: (msg: string) => voi
 
               <div>
                 <label className="mb-1 block font-bold text-slate-600">Fecha ingreso</label>
-                <input
-                  type="date"
+                <SimonDatePicker
                   value={editing.desde}
-                  onChange={(e) => setEditing({ ...editing, desde: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 px-2 py-1.5 font-semibold"
+                  onChange={(nextISO) => setEditing({ ...editing, desde: nextISO })}
                 />
               </div>
 
               <div>
                 <label className="mb-1 block font-bold text-slate-600">Fecha cese (opc.)</label>
-                <input
-                  type="date"
+                <SimonDatePicker
                   value={editing.hasta ?? ''}
-                  onChange={(e) => setEditing({ ...editing, hasta: e.target.value || null })}
-                  className="w-full rounded-lg border border-slate-300 px-2 py-1.5 font-semibold"
+                  allowEmpty
+                  emptyLabel="Sin fecha de cese"
+                  onChange={(nextISO) => setEditing({ ...editing, hasta: nextISO || null })}
                 />
               </div>
             </div>

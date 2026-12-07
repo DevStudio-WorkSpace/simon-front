@@ -1,16 +1,20 @@
 'use client';
 
-import React, { Fragment } from 'react';
+import React, { Fragment, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Calendar,
   CalendarClock,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   MapPin,
   Monitor,
   UserX,
   Wrench,
 } from 'lucide-react';
+
+const PAGE_SIZE = 12;
 import type {
   ProgramacionServicioItem,
   SimonAtencionModalidad,
@@ -59,6 +63,7 @@ function ModalityIcon({ atencion }: { atencion: SimonAtencionModalidad }) {
 }
 
 export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionResponse }) {
+  const [pageIndex, setPageIndex] = useState(0);
   const today = data.fecha || limaTodayKey();
 
   // Servicios con fecha futura (> hoy) y servicios sin fecha (por agendar)
@@ -70,10 +75,32 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
     (s) => (!s.fecha || s.fecha.trim() === '') && s.estado !== 'terminado',
   );
 
-  // Agrupamos los futuros por fecha
+  const totalAgenda = futureItems.length + unscheduledItems.length;
+  const totalPages = Math.max(1, Math.ceil(totalAgenda / PAGE_SIZE));
+
+  useEffect(() => {
+    setPageIndex((prev) => Math.min(prev, totalPages - 1));
+  }, [totalPages]);
+
+  const safePageIndex = Math.min(pageIndex, totalPages - 1);
+  const currentPage = safePageIndex + 1;
+  const startIdx = safePageIndex * PAGE_SIZE;
+  const rangeStart = totalAgenda > 0 ? startIdx + 1 : 0;
+  const rangeEnd = Math.min(totalAgenda, startIdx + PAGE_SIZE);
+
+  // Slice combinado respetando el orden: primero futuros, luego por agendar
+  const futureSliceStart = Math.min(startIdx, futureItems.length);
+  const futureSliceEnd = Math.min(startIdx + PAGE_SIZE, futureItems.length);
+  const pageFutureItems = futureItems.slice(futureSliceStart, futureSliceEnd);
+
+  const unschedSliceStart = Math.max(0, startIdx - futureItems.length);
+  const unschedSliceEnd = Math.max(0, startIdx + PAGE_SIZE - futureItems.length);
+  const pageUnscheduledItems = unscheduledItems.slice(unschedSliceStart, unschedSliceEnd);
+
+  // Agrupamos los futuros de la página actual por fecha
   const groupedFuture: Array<{ fecha: string; daysAway: number; items: ProgramacionServicioItem[] }> =
     [];
-  for (const item of futureItems) {
+  for (const item of pageFutureItems) {
     const existing = groupedFuture.find((g) => g.fecha === item.fecha);
     if (existing) {
       existing.items.push(item);
@@ -85,8 +112,6 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
       });
     }
   }
-
-  const totalAgenda = futureItems.length + unscheduledItems.length;
 
   return (
     <section className="flex min-h-0 w-full flex-1 flex-col gap-3 xl:gap-4">
@@ -238,7 +263,7 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
               ))}
 
               {/* Unscheduled section: POR AGENDAR · SIN FECHA */}
-              {unscheduledItems.length > 0 && (
+              {pageUnscheduledItems.length > 0 && (
                 <>
                   {groupedFuture.length > 0 && (
                     <tr aria-hidden="true" className="h-4 bg-white">
@@ -256,7 +281,7 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
                       </div>
                     </td>
                   </tr>
-                  {unscheduledItems.map((item) => {
+                  {pageUnscheduledItems.map((item) => {
                     const hasTech =
                       Boolean(item.tecnico) &&
                       item.tecnico !== 'Sin asignar' &&
@@ -349,8 +374,38 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
           </span>
         </div>
 
-        <div className="font-bold text-slate-800 tabular-nums">
-          {totalAgenda} de {totalAgenda} solicitudes
+        <div className="flex flex-wrap items-center gap-3 xl:gap-4">
+          {totalPages > 1 && (
+            <div className="inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPageIndex(safePageIndex - 1)}
+                disabled={safePageIndex <= 0}
+                aria-label="Página anterior"
+                className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white p-1 text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="font-bold tabular-nums text-slate-900">
+                Página {currentPage}/{totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPageIndex(safePageIndex + 1)}
+                disabled={safePageIndex >= totalPages - 1}
+                aria-label="Página siguiente"
+                className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white p-1 text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              <span className="text-slate-300">·</span>
+            </div>
+          )}
+          <span className="font-bold tabular-nums text-slate-800">
+            {totalPages > 1
+              ? `${rangeStart}–${rangeEnd} de ${totalAgenda} solicitudes`
+              : `${totalAgenda} de ${totalAgenda} solicitudes`}
+          </span>
         </div>
       </div>
     </section>

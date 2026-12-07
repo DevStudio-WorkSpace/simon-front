@@ -1,7 +1,56 @@
-import type { MonthlyGoalData, MonthlyGoalMilestone } from '../domain/models';
+import type { MonthlyGoalData, MonthlyGoalItem, MonthlyGoalMilestone } from '../domain/models';
+import { limaTodayKey } from '../infrastructure/mocks/sprint2/attendanceEngine';
 
 /** Clave de localStorage compartida entre /admin y la pantalla principal para la meta comercial. */
 export const GOAL_STORAGE_KEY = 'simon-goal-data';
+
+const MONTHS_ES = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+export function getCurrentMonthYear(todayISO: string = limaTodayKey()): {
+  year: number;
+  month: number;
+  monthName: string;
+  lastDayISO: string;
+  daysRemaining: number;
+} {
+  const [y = 2026, m = 12, d = 1] = todayISO.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const lastDayISO = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+  return {
+    year: y,
+    month: m,
+    monthName: MONTHS_ES[Math.max(0, Math.min(11, m - 1))],
+    lastDayISO,
+    daysRemaining: Math.max(0, lastDay - d),
+  };
+}
+
+export function computeDaysRemaining(
+  deadlineDate?: string | null,
+  todayISO: string = limaTodayKey(),
+): number {
+  const target = deadlineDate && /^\d{4}-\d{2}-\d{2}$/.test(deadlineDate)
+    ? deadlineDate
+    : getCurrentMonthYear(todayISO).lastDayISO;
+  const [y1, m1, d1] = todayISO.split('-').map(Number);
+  const [y2, m2, d2] = target.split('-').map(Number);
+  const a = Date.UTC(y1, (m1 || 1) - 1, d1 || 1);
+  const b = Date.UTC(y2, (m2 || 1) - 1, d2 || 1);
+  return Math.max(0, Math.round((b - a) / 86400000));
+}
 
 const MILESTONE_DEFS: {
   level: MonthlyGoalMilestone['level'];
@@ -16,11 +65,17 @@ const MILESTONE_DEFS: {
 ];
 
 /** Calcula hitos alcanzados y mensajes a partir del porcentaje y mes. */
-export function computeMonthlyGoal(progressPercentage: number, monthName: string): MonthlyGoalData {
+export function computeMonthlyGoal(
+  progressPercentage: number,
+  monthName: string,
+  items?: MonthlyGoalItem[],
+  year?: number,
+): MonthlyGoalData {
   const safeProgress = Number.isFinite(progressPercentage)
     ? Math.max(0, Math.min(100, Math.round(progressPercentage)))
     : 0;
-  const cleanMonth = monthName.trim() || 'mes actual';
+  const current = getCurrentMonthYear();
+  const cleanMonth = monthName.trim() || current.monthName;
 
   const milestones: MonthlyGoalMilestone[] = MILESTONE_DEFS.map((item) => ({
     level: item.level,
@@ -45,11 +100,32 @@ export function computeMonthlyGoal(progressPercentage: number, monthName: string
 
   return {
     monthName: cleanMonth,
+    year: year ?? current.year,
     progressPercentage: safeProgress,
     currentMilestone,
     nextMilestone,
     milestones,
+    ...(items ? { items } : {}),
   };
+}
+
+/** Devuelve la lista normalizada de metas; si el objeto es legado, genera 1 meta inicial. */
+export function resolveGoalItems(goal: MonthlyGoalData): MonthlyGoalItem[] {
+  if (Array.isArray(goal.items) && goal.items.length > 0) {
+    return goal.items;
+  }
+  const current = getCurrentMonthYear();
+  return [
+    {
+      id: 'goal-default',
+      title: `Meta comercial de ${current.monthName}`,
+      progressPercentage: goal.progressPercentage,
+      status: goal.progressPercentage >= 100 ? 'finalizado' : 'en_progreso',
+      visible: true,
+      imageDataUrl: null,
+      deadlineDate: current.lastDayISO,
+    },
+  ];
 }
 
 function isValidGoal(value: unknown): value is MonthlyGoalData {

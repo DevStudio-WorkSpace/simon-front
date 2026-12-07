@@ -4,11 +4,13 @@ export type ServiceState =
 export type ServiceModality = 'visita' | 'remoto' | 'taller';
 
 export type ActivityState =
+  | 'iniciado'
   | 'asignada'
   | 'en_curso'
   | 'pausada_por_servicio'
   | 'bloqueada'
   | 'lista_para_revision'
+  | 'cancelado'
   | 'validada';
 
 export type ActivityLogAction =
@@ -143,6 +145,24 @@ export interface RankingData {
   contributors: RankingContributor[];
 }
 
+export type MonthlyGoalStatus =
+  | 'iniciado'
+  | 'en_progreso'
+  | 'finalizado'
+  | 'cancelado'
+  | 'pausado';
+
+export interface MonthlyGoalItem {
+  id: string;
+  title: string;
+  progressPercentage: number;
+  status: MonthlyGoalStatus;
+  visible: boolean;
+  imageDataUrl?: string | null;
+  /** Fecha límite en YYYY-MM-DD; por defecto el último día del mes actual. */
+  deadlineDate?: string | null;
+}
+
 export interface MonthlyGoalMilestone {
   level: 'bronce' | 'plata' | 'oro' | 'meta';
   label: string;
@@ -152,10 +172,12 @@ export interface MonthlyGoalMilestone {
 
 export interface MonthlyGoalData {
   monthName: string;
+  year?: number;
   progressPercentage: number;
   currentMilestone: string;
   nextMilestone: string;
   milestones: MonthlyGoalMilestone[];
+  items?: MonthlyGoalItem[];
 }
 
 export interface AnnouncementData {
