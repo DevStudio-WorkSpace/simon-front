@@ -16,6 +16,7 @@ import { NovedadesAdminForm } from '../../presentation/components/admin/sprint2/
 import { ImportacionHuelleroForm } from '../../presentation/components/admin/sprint2/ImportacionHuelleroForm';
 import { ServiciosManualesAdminForm } from '../../presentation/components/admin/sprint2/ServiciosManualesAdminForm';
 import { ConfiguracionAdminForm } from '../../presentation/components/admin/sprint2/ConfiguracionAdminForm';
+import { SimonSyncBanner } from '../../presentation/components/admin/sprint2/SimonSyncBanner';
 import {
   Tv,
   Play,
@@ -343,9 +344,7 @@ export default function AdminPage() {
                 }`}
               >
                 <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#E6007E]' : ''}`} />
-                <span className={`truncate ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
-                  {item.tv}
-                </span>
+                <span className={`truncate ${sidebarCollapsed ? 'lg:hidden' : ''}`}>{item.tv}</span>
               </button>
             );
           })}
@@ -425,6 +424,7 @@ export default function AdminPage() {
       {/* Main Content Area */}
       <main className="flex-1 min-w-0 px-4 py-4 md:px-6 md:py-5">
         <div className="max-w-7xl mx-auto space-y-4">
+          <SimonSyncBanner />
           {/* Tab Content: Control de Pantalla */}
           {activeTab === 'control' && (
             <div className="space-y-4">

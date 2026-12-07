@@ -27,8 +27,34 @@ import {
 } from '../../infrastructure/mocks/sprint2/attendanceEngine';
 import { buildInitialSprint2Dataset } from '../../infrastructure/mocks/sprint2/fixtures';
 import { loadSimonDataset, saveSimonDataset } from '../../infrastructure/supabase/simonApi';
+import { isSupabaseConfigured } from '../../infrastructure/supabase/client';
 
 export const SIMON_S2_STORAGE_KEY = 'simon-s2-dataset-v1';
+// Cambio aún no confirmado por Supabase. Sobrevive a recargas hasta que se guarda.
+const SIMON_S2_PENDING_KEY = 'simon-s2-pending-v1';
+const RETRY_MS = 5000;
+
+export type SimonSyncStatus = 'idle' | 'saving' | 'ok' | 'error';
+
+function readPending(): SimonModuleDataset | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(SIMON_S2_PENDING_KEY);
+    return raw ? (JSON.parse(raw) as SimonModuleDataset) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writePending(dataset: SimonModuleDataset | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (dataset) window.localStorage.setItem(SIMON_S2_PENDING_KEY, JSON.stringify(dataset));
+    else window.localStorage.removeItem(SIMON_S2_PENDING_KEY);
+  } catch {
+    // Sin localStorage el pendiente vive solo en memoria
+  }
+}
 
 function readStoredDataset(): SimonModuleDataset | null {
   if (typeof window === 'undefined') return null;
@@ -74,6 +100,8 @@ interface SimonModuleState {
   dataset: SimonModuleDataset;
   hydrated: boolean;
   lastUpdatedAt: string;
+  syncStatus: SimonSyncStatus;
+  syncError: string | null;
 
   hydrate: () => void;
   resetDataset: () => void;
@@ -149,18 +177,41 @@ function removeDayFromPersonNovedades(
 
 const initialDataset = buildInitialSprint2Dataset();
 
-// Los guardados van en cola: cada uno empieza cuando termina el anterior, para que
-// dos cambios seguidos no lleguen en desorden ni se pisen al borrar filas.
-let remoteSaveChain: Promise<void> = Promise.resolve();
-function queueRemoteSave(dataset: SimonModuleDataset): void {
-  remoteSaveChain = remoteSaveChain
-    .then(() => saveSimonDataset(dataset))
-    .catch((err: unknown) => {
-      console.warn('[simon] no se pudo guardar en Supabase', err);
-    });
-}
-
 export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
+  // Los guardados van en cola: cada uno espera al anterior, para que dos cambios seguidos
+  // no lleguen en desorden. Siempre se sube el snapshot más reciente.
+  let remoteSaveChain: Promise<void> = Promise.resolve();
+  let latestQueued: SimonModuleDataset | null = null;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const queueRemoteSave = (dataset: SimonModuleDataset) => {
+    if (!isSupabaseConfigured) return;
+    latestQueued = dataset;
+    writePending(dataset);
+    set({ syncStatus: 'saving' });
+    remoteSaveChain = remoteSaveChain.then(async () => {
+      const target = latestQueued;
+      if (!target) return;
+      try {
+        await saveSimonDataset(target);
+        if (latestQueued === target) {
+          // Solo se borra el pendiente si nada más se cambió mientras se guardaba.
+          latestQueued = null;
+          writePending(null);
+          set({ syncStatus: 'ok', syncError: null });
+        }
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.warn('[simon] no se pudo guardar en Supabase, se reintenta', err);
+        set({ syncStatus: 'error', syncError: message });
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(() => {
+          if (latestQueued) queueRemoteSave(latestQueued);
+        }, RETRY_MS);
+      }
+    });
+  };
+
   const commit = (next: SimonModuleDataset) => {
     persistDataset(next);
     set({ dataset: next, lastUpdatedAt: new Date().toISOString() });
@@ -172,9 +223,18 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
     dataset: initialDataset,
     hydrated: false,
     lastUpdatedAt: new Date().toISOString(),
+    syncStatus: 'idle',
+    syncError: null,
 
     hydrate: () => {
       if (typeof window === 'undefined') return;
+      // Un cambio no confirmado manda sobre Supabase: se reintenta su guardado y no se pierde.
+      const pending = readPending();
+      if (pending) {
+        set({ dataset: pending, hydrated: true, lastUpdatedAt: new Date().toISOString() });
+        queueRemoteSave(pending);
+        return;
+      }
       const stored = readStoredDataset();
       if (stored) {
         set({ dataset: stored, hydrated: true, lastUpdatedAt: new Date().toISOString() });
@@ -188,6 +248,7 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
       loadSimonDataset()
         .then((remote) => {
           if (!remote) return;
+          if (readPending()) return; // llegó un cambio mientras cargaba
           persistDataset(remote);
           set({ dataset: remote, lastUpdatedAt: new Date().toISOString() });
         })
