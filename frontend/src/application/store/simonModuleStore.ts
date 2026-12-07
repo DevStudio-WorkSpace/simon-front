@@ -149,14 +149,23 @@ function removeDayFromPersonNovedades(
 
 const initialDataset = buildInitialSprint2Dataset();
 
+// Los guardados van en cola: cada uno empieza cuando termina el anterior, para que
+// dos cambios seguidos no lleguen en desorden ni se pisen al borrar filas.
+let remoteSaveChain: Promise<void> = Promise.resolve();
+function queueRemoteSave(dataset: SimonModuleDataset): void {
+  remoteSaveChain = remoteSaveChain
+    .then(() => saveSimonDataset(dataset))
+    .catch((err: unknown) => {
+      console.warn('[simon] no se pudo guardar en Supabase', err);
+    });
+}
+
 export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
   const commit = (next: SimonModuleDataset) => {
     persistDataset(next);
     set({ dataset: next, lastUpdatedAt: new Date().toISOString() });
     // Supabase es la fuente compartida entre admin y TV; la copia local solo sirve de respaldo.
-    saveSimonDataset(next).catch((err: unknown) => {
-      console.warn('[simon] no se pudo guardar en Supabase', err);
-    });
+    queueRemoteSave(next);
   };
 
   return {

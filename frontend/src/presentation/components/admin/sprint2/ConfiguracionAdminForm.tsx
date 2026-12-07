@@ -48,6 +48,14 @@ export function ConfiguracionAdminForm({ onNotify }: { onNotify: (msg: string) =
         <button
           type="button"
           onClick={() => {
+            // El dataset vive compartido en Supabase: reiniciar lo reemplaza para la TV y para todos los admins.
+            if (
+              !window.confirm(
+                '¿Restaurar los datos de ejemplo? Reemplaza el personal, marcaciones, novedades y servicios que están guardados en Supabase para todos. No se puede deshacer.',
+              )
+            ) {
+              return;
+            }
             resetDataset();
             onNotify('Datos de ejemplo restaurados al estado inicial');
           }}
