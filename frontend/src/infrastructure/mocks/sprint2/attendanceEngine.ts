@@ -1,3 +1,4 @@
+import type { RankingContributor, RankingData } from '../../../domain/models';
 import type {
   AsistenciaDiaRow,
   ImportacionError,
@@ -244,37 +245,8 @@ export function computePersonDayAttendance(
   nowTime: string = limaNowHHMMSS(),
 ): AsistenciaDiaRow | null {
   const wd = isoWeekday(fecha);
-  // El domingo nunca aparece
-  if (wd === 7) return null;
-
   const config = dataset.configuracion;
   const workdays = persona.dias_laborables ?? config.dias_laborables;
-
-  // Fuera de vigencia de la persona (ingresó después o cesó antes)
-  if (fecha < persona.desde || (persona.hasta && fecha > persona.hasta)) {
-    return {
-      persona_id: persona.id,
-      fecha,
-      estado: 'no_aplica',
-      hora_ingreso: null,
-      minutos: null,
-      en_cliente: false,
-      motivo: 'No vigente',
-    };
-  }
-
-  // Día no laborable para esta persona
-  if (!workdays.includes(wd)) {
-    return {
-      persona_id: persona.id,
-      fecha,
-      estado: 'no_aplica',
-      hora_ingreso: null,
-      minutos: null,
-      en_cliente: false,
-      motivo: 'Día libre',
-    };
-  }
 
   // Novedades aplicables ese día
   const dayNovedades = dataset.novedades.filter(
@@ -341,7 +313,7 @@ export function computePersonDayAttendance(
     };
   }
 
-  // 3. Marcación de ingreso (manda sobre falta registrada, avisando contradicción)
+  // 3. Marcación de ingreso (manda sobre falta registrada y vigencia, avisando contradicción)
   if (firstPunch) {
     const toleranciaStr = persona.tolerancia_hasta || config.tolerancia_hasta;
     const punchSec = parseTimeToSeconds(firstPunch.hora);
@@ -375,6 +347,35 @@ export function computePersonDayAttendance(
       minutos: null,
       en_cliente: false,
       motivo: 'Falta',
+    };
+  }
+
+  // El domingo sin marcación ni novedad no aplica
+  if (wd === 7) return null;
+
+  // Fuera de vigencia de la persona sin registro explícito
+  if (fecha < persona.desde || (persona.hasta && fecha > persona.hasta)) {
+    return {
+      persona_id: persona.id,
+      fecha,
+      estado: 'no_aplica',
+      hora_ingreso: null,
+      minutos: null,
+      en_cliente: false,
+      motivo: 'No vigente',
+    };
+  }
+
+  // Día no laborable para esta persona sin registro explícito
+  if (!workdays.includes(wd)) {
+    return {
+      persona_id: persona.id,
+      fecha,
+      estado: 'no_aplica',
+      hora_ingreso: null,
+      minutos: null,
+      en_cliente: false,
+      motivo: 'Día libre',
     };
   }
 
@@ -711,7 +712,7 @@ export function computeVistaPuntualidadSemana(
   nowDate: string = limaTodayKey(),
   nowTime: string = limaNowHHMMSS(),
 ): VistaPuntualidadSemanaResponse {
-  const lunes = pLunes ? mondayOfWeek(pLunes) : getLastCompleteWeekMonday(nowDate);
+  const lunes = mondayOfWeek(pLunes ?? nowDate);
   const sabado = addDaysISO(lunes, 5);
 
   const dias: PuntualidadSemanaDiaMeta[] = [];
@@ -776,28 +777,26 @@ export function computeVistaPuntualidadSemana(
 // 4. simon_vista_puntualidad_mes
 // ============================================================================
 
-/** Devuelve todas las semanas (lunes–sábado) cuyo jueves cae en (anio, mes) */
+/** Devuelve las semanas laborables (lunes–sábado) acotadas del 1 al último día del mes */
 export function getWeeksOfMonthByThursday(
   anio: number,
   mes: number,
   todayISO: string = limaTodayKey(),
 ): PuntualidadMesSemanaMeta[] {
-  const firstDay = new Date(Date.UTC(anio, mes - 1, 1));
-  const lastDay = new Date(Date.UTC(anio, mes, 0));
-  // Retrocedemos al lunes anterior al día 1 y avanzamos de 7 en 7
-  let monday = mondayOfWeek(formatDateUTC(firstDay));
-  const lastISO = formatDateUTC(lastDay);
+  const firstISO = formatDateUTC(new Date(Date.UTC(anio, mes - 1, 1)));
+  const lastISO = formatDateUTC(new Date(Date.UTC(anio, mes, 0)));
+  let monday = mondayOfWeek(firstISO);
   const weeks: PuntualidadMesSemanaMeta[] = [];
 
-  while (monday <= addDaysISO(lastISO, 6)) {
-    const thursday = addDaysISO(monday, 3);
-    const thuDate = parseDateUTC(thursday);
-    if (thuDate.getUTCFullYear() === anio && thuDate.getUTCMonth() + 1 === mes) {
-      const saturday = addDaysISO(monday, 5);
+  while (monday <= lastISO) {
+    const saturday = addDaysISO(monday, 5);
+    const desde = monday < firstISO ? firstISO : monday;
+    const hasta = saturday > lastISO ? lastISO : saturday;
+    if (desde <= hasta) {
       weeks.push({
-        desde: monday,
-        hasta: saturday,
-        completa: saturday < todayISO,
+        desde,
+        hasta,
+        completa: hasta < todayISO,
       });
     }
     monday = addDaysISO(monday, 7);
@@ -832,9 +831,7 @@ export function computeVistaPuntualidadMes(
     for (const sem of semanas) {
       let onTime = 0;
       let ingresos = 0;
-      for (let i = 0; i < 6; i++) {
-        const d = addDaysISO(sem.desde, i);
-        if (d > nowDate) continue;
+      for (let d = sem.desde; d <= sem.hasta; d = addDaysISO(d, 1)) {
         const att = computePersonDayAttendance(p, d, dataset, nowDate, nowTime);
         if (att && (att.estado === 'a_tiempo' || att.estado === 'tardanza')) {
           ingresos += 1;
@@ -851,12 +848,12 @@ export function computeVistaPuntualidadMes(
       }
     }
 
-    // Evolución: última semana completa con datos vs primera semana con datos (valores sin redondear)
+    // Evolución: última semana con datos (incluyendo semana en curso) vs primera semana con datos
     const firstIdx = exactValues.findIndex((v) => v !== null);
-    let lastCompleteIdx = -1;
+    let lastWithDataIdx = -1;
     for (let i = semanas.length - 1; i >= 0; i--) {
-      if (semanas[i].completa && exactValues[i] !== null) {
-        lastCompleteIdx = i;
+      if (exactValues[i] !== null) {
+        lastWithDataIdx = i;
         break;
       }
     }
@@ -864,8 +861,8 @@ export function computeVistaPuntualidadMes(
     let tipo: SimonEvolucionTipo = 'sin_datos';
     let pp: number | null = null;
 
-    if (firstIdx !== -1 && lastCompleteIdx !== -1 && lastCompleteIdx > firstIdx) {
-      const diff = Math.round((exactValues[lastCompleteIdx]! - exactValues[firstIdx]!));
+    if (firstIdx !== -1 && lastWithDataIdx !== -1 && lastWithDataIdx > firstIdx) {
+      const diff = Math.round(exactValues[lastWithDataIdx]! - exactValues[firstIdx]!);
       pp = diff;
       if (diff >= 1) tipo = 'mejoro';
       else if (diff <= -1) tipo = 'empeoro';
@@ -888,6 +885,158 @@ export function computeVistaPuntualidadMes(
     al,
     semanas,
     personas,
+  };
+}
+
+// ============================================================================
+// 4b. Ranking mensual real (Puntualidad + Asistencia + Servicios, Top 3)
+// ============================================================================
+
+const RANKING_MONTHS_FULL = [
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre',
+];
+
+function normalizePersonKey(value: string | null | undefined): string {
+  if (!value) return '';
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+export interface RankingServiceInput {
+  technicianName?: string | null;
+  state: string;
+  serviceDate?: string | null;
+  cancelled?: boolean;
+  reopened?: boolean;
+}
+
+/**
+ * Calcula el ranking del mes actual usando el personal activo:
+ * - Puntualidad: a tiempo (<= tolerancia) +10 pts, tardanza +5 pts, falta 0 pts.
+ * - Asistencia: asistió el día (a tiempo o tardanza) +10 pts, ausente 0 pts.
+ * - Servicios: +20 pts por servicio terminado sin reapertura en el mes actual.
+ * Ordena descendentemente y devuelve solo los 3 primeros.
+ */
+export function computeRankingMes(
+  dataset: SimonModuleDataset,
+  externalServices?: ReadonlyArray<RankingServiceInput>,
+  nowDate: string = limaTodayKey(),
+  nowTime: string = limaNowHHMMSS(),
+): RankingData {
+  const todayParts = parseDateUTC(nowDate);
+  const year = todayParts.getUTCFullYear();
+  const month = todayParts.getUTCMonth() + 1;
+  const monthName = RANKING_MONTHS_FULL[Math.max(0, Math.min(11, month - 1))];
+  const firstISO = formatDateUTC(new Date(Date.UTC(year, month - 1, 1)));
+  const lastISO = formatDateUTC(new Date(Date.UTC(year, month, 0)));
+  const monthPrefix = firstISO.slice(0, 8); // YYYY-MM-
+
+  const activePeople = dataset.personas.filter((p) => p.estado === 'activa');
+  const useExternal = Array.isArray(externalServices) && externalServices.length > 0;
+
+  const scored = activePeople.map((persona) => {
+    let punctuality = 0;
+    let attendance = 0;
+
+    for (let d = firstISO; d <= lastISO; d = addDaysISO(d, 1)) {
+      const att = computePersonDayAttendance(persona, d, dataset, nowDate, nowTime);
+      if (!att) continue;
+      if (att.estado === 'a_tiempo') {
+        punctuality += 10;
+        attendance += 10;
+      } else if (att.estado === 'tardanza') {
+        punctuality += 5;
+        attendance += 10;
+      }
+    }
+
+    let completedServices = 0;
+    if (useExternal) {
+      const fullKey = normalizePersonKey(persona.nombre_mostrar);
+      const shortKey = normalizePersonKey(persona.nombre_corto);
+      for (const s of externalServices) {
+        if (s.cancelled || s.reopened || s.state !== 'terminado') continue;
+        if (s.serviceDate && !s.serviceDate.startsWith(monthPrefix)) continue;
+        const techKey = normalizePersonKey(s.technicianName);
+        if (!techKey) continue;
+        if (techKey === fullKey || (shortKey && techKey === shortKey)) {
+          completedServices += 1;
+        }
+      }
+    } else {
+      for (const s of dataset.servicios) {
+        if (s.anulado || s.estado !== 'terminado') continue;
+        if (s.fecha && !s.fecha.startsWith(monthPrefix)) continue;
+        if (s.tecnico_id === persona.id || s.acompanante_id === persona.id) {
+          completedServices += 1;
+        }
+      }
+    }
+
+    const services = completedServices * 20;
+    const totalPoints = punctuality + attendance + services;
+
+    const factors: Array<{ label: string; value: number }> = [
+      { label: 'Puntualidad', value: punctuality },
+      { label: 'Asistencia', value: attendance },
+      { label: 'Servicios', value: services },
+    ];
+    factors.sort((a, b) => b.value - a.value);
+    const dominantFactor = factors[0].value > 0 ? factors[0].label : 'Sin puntos';
+
+    return {
+      technicianName: persona.nombre_mostrar,
+      totalPoints,
+      punctuality,
+      attendance,
+      services,
+      dominantFactor,
+    };
+  });
+
+  scored.sort((a, b) => {
+    if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
+    if (b.punctuality !== a.punctuality) return b.punctuality - a.punctuality;
+    if (b.services !== a.services) return b.services - a.services;
+    return a.technicianName.localeCompare(b.technicianName, 'es');
+  });
+
+  const contributors: RankingContributor[] = scored.slice(0, 3).map((item, idx) => ({
+    position: (idx + 1) as 1 | 2 | 3,
+    technicianName: item.technicianName,
+    totalPoints: item.totalPoints,
+    breakdown: {
+      punctuality: item.punctuality,
+      attendance: item.attendance,
+      training: 0,
+      services: item.services,
+    },
+    attitudeSubtotal: item.punctuality + item.attendance,
+    aptitudeSubtotal: item.services,
+    dominantFactor: item.dominantFactor,
+    growthHighlight: {
+      factor: item.dominantFactor,
+      gain: Math.max(item.punctuality, item.attendance, item.services),
+    },
+  }));
+
+  return {
+    monthName,
+    contributors,
   };
 }
 

@@ -89,7 +89,7 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
   const totalAgenda = futureItems.length + unscheduledItems.length;
 
   return (
-    <section className="flex h-full w-full flex-col gap-3 xl:gap-4">
+    <section className="flex min-h-0 w-full flex-1 flex-col gap-3 xl:gap-4">
       {/* 3 KPI Cards matching Screenshot 3 */}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 xl:gap-4">
         <div className="flex items-center justify-center gap-2.5 rounded-xl bg-sky-50/90 px-4 py-2.5 xl:py-3.5">
@@ -121,7 +121,7 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
       </div>
 
       {/* Main Grouped Table */}
-      <div className="flex-1 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="min-h-0 flex-1 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
         {totalAgenda > 0 ? (
           <table className="w-full min-w-[700px] table-fixed border-collapse text-left">
             <colgroup>
@@ -334,7 +334,7 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
       </div>
 
       {/* Footer Legend */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-2 font-semibold text-slate-700 text-[clamp(0.72rem,1.05vw,1.3rem)]">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-2 font-semibold text-slate-700 text-[clamp(0.72rem,1.05vw,1.3rem)]">
         <div className="flex flex-wrap items-center gap-4">
           <span className="inline-flex items-center gap-1.5">
             <MapPin className="h-4 w-4 text-slate-500 xl:h-5 xl:w-5" /> Visita

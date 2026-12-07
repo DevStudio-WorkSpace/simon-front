@@ -101,7 +101,7 @@ export function PunctualityWeekSlideV2({ data }: { data: VistaPuntualidadSemanaR
   const pagePeople = data.personas.slice(startIdx, startIdx + PAGE_SIZE);
 
   return (
-    <section className="flex h-full w-full flex-col gap-2.5 xl:gap-3.5">
+    <section className="flex min-h-0 w-full flex-1 flex-col gap-2.5 xl:gap-3.5">
       {/* Period Range Pill */}
       <div className="flex items-center justify-between gap-3">
         <span className="inline-flex items-center rounded-full bg-emerald-50 px-4 py-1 text-sm font-extrabold text-slate-900 ring-1 ring-emerald-200 xl:text-2xl">
@@ -115,8 +115,8 @@ export function PunctualityWeekSlideV2({ data }: { data: VistaPuntualidadSemanaR
       </div>
 
       {/* Weekly Grid Table */}
-      <div className="flex-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-2 xl:p-3">
-        <table className="h-full w-full min-w-[660px] table-fixed border-separate border-spacing-x-1.5 border-spacing-y-1">
+      <div className="min-h-0 flex-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-2 xl:p-3">
+        <table className="w-full min-w-[660px] table-fixed border-separate border-spacing-x-1.5 border-spacing-y-1">
           <colgroup>
             <col className="w-[24%]" />
             {data.dias.map((d) => (
@@ -156,7 +156,7 @@ export function PunctualityWeekSlideV2({ data }: { data: VistaPuntualidadSemanaR
               return (
                 <tr
                   key={person.persona_id}
-                  className="text-[clamp(0.8rem,1.4vw,1.75rem)] leading-tight"
+                  className="h-[clamp(2.25rem,4.4vh,3.4rem)] text-[clamp(0.8rem,1.4vw,1.75rem)] leading-tight"
                 >
                   <td className="rounded-lg bg-slate-50/80 px-3 py-1.5 font-bold text-slate-900">
                     <div className="flex items-center gap-1.5 min-w-0">
@@ -203,7 +203,7 @@ export function PunctualityWeekSlideV2({ data }: { data: VistaPuntualidadSemanaR
       </div>
 
       {/* Legend with all 5 states + wrench */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-800 xl:text-[22px]">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-800 xl:text-[22px]">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
           <span className="inline-flex items-center gap-1.5">
             <CheckCircle2 className="h-4 w-4 text-emerald-700 xl:h-5 xl:w-5" /> A tiempo

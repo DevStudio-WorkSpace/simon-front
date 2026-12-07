@@ -38,6 +38,8 @@ export const RPTECH_CATALOGS = {
   ],
 };
 
+export const DEFAULT_PREVIEW_URL = 'https://simon-front-eight.vercel.app/';
+
 export const DEFAULT_SIMON_CONFIG: SimonConfiguracion = {
   hora_entrada: '08:45',
   tolerancia_hasta: '08:50',
@@ -54,6 +56,7 @@ export const DEFAULT_SIMON_CONFIG: SimonConfiguracion = {
   },
   meta_texto: 'Meta de mañana: 0 tardanzas',
   minutos_pausa: 10,
+  url_vista_previa: DEFAULT_PREVIEW_URL,
 };
 
 /** 15 personas ficticias: 5 equipo técnico, 8 resto activo, 2 por_revisar */

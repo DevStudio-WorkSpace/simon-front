@@ -218,7 +218,7 @@ export function PunctualityTodaySlideV2({ data }: { data: VistaPuntualidadDiaRes
   const restTeam = equipos.find((e) => e.equipo === 'resto');
 
   return (
-    <section className="flex h-full w-full flex-col gap-3 xl:gap-4">
+    <section className="flex min-h-0 w-full flex-1 flex-col gap-3 xl:gap-4">
       {/* Main 3-column grid */}
       <div className="grid flex-1 grid-cols-1 gap-3 lg:grid-cols-12 xl:gap-4">
         {/* Column 1: Ingresos de hoy — se llena según la altura disponible.
@@ -367,7 +367,7 @@ export function PunctualityTodaySlideV2({ data }: { data: VistaPuntualidadDiaRes
       </div>
 
       {/* Legend & Meta Banner */}
-      <div className="space-y-2">
+      <div className="shrink-0 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs font-semibold text-slate-700 xl:text-[22px]">
           <div className="flex items-center gap-2">
             <Wrench className="h-4 w-4 text-emerald-600 xl:h-5 xl:w-5" />

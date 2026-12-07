@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useLayoutEffect, useMemo, useRef } from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { CalendarDays } from 'lucide-react';
 import {
@@ -8,13 +8,9 @@ import {
   selectCurrentView,
   useScreenPlayerStore,
 } from '../../../application/store/screenPlayerStore';
-import { useSimonModuleStore } from '../../../application/store/simonModuleStore';
 import { useCurrentDateTime } from '../../../application/hooks/useCurrentDateTime';
 import type { SlideViewType } from '../../../domain/models';
-import {
-  computeVistaPuntualidadMes,
-  limaTodayKey,
-} from '../../../infrastructure/mocks/sprint2/attendanceEngine';
+import { limaTodayKey } from '../../../infrastructure/mocks/sprint2/attendanceEngine';
 
 const MONTHS_SHORT = [
   'ene',
@@ -129,14 +125,10 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, viewTipo }) =
   const currentView = viewTipo ? { ...storeView, tipo: viewTipo } : storeView;
   const currentSlide = viewTipo ? VIEW_ORDER.indexOf(viewTipo) + 1 : storeSlide;
   const totalSlides = viewTipo ? VIEW_ORDER.length : storeTotal;
-  const dataset = useSimonModuleStore((s) => s.dataset);
   const currentDateTime = useCurrentDateTime();
 
   const todayISO = limaTodayKey();
-  const mesInfo = useMemo(() => {
-    const pinned = dataset.configuracion.mes_puntualidad_tv;
-    return computeVistaPuntualidadMes(dataset, pinned?.anio, pinned?.mes);
-  }, [dataset]);
+  const [currentYear, currentMonth] = todayISO.split('-').map(Number);
 
   const isPunctualityView =
     currentView.tipo === 'puntualidad' ||
@@ -155,9 +147,8 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, viewTipo }) =
   } else if (currentView.tipo === 'puntualidad_semana') {
     displayTitle = 'Puntualidad semanal';
   } else if (currentView.tipo === 'puntualidad_mes') {
-    const monthName = MONTHS_FULL[Math.max(0, Math.min(11, mesInfo.mes - 1))];
-    const suffix = mesInfo.periodo === 'cerrado' ? 'Cerrado' : 'En curso';
-    displayTitle = `Puntualidad mensual · ${monthName} ${mesInfo.anio} (${suffix})`;
+    const monthName = MONTHS_FULL[Math.max(0, Math.min(11, (currentMonth || 1) - 1))];
+    displayTitle = `Puntualidad mensual · ${monthName} ${currentYear}`;
   }
 
   // Solo la hora (HH:mm); la fecha ya va en el título.

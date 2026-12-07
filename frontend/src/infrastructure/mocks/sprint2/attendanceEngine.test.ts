@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cleanClientName,
   computePersonDayAttendance,
+  computeRankingMes,
   computeVistaProgramacion,
   computeVistaPuntualidadMes,
   computeVistaPuntualidadSemana,
@@ -201,12 +202,16 @@ describe('Motor de asistencia y vistas Sprint 2 (Contrato v1)', () => {
     expect(prog.indicadores.por_llamar).toBe(3);
 
     const mes = computeVistaPuntualidadMes(ds, 2026, 11, '2026-12-04');
-    expect(mes.semanas).toHaveLength(4);
+    expect(mes.semanas).toHaveLength(5);
+    expect(mes.semanas[0].desde).toBe('2026-11-02');
+    expect(mes.semanas[mes.semanas.length - 1].hasta).toBe('2026-11-30');
     expect(mes.periodo).toBe('cerrado');
 
     const mesActual = computeVistaPuntualidadMes(ds, undefined, undefined, '2026-12-05');
     expect(mesActual.anio).toBe(2026);
     expect(mesActual.mes).toBe(12);
+    expect(mesActual.semanas[0].desde).toBe('2026-12-01');
+    expect(mesActual.semanas[mesActual.semanas.length - 1].hasta).toBe('2026-12-31');
     expect(mesActual.periodo).toBe('parcial');
   });
 
@@ -220,5 +225,86 @@ describe('Motor de asistencia y vistas Sprint 2 (Contrato v1)', () => {
     expect(formatTardinessMinutes(66, true)).toBe('1h 6m');
     expect(formatTardinessMinutes(60)).toBe('1 hora');
     expect(formatTardinessMinutes(12)).toBe('12 min');
+  });
+
+  it('calcula el ranking mensual real (puntualidad, asistencia y servicios sin reapertura) y devuelve solo el top 3', () => {
+    const ds = buildInitialSprint2Dataset('2026-12-07');
+    const [p1, p2, p3, p4] = ds.personas;
+    ds.marcaciones = [
+      // p1: 1 día a tiempo (+10 punt, +10 asist) = 20
+      {
+        id: 'r1',
+        persona_id: p1.id,
+        fecha: '2026-12-07',
+        hora: '08:48:00',
+        origen: 'manual',
+        importacion_id: null,
+      },
+      // p2: 1 día tarde (+5 punt, +10 asist) = 15 + 2 servicios terminados (+40) = 55
+      {
+        id: 'r2',
+        persona_id: p2.id,
+        fecha: '2026-12-07',
+        hora: '09:05:00',
+        origen: 'manual',
+        importacion_id: null,
+      },
+      // p3: 1 día a tiempo (+10 punt, +10 asist) + 1 servicio terminado (+20) = 40
+      {
+        id: 'r3',
+        persona_id: p3.id,
+        fecha: '2026-12-07',
+        hora: '08:45:00',
+        origen: 'manual',
+        importacion_id: null,
+      },
+    ];
+    ds.novedades = [
+      // p4: falta (0 pts)
+      {
+        id: 'nf1',
+        persona_id: p4.id,
+        tipo: 'falta',
+        desde: '2026-12-07',
+        hasta: '2026-12-07',
+        hora_llegada: null,
+        hora_limite: null,
+      },
+    ];
+
+    const ranking = computeRankingMes(
+      ds,
+      [
+        { technicianName: p2.nombre_mostrar, state: 'terminado', serviceDate: '2026-12-07' },
+        { technicianName: p2.nombre_corto, state: 'terminado', serviceDate: '2026-12-05' },
+        // Reaperturado: no suma los 20 puntos
+        {
+          technicianName: p2.nombre_mostrar,
+          state: 'terminado',
+          serviceDate: '2026-12-06',
+          reopened: true,
+        },
+        // Vuelto a abrir (estado != terminado): no suma
+        { technicianName: p1.nombre_mostrar, state: 'programado', serviceDate: '2026-12-07' },
+        { technicianName: p3.nombre_mostrar, state: 'terminado', serviceDate: '2026-12-07' },
+      ],
+      '2026-12-07',
+      '12:00:00',
+    );
+
+    expect(ranking.monthName).toBe('Diciembre');
+    expect(ranking.contributors).toHaveLength(3);
+    expect(ranking.contributors[0].technicianName).toBe(p2.nombre_mostrar);
+    expect(ranking.contributors[0].totalPoints).toBe(55);
+    expect(ranking.contributors[0].breakdown).toEqual({
+      punctuality: 5,
+      attendance: 10,
+      training: 0,
+      services: 40,
+    });
+    expect(ranking.contributors[1].technicianName).toBe(p3.nombre_mostrar);
+    expect(ranking.contributors[1].totalPoints).toBe(40);
+    expect(ranking.contributors[2].technicianName).toBe(p1.nombre_mostrar);
+    expect(ranking.contributors[2].totalPoints).toBe(20);
   });
 });

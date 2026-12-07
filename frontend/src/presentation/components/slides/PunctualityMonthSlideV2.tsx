@@ -31,7 +31,7 @@ function formatWeekColLabel(desde: string, hasta: string): string {
   const [, m2, d2] = hasta.split('-').map(Number);
   const mon1 = MONTHS_SHORT[(m1 || 1) - 1];
   const mon2 = MONTHS_SHORT[(m2 || 1) - 1];
-  if (m1 === m2) return `${d1}–${d2} ${mon1}`;
+  if (m1 === m2) return d1 === d2 ? `${d1} ${mon1}` : `${d1}–${d2} ${mon1}`;
   return `${d1} ${mon1}–${d2} ${mon2}`;
 }
 
@@ -67,8 +67,9 @@ function RowTrendAligned({
   };
 
   const points = semanas.map((sem, idx) => {
-    const isFuture = sem.desde > todayISO;
-    const val = isFuture ? null : (porcentajes[idx] ?? null);
+    const rawVal = porcentajes[idx] ?? null;
+    const isFuture = sem.desde > todayISO && rawVal === null;
+    const val = isFuture ? null : rawVal;
     const xPct = ((idx + 0.5) / count) * 100;
     return {
       idx,
@@ -206,7 +207,13 @@ function RowTrendAligned({
   );
 }
 
-function EvolucionBadge({ evolucion }: { evolucion: PuntualidadMesPersona['evolucion'] }) {
+function EvolucionBadge({
+  evolucion,
+  porcentajes,
+}: {
+  evolucion: PuntualidadMesPersona['evolucion'];
+  porcentajes: Array<number | null>;
+}) {
   if (evolucion.tipo === 'mejoro') {
     return (
       <span className="inline-flex items-center gap-1.5 font-extrabold tabular-nums text-emerald-700">
@@ -228,6 +235,19 @@ function EvolucionBadge({ evolucion }: { evolucion: PuntualidadMesPersona['evolu
       </span>
     );
   }
+  const loadedWeeks = porcentajes.filter((v): v is number => v !== null);
+  if (loadedWeeks.length === 1) {
+    const pct = loadedWeeks[0];
+    return (
+      <span
+        className={`inline-flex items-center gap-1.5 font-extrabold tabular-nums ${
+          pct >= 80 ? 'text-emerald-700' : 'text-amber-700'
+        }`}
+      >
+        <span>•</span> {pct}% actual
+      </span>
+    );
+  }
   return (
     <span className="inline-flex items-center gap-1.5 font-bold text-slate-500">
       <span>→</span> Sin datos
@@ -244,7 +264,7 @@ export function PunctualityMonthSlideV2({ data }: { data: VistaPuntualidadMesRes
   const todayISO = limaTodayKey();
 
   return (
-    <section className="flex h-full w-full flex-col justify-between gap-2 xl:gap-3">
+    <section className="flex min-h-0 w-full flex-1 flex-col justify-between gap-2 xl:gap-3">
       {/* Main Monthly Evolution Table */}
       <div className="min-h-0 flex-1 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full min-w-[700px] table-fixed border-collapse">
@@ -310,7 +330,7 @@ export function PunctualityMonthSlideV2({ data }: { data: VistaPuntualidadMesRes
                   />
                 </td>
                 <td className="whitespace-nowrap px-3 py-0.5 text-[clamp(0.72rem,1.08vw,1.35rem)] xl:px-4">
-                  <EvolucionBadge evolucion={person.evolucion} />
+                  <EvolucionBadge evolucion={person.evolucion} porcentajes={person.porcentajes} />
                 </td>
               </tr>
             ))}

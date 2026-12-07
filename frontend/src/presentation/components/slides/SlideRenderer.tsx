@@ -15,6 +15,7 @@ import {
 } from '../../../application/store/screenPlayerStore';
 import { useSimonModuleStore } from '../../../application/store/simonModuleStore';
 import {
+  computeRankingMes,
   computeVistaProgramacion,
   computeVistaPuntualidadDia,
   computeVistaPuntualidadMes,
@@ -174,10 +175,11 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
   const programacionEsEjemplo = !rpcProgramacion && !(isSupabaseConfigured && data?.services);
   const diaData = useMemo(() => computeVistaPuntualidadDia(dataset), [dataset]);
   const semanaData = useMemo(() => computeVistaPuntualidadSemana(dataset), [dataset]);
-  const mesData = useMemo(() => {
-    const pinned = dataset.configuracion.mes_puntualidad_tv;
-    return computeVistaPuntualidadMes(dataset, pinned?.anio, pinned?.mes);
-  }, [dataset]);
+  const mesData = useMemo(() => computeVistaPuntualidadMes(dataset), [dataset]);
+  const rankingData = useMemo(
+    () => computeRankingMes(dataset, isSupabaseConfigured ? data?.services?.items : undefined),
+    [dataset, data?.services?.items],
+  );
 
   if (!data || !currentView) return null;
 
@@ -194,7 +196,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
       return <PunctualityMonthSlideV2 data={mesData} />;
     case 'ranking':
       return (
-        <RankingSlide monthName={data.ranking.monthName} contributors={data.ranking.contributors} />
+        <RankingSlide monthName={rankingData.monthName} contributors={rankingData.contributors} />
       );
     case 'meta':
       return <GoalSlide data={data.goal} />;

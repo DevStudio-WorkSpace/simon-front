@@ -196,18 +196,18 @@ export default function AdminPage() {
       icon: FileSpreadsheet,
     },
     {
+      id: 'vistas',
+      label: 'Vistas de prueba',
+      tv: 'Vistas de prueba',
+      description: 'Vista previa embebida de las pantallas de SIMON',
+      icon: Code,
+    },
+    {
       id: 'configuracion',
       label: 'Configuración',
       tv: 'Configuración',
       description: 'Horarios, tolerancia, fuente de servicios, meta y pausa',
       icon: Settings,
-    },
-    {
-      id: 'vistas',
-      label: 'Vistas de prueba',
-      tv: 'Vistas de prueba',
-      description: 'Enlaces para revisar cada vista sin tocar la TV',
-      icon: Code,
     },
   ];
 

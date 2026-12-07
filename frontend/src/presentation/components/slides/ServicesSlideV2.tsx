@@ -221,7 +221,7 @@ export function ServicesSlideV2({
       {/* Main Table */}
       <div className="flex min-h-0 flex-1 flex-col overflow-x-auto rounded-xl border border-slate-200 bg-white">
         {pageItems.length > 0 ? (
-          <table className="w-full min-w-[660px] flex-1 table-fixed border-collapse text-left">
+          <table className="w-full min-w-[660px] table-fixed border-collapse text-left">
             <colgroup>
               <col className="w-[8%]" />
               <col className="w-[21%]" />
@@ -252,7 +252,7 @@ export function ServicesSlideV2({
                 return (
                   <tr
                     key={`${item.numero_orden ?? item.n}-${item.cliente}-${item.fecha}`}
-                    className="border-t border-slate-100 leading-tight even:bg-blue-50/60 text-[clamp(0.78rem,1.25vw,1.5rem)]"
+                    className="h-[clamp(2.5rem,5.2vh,3.6rem)] border-t border-slate-100 leading-tight even:bg-blue-50/60 text-[clamp(0.78rem,1.25vw,1.5rem)]"
                   >
                     <td className="whitespace-nowrap px-4 py-1.5 font-bold tabular-nums text-slate-900 xl:py-2">
                       {formatOrderBadge(item)}
@@ -316,7 +316,7 @@ export function ServicesSlideV2({
       </div>
 
       {/* Footer: leyenda · datos de ejemplo · urgente · paginación y conteo */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-2 pt-2 font-medium text-slate-700 text-[clamp(0.74rem,1.1vw,1.35rem)] xl:pt-2.5">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-2 pt-2 font-medium text-slate-700 text-[clamp(0.74rem,1.1vw,1.35rem)] xl:pt-2.5">
         <div className="flex flex-wrap items-center gap-3 xl:gap-4">
           <span className="inline-flex items-center gap-1.5">
             <MapPin className="h-4 w-4 text-slate-600 xl:h-5 xl:w-5" /> Visita

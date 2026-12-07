@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
-import { RotateCcw, Save, Sliders } from 'lucide-react';
+import { Globe, RotateCcw, Save, Sliders } from 'lucide-react';
 import type { SimonFuenteServicios } from '../../../../domain/models/sprint2';
 import { useSimonModuleStore } from '../../../../application/store/simonModuleStore';
+import { DEFAULT_PREVIEW_URL } from '../../../../infrastructure/mocks/sprint2/fixtures';
 
 const WEEKDAYS = [
   { num: 1, label: 'Lun' },
@@ -16,7 +17,17 @@ const WEEKDAYS = [
 
 export function ConfiguracionAdminForm({ onNotify }: { onNotify: (msg: string) => void }) {
   const { dataset, updateConfiguracion, resetDataset } = useSimonModuleStore();
-  const [form, setForm] = useState(dataset.configuracion);
+  const [form, setForm] = useState({
+    ...dataset.configuracion,
+    url_vista_previa: dataset.configuracion.url_vista_previa ?? DEFAULT_PREVIEW_URL,
+  });
+
+  const handleApplyPreviewUrl = () => {
+    const cleaned = (form.url_vista_previa ?? '').trim() || DEFAULT_PREVIEW_URL;
+    setForm((prev) => ({ ...prev, url_vista_previa: cleaned }));
+    updateConfiguracion({ url_vista_previa: cleaned });
+    onNotify(`Enlace de vista previa aplicado: ${cleaned}`);
+  };
 
   const toggleDay = (dayNum: number) => {
     const exists = form.dias_laborables.includes(dayNum);
@@ -160,6 +171,34 @@ export function ConfiguracionAdminForm({ onNotify }: { onNotify: (msg: string) =
               </button>
             );
           })}
+        </div>
+      </div>
+
+      {/* Enlace de vista previa (iframe de Vistas de prueba) */}
+      <div className="max-w-2xl text-xs">
+        <label
+          htmlFor="preview-url-input"
+          className="mb-1 flex items-center gap-1.5 font-bold text-slate-600"
+        >
+          <Globe className="h-3.5 w-3.5 text-[#E6007E]" />
+          <span>Enlace de vista previa (Vistas de prueba)</span>
+        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            id="preview-url-input"
+            type="url"
+            value={form.url_vista_previa ?? ''}
+            placeholder={DEFAULT_PREVIEW_URL}
+            onChange={(e) => setForm({ ...form, url_vista_previa: e.target.value })}
+            className="min-w-[240px] flex-1 rounded-lg border border-slate-300 px-3 py-1.5 font-mono font-semibold text-slate-900 placeholder:text-slate-400"
+          />
+          <button
+            type="button"
+            onClick={handleApplyPreviewUrl}
+            className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-slate-700"
+          >
+            Aplicar
+          </button>
         </div>
       </div>
 
