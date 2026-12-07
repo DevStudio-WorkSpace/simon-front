@@ -439,7 +439,7 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
                   <th className="px-2 py-2">Check rápido</th>
                   <th className="px-2 py-2">Hora (24h · Enter)</th>
                   <th className="px-2 py-2">Origen</th>
-                  <th className="px-2 py-2">Estado calculado</th>
+                  <th className="px-2 py-2">Observación</th>
                 </tr>
               </thead>
               <tbody>
