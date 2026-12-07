@@ -44,15 +44,22 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
   // Listen to remote control and keyboard events
   useRemoteControlKeyboard();
 
-  // En Sprint 2 el tema claro es el diseño aprobado por defecto en la TV.
+  const theme = useScreenPlayerStore((state) => state.theme);
+
   useEffect(() => {
     useSimonModuleStore.getState().hydrate();
+  }, []);
+
+  // El tema se aplica al <html> para que globals.css pinte toda la pantalla.
+  // Se sincroniza con el store, que recibe los cambios del admin por Supabase,
+  // localStorage o la fila de control remoto.
+  useEffect(() => {
     const root = document.documentElement;
-    root.setAttribute('data-screen-theme', 'light');
+    root.setAttribute('data-screen-theme', theme);
     return () => {
       root.removeAttribute('data-screen-theme');
     };
-  }, []);
+  }, [theme]);
 
   useEffect(() => {
     initialize('TV-SALA-01');
