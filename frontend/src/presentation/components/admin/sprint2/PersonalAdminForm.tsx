@@ -212,21 +212,6 @@ export function PersonalAdminForm({ onNotify }: { onNotify: (msg: string) => voi
                       >
                         <Edit3 className="h-3.5 w-3.5" /> Editar
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              `¿Borrar a ${p.nombre_mostrar}? Se borran también sus marcaciones y novedades. No se puede deshacer.`,
-                            )
-                          ) {
-                            deletePersona(p.id);
-                          }
-                        }}
-                        className="ml-1 inline-flex items-center gap-1 rounded-md border border-red-200 px-2 py-1 font-bold text-red-700 hover:bg-red-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" /> Borrar
-                      </button>
                     </td>
                   </tr>
                 ))}

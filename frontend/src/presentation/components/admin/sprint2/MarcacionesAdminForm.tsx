@@ -107,7 +107,7 @@ function AttendanceStatusSelect({
   disabled,
   onChange,
 }: {
-  value: QuickStatusValue;
+  value: QuickStatusValue | '';
   disabled?: boolean;
   onChange: (next: QuickStatusValue) => void;
 }) {
@@ -123,7 +123,7 @@ function AttendanceStatusSelect({
     return () => document.removeEventListener('mousedown', handleOutside);
   }, [open]);
 
-  const current = STATUS_OPTIONS.find((o) => o.value === value) ?? STATUS_OPTIONS[2];
+  const current = value ? (STATUS_OPTIONS.find((o) => o.value === value) ?? null) : null;
 
   if (disabled) {
     return (
@@ -142,13 +142,24 @@ function AttendanceStatusSelect({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={`inline-flex h-8 w-32 items-center justify-between gap-1.5 rounded-lg border px-2.5 text-xs font-bold transition-all focus:outline-none focus:ring-2 focus:ring-[#E6007E]/25 ${current.triggerClass}`}
+        className={`inline-flex h-8 w-32 items-center justify-between gap-1.5 rounded-lg border px-2.5 text-xs font-bold transition-all focus:outline-none focus:ring-2 focus:ring-[#E6007E]/25 ${
+          current
+            ? current.triggerClass
+            : 'border-slate-300 bg-white text-slate-400 hover:border-slate-400'
+        }`}
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-label={current ? current.label : 'Seleccionar estado'}
       >
         <span className="inline-flex items-center gap-1.5 truncate">
-          {current.icon}
-          <span className="truncate">{current.label}</span>
+          {current ? (
+            <>
+              {current.icon}
+              <span className="truncate">{current.label}</span>
+            </>
+          ) : (
+            <span className="truncate">&nbsp;</span>
+          )}
         </span>
         <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" />
       </button>
@@ -294,6 +305,32 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
     }
   };
 
+  const handleClearDay = (
+    personaId: string,
+    hasPunchesOrNovedad: boolean,
+    hasStoredMotivo: boolean,
+  ) => {
+    const key = `${personaId}|${selectedDate}`;
+    if (hasPunchesOrNovedad) {
+      setManualPunch(personaId, selectedDate, null);
+    }
+    if (hasStoredMotivo) {
+      setSinRegistroMotivo(personaId, selectedDate, '');
+    }
+    setDraftTimes((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    setDraftMotivos((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    setEditingMotivoKey((prev) => (prev === key ? null : prev));
+    onNotify('Registro borrado');
+  };
+
   const handleNow = (personaId: string) => {
     const hhmm = limaNowHHMMSS().slice(0, 5);
     setDraftTimes((prev) => ({ ...prev, [`${personaId}|${selectedDate}`]: hhmm }));
@@ -416,6 +453,12 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
                   const manualPunch = dayPunches.find((m) => m.origen === 'manual');
 
                   const storedMotivo = dataset.motivos_sin_registro?.[key] ?? '';
+                  const hasDayNovedad = dataset.novedades.some(
+                    (n) =>
+                      n.persona_id === p.id && selectedDate >= n.desde && selectedDate <= n.hasta,
+                  );
+                  const hasDayRecord =
+                    dayPunches.length > 0 || hasDayNovedad || Boolean(storedMotivo);
                   const estado = att?.estado ?? 'sin_registro';
                   const effectiveMotivo =
                     storedMotivo || (estado === 'no_aplica' ? (att?.motivo ?? '') : '');
@@ -427,14 +470,21 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
                   const isNoTimeState = isBlankOrMotivoState || estado === 'falta';
                   const isFutureSelected = selectedDate > todayISO;
 
-                  const selectValue: QuickStatusValue =
+                  const isJustificadoState =
+                    estado === 'no_aplica' ||
+                    Boolean(effectiveMotivo) ||
+                    editingMotivoKey === key;
+
+                  const selectValue: QuickStatusValue | '' =
                     estado === 'a_tiempo'
                       ? 'a_tiempo'
                       : estado === 'tardanza'
                         ? 'tardanza'
                         : estado === 'falta'
                           ? 'falta'
-                          : 'justificado';
+                          : isJustificadoState
+                            ? 'justificado'
+                            : '';
 
                   const currentInputVal = isNoTimeState
                     ? (draftTimes[key] ?? '')
@@ -497,12 +547,20 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
                           </button>
                           <button
                             type="button"
-                            disabled={!manualPunch}
-                            onClick={() => handleSaveTime(p.id, '')}
+                            disabled={isFutureSelected || !hasDayRecord}
+                            onClick={() =>
+                              handleClearDay(
+                                p.id,
+                                dayPunches.length > 0 || hasDayNovedad,
+                                Boolean(storedMotivo),
+                              )
+                            }
                             title={
-                              manualPunch
-                                ? 'Borrar la marcación manual de este día'
-                                : 'Sin marcación manual que borrar (las importadas se corrigen con novedad)'
+                              isFutureSelected
+                                ? 'Día futuro bloqueado'
+                                : hasDayRecord
+                                  ? 'Borrar el registro de este día'
+                                  : 'Sin registro que borrar en este día'
                             }
                             className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
                           >
@@ -540,6 +598,8 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
                               <span className="inline-flex items-center gap-1 rounded-md bg-slate-200/80 px-2.5 py-1 font-bold text-slate-500">
                                 <Lock className="h-3 w-3" /> Bloqueado
                               </span>
+                            ) : !isJustificadoState ? (
+                              <span className="text-slate-400">—</span>
                             ) : editingMotivoKey === key || !effectiveMotivo ? (
                               <input
                                 type="text"
