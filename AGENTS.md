@@ -70,6 +70,10 @@ Si necesitas un cambio de esquema, no lo apliques tú. Escribe una migración en
 - Si una regla de negocio no está clara (tolerancias, horarios, reglas de puntos), pregunta. No la inventes.
 - Antes de cambiar un archivo grande, lee el área afectada completa: el proyecto tiene pruebas que dependen del texto exacto de algunos componentes.
 
+## Documentación viva
+
+- [`docs/FUNCIONALIDAD.md`](docs/FUNCIONALIDAD.md) describe lo que el sistema hace hoy. Si tu cambio altera comportamiento, actualízalo en el mismo pull request.
+
 ## Problemas conocidos
 
 Revisa la lista vigente en el informe de cada entrega (`docs/entregas/`) y en los issues del repositorio antes de empezar.

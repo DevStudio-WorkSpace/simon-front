@@ -61,7 +61,7 @@ export async function loadSimonDataset(): Promise<SimonModuleDataset | null> {
   const configuracion = (cfg.data?.data ?? null) as SimonConfiguracion | null;
   if (!configuracion) return null;
 
-  return {
+  const remote: SimonModuleDataset = {
     configuracion,
     personas: personas.data as SimonPersona[],
     marcaciones: (marcaciones.data as Row[]).map(
@@ -91,6 +91,8 @@ export async function loadSimonDataset(): Promise<SimonModuleDataset | null> {
       ]),
     ),
   };
+  lastSynced = remote;
+  return remote;
 }
 
 // Cada lote debe tener exactamente las mismas columnas. Si una fila trae una llave que otra
@@ -176,52 +178,110 @@ const importacionRow = (i: SimonImportacionLog) =>
     ['personas_nuevas', 0],
   ]);
 
-/** Borra en la tabla las filas que ya no están en el dataset y sube las vigentes. */
-async function syncTable(table: string, key: string, rows: Row[]): Promise<void> {
-  const db = getSupabase();
-  if (rows.length > 0) {
-    const { error } = await db.from(table).upsert(rows, { onConflict: key });
-    if (error) throw new Error(`${table}: ${error.message}`);
-  }
-  const keep = rows.map((r) => String(r[key]));
-  const del = keep.length
-    ? db
-        .from(table)
-        .delete()
-        .not(key, 'in', `(${keep.map((k) => `"${k}"`).join(',')})`)
-    : db.from(table).delete().not(key, 'is', null);
-  const { error } = await del;
+// Última versión confirmada por Supabase. Solo se borra lo que aquí aparece y ya no está
+// en el dataset que se guarda: así un navegador con copia vieja nunca borra datos que no conoce.
+let lastSynced: SimonModuleDataset | null = null;
+
+function idsOf<T>(rows: T[] | undefined, key: (r: T) => string): Set<string> {
+  return new Set((rows ?? []).map(key));
+}
+
+async function upsertRows(table: string, key: string, rows: Row[]): Promise<void> {
+  if (rows.length === 0) return;
+  const { error } = await getSupabase().from(table).upsert(rows, { onConflict: key });
+  if (error) throw new Error(`${table}: ${error.message}`);
+}
+
+async function deleteIds(table: string, key: string, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const { error } = await getSupabase().from(table).delete().in(key, ids);
   if (error) throw new Error(`${table}: ${error.message}`);
 }
 
 /**
- * Guarda el dataset completo. Orden por llaves foráneas: personas antes que
- * marcaciones, novedades y servicios; los hijos se borran antes que los padres.
+ * Guarda el dataset. Siempre hace upsert de lo que tiene. Solo borra las filas que la
+ * última versión confirmada tenía y el dataset nuevo ya no tiene.
+ * Orden: personas antes que marcaciones, novedades y servicios (llaves foráneas).
  */
 export async function saveSimonDataset(dataset: SimonModuleDataset): Promise<void> {
   if (!isSupabaseConfigured) return;
   const db = getSupabase();
+  const prev = lastSynced;
 
   const cfg = await db
     .from(T.configuracion)
     .upsert({ id: 1, data: dataset.configuracion, updated_at: new Date().toISOString() });
   if (cfg.error) throw new Error(cfg.error.message);
 
-  await syncTable(T.personas, 'id', dataset.personas.map(personaRow));
-  await syncTable(T.marcaciones, 'id', dataset.marcaciones.map(marcacionRow));
-  await syncTable(T.novedades, 'id', dataset.novedades.map(novedadRow));
-  await syncTable(T.servicios, 'id', dataset.servicios.map(servicioRow));
-  await syncTable(T.importaciones, 'id', dataset.importaciones.map(importacionRow));
+  const removedIds = (get: (d: SimonModuleDataset) => { id: string }[]): string[] => {
+    if (!prev) return [];
+    const keep = idsOf(get(dataset), (r) => r.id);
+    return get(prev)
+      .map((r) => r.id)
+      .filter((id) => !keep.has(id));
+  };
 
-  // Motivos: llave compuesta (persona, fecha); se reemplazan completos.
-  const motivoRows = Object.entries(dataset.motivos_sin_registro ?? {}).map(([key, motivo]) => {
-    const [persona_id, fecha] = key.split('|');
-    return { persona_id, fecha, motivo };
-  });
-  const { error: delMotivos } = await db.from(T.motivos).delete().not('persona_id', 'is', null);
-  if (delMotivos) throw new Error(`${T.motivos}: ${delMotivos.message}`);
+  // Hijos antes que padres al borrar; padres antes que hijos al subir.
+  await deleteIds(
+    T.marcaciones,
+    'id',
+    removedIds((d) => d.marcaciones),
+  );
+  await deleteIds(
+    T.novedades,
+    'id',
+    removedIds((d) => d.novedades),
+  );
+  await deleteIds(
+    T.servicios,
+    'id',
+    removedIds((d) => d.servicios),
+  );
+  await deleteIds(
+    T.personas,
+    'id',
+    removedIds((d) => d.personas),
+  );
+  await deleteIds(
+    T.importaciones,
+    'id',
+    removedIds((d) => d.importaciones as { id: string }[]),
+  );
+
+  await upsertRows(T.personas, 'id', dataset.personas.map(personaRow));
+  await upsertRows(T.marcaciones, 'id', dataset.marcaciones.map(marcacionRow));
+  await upsertRows(T.novedades, 'id', dataset.novedades.map(novedadRow));
+  await upsertRows(T.servicios, 'id', dataset.servicios.map(servicioRow));
+  await upsertRows(T.importaciones, 'id', dataset.importaciones.map(importacionRow));
+
+  // Motivos: llave compuesta (persona, fecha).
+  const motivoKey = (k: string) => {
+    const [persona_id, fecha] = k.split('|');
+    return { persona_id, fecha };
+  };
+  const nextMotivos = dataset.motivos_sin_registro ?? {};
+  const prevMotivos = prev?.motivos_sin_registro ?? {};
+  for (const k of Object.keys(prevMotivos)) {
+    if (!(k in nextMotivos)) {
+      const { persona_id, fecha } = motivoKey(k);
+      const { error } = await db
+        .from(T.motivos)
+        .delete()
+        .eq('persona_id', persona_id)
+        .eq('fecha', fecha);
+      if (error) throw new Error(`${T.motivos}: ${error.message}`);
+    }
+  }
+  const motivoRows = Object.entries(nextMotivos).map(([k, motivo]) => ({
+    ...motivoKey(k),
+    motivo,
+  }));
   if (motivoRows.length > 0) {
-    const { error } = await db.from(T.motivos).insert(motivoRows);
+    const { error } = await db
+      .from(T.motivos)
+      .upsert(motivoRows, { onConflict: 'persona_id,fecha' });
     if (error) throw new Error(`${T.motivos}: ${error.message}`);
   }
+
+  lastSynced = dataset;
 }

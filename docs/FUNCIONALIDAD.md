@@ -1,0 +1,83 @@
+# Funcionalidad actual de SIMON
+
+Estado de lo que el sistema hace hoy. **Cada cambio de código que altere comportamiento debe actualizar este archivo** en el mismo pull request. Si algo no está verificado, márcalo como `(sin verificar)`.
+
+Última revisión: 2026-12-07.
+
+## 1. Piezas
+
+| Pieza | Ruta | Para qué |
+| --- | --- | --- |
+| TV | `/pantalla/TV-SALA-01` | Pantalla de la sala. Rota vistas solas. Solo lectura, salvo el control remoto. |
+| Admin | `/admin` | Edita todo lo que sale en la TV. Pide correo y contraseña (ver sección 6). |
+| Vistas de prueba | `/vista/<slug>`, `/vista` | Muestran una sola vista para revisarla. No controlan la TV. |
+
+## 2. La TV
+
+- **Rotación:** muestra las vistas activas en el orden de la configuración. Cada vista dura `secondsPerSlide` (10 s por defecto). Un reloj de rotación decide cuándo cambiar.
+- **Control remoto y teclas:** flecha izquierda anterior, derecha siguiente, OK pausa o play. El control se guarda en Supabase (`screen_control`) y la TV lo relee cada 2 s, así que un cambio hecho en el admin se refleja en la TV.
+- **Pausa:** al pausar, la TV se queda en la vista actual. Se reanuda sola después de `NEXT_PUBLIC_AUTO_RESUME_MINUTES` (10 min por defecto) según el código de `NEXT_PUBLIC_*`. (sin verificar: que la reanudación automática esté conectada en producción.)
+- **Tema:** claro u oscuro, guardado en `localStorage` (`simon-screen-theme`) y en Supabase. Con tema oscuro, `globals.css` redefine los colores blancos. Las filas alternas de servicios y puntualidad ya tienen color oscuro. El texto gris claro (`text-slate-500/600`) no está ajustado (sin verificar en la TV).
+- **Paginación:** la vista de servicios pasa páginas (1/2, 2/2) antes de cambiar de vista.
+
+## 3. Vistas que muestra la TV
+
+Cada vista tiene su componente en `frontend/src/presentation/components/slides/`.
+
+1. **Servicios de hoy:** lista de servicios de hoy con prioridad, hora, técnico, cliente, servicio, máquina y estado. Los urgentes van primero. Números con formato `#001`. Fila separadora **MAÑANA**. Datos en la tabla `services`.
+2. **Puntualidad de hoy:** quiénes llegaron a tiempo y cuántos llegaron tarde. Datos del módulo Sprint 2.
+3. **Puntualidad semanal y mensual:** grilla de asistencia y porcentajes. Datos del módulo Sprint 2.
+4. **Anuncios:** anuncios activos de la tabla `announcements`, con fecha de inicio y fin.
+5. **Actividades, ranking y meta:** existen en `vistasPrueba.ts`. (sin verificar: cuáles están activas en la TV real.)
+
+## 4. Admin: secciones
+
+| Sección (id) | Qué hace | Dónde se guarda |
+| --- | --- | --- |
+| Control (`control`) | Vista actual, pausa, orden y segundos de la TV. | `screen_control` |
+| Servicios (`servicios`) | Alta, edición y borrado de servicios de hoy. | `services` |
+| Marcaciones (`marcaciones`) | Asistencia por día: check rápido (a tiempo, tardanza, justificado, falta), hora manual en formato 24h y botón Borrar por fila. Vista semanal y mensual. | Sprint 2, `simon_marcaciones` |
+| Personal (`personal`) | Fichas de personas. Confirmar o descartar las que están por revisar. Borrar desde la ficha. | `simon_personas` |
+| Novedades (`novedades`) | Falta, permiso, vacaciones, licencia, feriado o ingreso en cliente, por persona y rango de fechas. Tienen prioridad sobre la marcación. | `simon_novedades` |
+| Importación (`importacion`) | Carga de marcaciones desde el huellero. | `simon_importaciones` y `simon_marcaciones` |
+| Configuración (`configuracion`) | Hora de entrada (08:45), tolerancia (08:50), ingreso hasta (12:00), límite en cliente (09:30), días laborables, meta y mes de puntualidad. Botón **Restaurar datos de ejemplo** (pide confirmación y reemplaza todo en Supabase). | `simon_configuracion` |
+| Vistas de prueba (`vistas`) | Enlaces a `/vista/<slug>`. | (no guarda nada) |
+
+El admin también muestra un aviso cuando hay cambios guardándose o un guardado falló.
+
+## 5. Datos y dónde viven
+
+| Dato | Fuente | Copia local |
+| --- | --- | --- |
+| Servicios de la TV | Supabase `services` | `simon-local-services` (solo sin credenciales) |
+| Anuncios | Supabase `announcements` | — |
+| Control de la TV | Supabase `screen_control` | — |
+| Módulo Sprint 2 | Supabase `simon_*` | `simon-s2-dataset-v1` (respaldo) y `simon-s2-pending-v1` (cambios sin confirmar) |
+
+### Sincronización del módulo Sprint 2
+
+- **Al cargar:** primero se muestra la copia local, y después se reemplaza por lo que haya en Supabase. Si hay un cambio pendiente, ese cambio gana.
+- **Al guardar:** la pantalla y la copia local se actualizan al instante. El guardado a Supabase va en cola, y uno empieza cuando termina el anterior.
+- **Qué se borra en Supabase:** solo las filas que la última versión confirmada tenía y el dataset nuevo ya no tiene (`lastSynced` en `simonApi.ts`). Un navegador con copia vieja no borra datos que no conoce.
+- **Si falla:** el cambio queda en `simon-s2-pending-v1` y se reintenta cada 5 s. El admin muestra el error.
+- **Limitaciones conocidas:** la TV solo carga Sprint 2 al abrirse, sin refresco en vivo. Supabase devuelve como máximo 1000 filas por consulta.
+
+## 6. Acceso y seguridad
+
+- El login del admin es de interfaz. Hay un botón **Autocompletar demo** que llena credenciales de prueba. No hay autenticación real: las tablas de Supabase permiten lectura y escritura a `anon`.
+- Las claves del proyecto van en `frontend/.env.local` (no se sube). Solo se usa la clave publicable.
+- Asesores de seguridad de Supabase: sin avisos al 2026-12-07.
+
+## 7. Reglas de asistencia (Sprint 2)
+
+- A tiempo: hasta las 08:50 (tolerancia). Tardanza: desde las 08:51.
+- Ingreso en cliente: límite 09:30.
+- Novedades mandan sobre la marcación; la marcación manda sobre la falta con aviso.
+- Las reglas viven en `frontend/src/infrastructure/mocks/sprint2/attendanceEngine.ts` y en la configuración del admin.
+
+## 8. Problemas conocidos
+
+- Dos pruebas de `ScreenSlides.test.tsx` fallan desde los cambios del editor de servicios de Elliot.
+- Los datos de prueba de Sprint 2 (308 marcaciones y 4 novedades) se perdieron de la base al sincronizar con una copia vieja. Sin restaurar al 2026-12-07.
+- Texto gris en tema oscuro sin ajustar.
+- Las políticas de Supabase son públicas. Falta login real.
