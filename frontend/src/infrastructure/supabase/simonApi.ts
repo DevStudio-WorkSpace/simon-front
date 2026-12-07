@@ -93,6 +93,89 @@ export async function loadSimonDataset(): Promise<SimonModuleDataset | null> {
   };
 }
 
+// Cada lote debe tener exactamente las mismas columnas. Si una fila trae una llave que otra
+// no trae (por ejemplo created_at, que solo viene de la base), PostgREST pone NULL en las
+// que faltan y no usa el DEFAULT, y las columnas NOT NULL fallan.
+const pick = <T extends Record<string, unknown>>(
+  row: T,
+  columns: Array<[keyof T & string, unknown]>,
+): Row =>
+  Object.fromEntries(
+    columns.map(([col, fallback]) => [col, row[col] === undefined ? fallback : row[col]]),
+  );
+
+const personaRow = (p: SimonPersona) =>
+  pick(p as unknown as Row, [
+    ['id', null],
+    ['nombre_mostrar', null],
+    ['nombre_corto', null],
+    ['nombre_huellero', null],
+    ['codigo_huellero', null],
+    ['perfil_id', null],
+    ['area', 'por_confirmar'],
+    ['equipo_tecnico', false],
+    ['hora_entrada', null],
+    ['tolerancia_hasta', null],
+    ['dias_laborables', null],
+    ['desde', null],
+    ['hasta', null],
+    ['estado', 'por_revisar'],
+  ]);
+
+const marcacionRow = (m: SimonMarcacion) =>
+  pick(m as unknown as Row, [
+    ['id', null],
+    ['persona_id', null],
+    ['fecha', null],
+    ['hora', null],
+    ['origen', null],
+    ['importacion_id', null],
+  ]);
+
+const novedadRow = (n: SimonNovedad) =>
+  pick(n as unknown as Row, [
+    ['id', null],
+    ['persona_id', null],
+    ['tipo', null],
+    ['desde', null],
+    ['hasta', null],
+    ['hora_llegada', null],
+    ['hora_limite', null],
+  ]);
+
+const servicioRow = (s: SimonServicioManual) =>
+  pick({ ...s, fecha: s.fecha || SIN_FECHA } as unknown as Row, [
+    ['id', null],
+    ['origen', 'manual'],
+    ['numero_orden', null],
+    ['fecha', null],
+    ['hora', null],
+    ['cliente_id', null],
+    ['cliente_texto', ''],
+    ['atencion', null],
+    ['tipo_servicio', ''],
+    ['maquina', null],
+    ['tecnico_id', null],
+    ['acompanante_id', null],
+    ['prioridad', 'normal'],
+    ['estado', 'programado'],
+    ['motivo_espera', null],
+    ['posventa_pendiente', false],
+    ['cerrado', false],
+    ['anulado', false],
+  ]);
+
+const importacionRow = (i: SimonImportacionLog) =>
+  pick(i as unknown as Row, [
+    ['id', null],
+    ['archivo', null],
+    ['fecha', null],
+    ['filas', 0],
+    ['insertadas', 0],
+    ['repetidas', 0],
+    ['personas_nuevas', 0],
+  ]);
+
 /** Borra en la tabla las filas que ya no están en el dataset y sube las vigentes. */
 async function syncTable(table: string, key: string, rows: Row[]): Promise<void> {
   const db = getSupabase();
@@ -102,7 +185,10 @@ async function syncTable(table: string, key: string, rows: Row[]): Promise<void>
   }
   const keep = rows.map((r) => String(r[key]));
   const del = keep.length
-    ? db.from(table).delete().not(key, 'in', `(${keep.map((k) => `"${k}"`).join(',')})`)
+    ? db
+        .from(table)
+        .delete()
+        .not(key, 'in', `(${keep.map((k) => `"${k}"`).join(',')})`)
     : db.from(table).delete().not(key, 'is', null);
   const { error } = await del;
   if (error) throw new Error(`${table}: ${error.message}`);
@@ -121,31 +207,11 @@ export async function saveSimonDataset(dataset: SimonModuleDataset): Promise<voi
     .upsert({ id: 1, data: dataset.configuracion, updated_at: new Date().toISOString() });
   if (cfg.error) throw new Error(cfg.error.message);
 
-  await syncTable(
-    T.personas,
-    'id',
-    dataset.personas.map((p) => ({ ...p })),
-  );
-  await syncTable(
-    T.marcaciones,
-    'id',
-    dataset.marcaciones.map((m) => ({ ...m })),
-  );
-  await syncTable(
-    T.novedades,
-    'id',
-    dataset.novedades.map((n) => ({ ...n })),
-  );
-  await syncTable(
-    T.servicios,
-    'id',
-    dataset.servicios.map((s) => ({ ...s, fecha: s.fecha || SIN_FECHA })),
-  );
-  await syncTable(
-    T.importaciones,
-    'id',
-    dataset.importaciones.map((i) => ({ ...i })),
-  );
+  await syncTable(T.personas, 'id', dataset.personas.map(personaRow));
+  await syncTable(T.marcaciones, 'id', dataset.marcaciones.map(marcacionRow));
+  await syncTable(T.novedades, 'id', dataset.novedades.map(novedadRow));
+  await syncTable(T.servicios, 'id', dataset.servicios.map(servicioRow));
+  await syncTable(T.importaciones, 'id', dataset.importaciones.map(importacionRow));
 
   // Motivos: llave compuesta (persona, fecha); se reemplazan completos.
   const motivoRows = Object.entries(dataset.motivos_sin_registro ?? {}).map(([key, motivo]) => {
