@@ -1,7 +1,17 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Edit3, Plus, Search, UserCheck, Wrench, X, XCircle } from 'lucide-react';
+import {
+  CheckCircle2,
+  Edit3,
+  Plus,
+  Search,
+  Trash2,
+  UserCheck,
+  Wrench,
+  X,
+  XCircle,
+} from 'lucide-react';
 import type { SimonArea, SimonPersona } from '../../../../domain/models/sprint2';
 import { useSimonModuleStore } from '../../../../application/store/simonModuleStore';
 import { limaTodayKey } from '../../../../infrastructure/mocks/sprint2/attendanceEngine';
@@ -15,7 +25,8 @@ const AREAS: Array<{ value: SimonArea; label: string }> = [
 ];
 
 export function PersonalAdminForm({ onNotify }: { onNotify: (msg: string) => void }) {
-  const { dataset, upsertPersona, confirmPersona, discardPersona } = useSimonModuleStore();
+  const { dataset, upsertPersona, confirmPersona, discardPersona, deletePersona } =
+    useSimonModuleStore();
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<SimonPersona | null>(null);
 
@@ -151,7 +162,9 @@ export function PersonalAdminForm({ onNotify }: { onNotify: (msg: string) => voi
 
       {/* Table + Side Panel */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className={`rounded-xl border border-slate-200 bg-white p-4 ${editing ? 'lg:col-span-7' : 'lg:col-span-12'}`}>
+        <div
+          className={`rounded-xl border border-slate-200 bg-white p-4 ${editing ? 'lg:col-span-7' : 'lg:col-span-12'}`}
+        >
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
@@ -198,6 +211,21 @@ export function PersonalAdminForm({ onNotify }: { onNotify: (msg: string) => voi
                         className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 font-bold text-slate-700 hover:bg-slate-100"
                       >
                         <Edit3 className="h-3.5 w-3.5" /> Editar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              `¿Borrar a ${p.nombre_mostrar}? Se borran también sus marcaciones y novedades. No se puede deshacer.`,
+                            )
+                          ) {
+                            deletePersona(p.id);
+                          }
+                        }}
+                        className="ml-1 inline-flex items-center gap-1 rounded-md border border-red-200 px-2 py-1 font-bold text-red-700 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Borrar
                       </button>
                     </td>
                   </tr>
@@ -311,9 +339,7 @@ export function PersonalAdminForm({ onNotify }: { onNotify: (msg: string) => voi
                   placeholder={dataset.configuracion.hora_entrada}
                   maxLength={5}
                   value={editing.hora_entrada ?? ''}
-                  onChange={(e) =>
-                    setEditing({ ...editing, hora_entrada: e.target.value || null })
-                  }
+                  onChange={(e) => setEditing({ ...editing, hora_entrada: e.target.value || null })}
                   className="w-20 rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono font-bold"
                 />
               </div>

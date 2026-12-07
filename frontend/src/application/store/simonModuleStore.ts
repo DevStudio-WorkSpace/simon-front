@@ -87,6 +87,8 @@ interface SimonModuleState {
   upsertPersona: (persona: SimonPersona) => void;
   confirmPersona: (id: string) => void;
   discardPersona: (id: string) => void;
+  /** Borra la persona y sus marcaciones y novedades; limpia las referencias en servicios manuales. */
+  deletePersona: (id: string) => void;
 
   /** Registra o elimina marcación manual (HH:MM) para persona + fecha */
   setManualPunch: (personaId: string, fecha: string, horaHHMM: string | null) => void;
@@ -185,6 +187,27 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
 
     getVistaPuntualidadMes: (anio?: number, mes?: number) =>
       computeVistaPuntualidadMes(get().dataset, anio, mes),
+
+    deletePersona: (id: string) => {
+      const { dataset } = get();
+      const motivos = Object.fromEntries(
+        Object.entries(dataset.motivos_sin_registro ?? {}).filter(
+          ([key]) => !key.startsWith(`${id}|`),
+        ),
+      );
+      commit({
+        ...dataset,
+        personas: dataset.personas.filter((p) => p.id !== id),
+        marcaciones: dataset.marcaciones.filter((m) => m.persona_id !== id),
+        novedades: dataset.novedades.filter((n) => n.persona_id !== id),
+        servicios: dataset.servicios.map((s) => ({
+          ...s,
+          tecnico_id: s.tecnico_id === id ? null : s.tecnico_id,
+          acompanante_id: s.acompanante_id === id ? null : s.acompanante_id,
+        })),
+        motivos_sin_registro: motivos,
+      });
+    },
 
     upsertPersona: (persona: SimonPersona) => {
       const { dataset } = get();

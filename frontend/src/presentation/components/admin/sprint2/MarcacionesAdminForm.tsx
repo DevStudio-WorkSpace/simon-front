@@ -437,7 +437,7 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
                           : 'justificado';
 
                   const currentInputVal = isNoTimeState
-                    ? draftTimes[key] ?? ''
+                    ? (draftTimes[key] ?? '')
                     : draftTimes[key] !== undefined
                       ? draftTimes[key]
                       : (manualPunch?.hora.slice(0, 5) ?? att?.hora_ingreso ?? '');
@@ -447,9 +447,7 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
                       <td className="px-2 py-1.5 font-bold text-slate-900">
                         <div className="flex items-center gap-1.5">
                           <span>{p.nombre_mostrar}</span>
-                          {p.equipo_tecnico && (
-                            <Wrench className="h-3.5 w-3.5 text-emerald-600" />
-                          )}
+                          {p.equipo_tecnico && <Wrench className="h-3.5 w-3.5 text-emerald-600" />}
                         </div>
                       </td>
 
@@ -496,6 +494,19 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
                           >
                             <Clock className="h-3 w-3" />
                             Ahora
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!manualPunch}
+                            onClick={() => handleSaveTime(p.id, '')}
+                            title={
+                              manualPunch
+                                ? 'Borrar la marcación manual de este día'
+                                : 'Sin marcación manual que borrar (las importadas se corrigen con novedad)'
+                            }
+                            className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            Borrar
                           </button>
                         </div>
                       </td>
@@ -871,7 +882,10 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
               </thead>
               <tbody>
                 {monthlyPreview.personas.map((person) => (
-                  <tr key={person.persona_id} className="border-t border-slate-100 even:bg-slate-50/60">
+                  <tr
+                    key={person.persona_id}
+                    className="border-t border-slate-100 even:bg-slate-50/60"
+                  >
                     <td className="px-3 py-2 font-bold text-slate-900">
                       <div className="flex items-center gap-1.5">
                         <span>{person.nombre}</span>
