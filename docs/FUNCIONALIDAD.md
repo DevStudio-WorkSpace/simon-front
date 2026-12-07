@@ -16,7 +16,7 @@ Estado de lo que el sistema hace hoy. **Cada cambio de código que altere compor
 
 - **Rotación:** muestra las vistas activas en el orden de la configuración. Cada vista dura `secondsPerSlide` (10 s por defecto). Un reloj de rotación decide cuándo cambiar.
 - **Control remoto y teclas:** flecha izquierda anterior, derecha siguiente, OK pausa o play. El control se guarda en Supabase (`screen_control`) y la TV lo relee cada 2 s, así que un cambio hecho en el admin se refleja en la TV.
-- **Pausa:** al pausar, la TV se queda en la vista actual. Se reanuda sola después de `NEXT_PUBLIC_AUTO_RESUME_MINUTES` (10 min por defecto) según el código de `NEXT_PUBLIC_*`. (sin verificar: que la reanudación automática esté conectada en producción.)
+- **Pausa:** al pausar, la TV se queda en la vista actual. Ninguna variable de entorno controla la reanudación; el código actual no reanuda sola (sin verificar).
 - **Tema:** claro u oscuro, guardado en `localStorage` (`simon-screen-theme`) y en Supabase. Con tema oscuro, `globals.css` redefine los colores blancos. Las filas alternas de servicios y puntualidad ya tienen color oscuro. El texto gris claro (`text-slate-500/600`) no está ajustado (sin verificar en la TV).
 - **Paginación:** la vista de servicios pasa páginas (1/2, 2/2) antes de cambiar de vista.
 
