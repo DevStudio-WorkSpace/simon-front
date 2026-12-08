@@ -75,7 +75,7 @@ function ArrivalStatusCell({ person }: { person: PuntualidadDiaPersona }) {
 
 /**
  * Calcula cuántas filas caben en la columna "Ingresos de hoy" según su altura real,
- * para llenarla antes de pasar el resto a "Continuación". Debajo de `lg` (columnas
+ * para llenarla antes de pasar el resto a "Continuación". Debajo de `md` (columnas
  * apiladas) se mantiene el reparto fijo.
  */
 function useRowsPerColumn() {
@@ -88,7 +88,7 @@ function useRowsPerColumn() {
   const measure = useCallback(() => {
     const body = bodyRef.current;
     if (!body) return;
-    if (!window.matchMedia('(min-width: 1024px)').matches) {
+    if (!window.matchMedia('(min-width: 768px)').matches) {
       setRowsPerColumn(DEFAULT_ROWS_PER_COLUMN);
       return;
     }
@@ -139,7 +139,7 @@ function PeopleColumn({
   bodyRef?: React.Ref<HTMLDivElement>;
 }) {
   return (
-    <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 lg:absolute lg:inset-0 xl:p-5">
+    <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 md:absolute md:inset-0 xl:p-5">
       <div className="mb-2.5 flex items-center gap-2.5">
         <span className="h-6 w-1.5 rounded-full bg-[#E6007E] xl:h-8" />
         <h2 className="font-extrabold text-slate-900 text-[clamp(1.05rem,1.65vw,2rem)]">{title}</h2>
@@ -220,11 +220,11 @@ export function PunctualityTodaySlideV2({ data }: { data: VistaPuntualidadDiaRes
   return (
     <section className="flex min-h-0 w-full flex-1 flex-col gap-3 xl:gap-4">
       {/* Main 3-column grid */}
-      <div className="grid flex-1 grid-cols-1 gap-3 lg:grid-cols-12 xl:gap-4">
+      <div className="grid flex-1 grid-cols-1 gap-3 md:grid-cols-12 xl:gap-4">
         {/* Column 1: Ingresos de hoy — se llena según la altura disponible.
-            En lg las columnas de personal van en absolute para que la altura de la fila
+            En md las columnas de personal van en absolute para que la altura de la fila
             la marque la columna de resumen (o la pantalla), no la cantidad de filas. */}
-        <div className="relative lg:col-span-4">
+        <div className="relative md:col-span-4">
           <PeopleColumn
             title="Ingresos de hoy"
             rows={leftRows}
@@ -234,12 +234,12 @@ export function PunctualityTodaySlideV2({ data }: { data: VistaPuntualidadDiaRes
         </div>
 
         {/* Column 2: Continuación — lo que no cupo en la columna 1 */}
-        <div className="relative lg:col-span-4">
+        <div className="relative md:col-span-4">
           <PeopleColumn title="Continuación" rows={rightRows} top3OnTimeIds={top3OnTimeIds} />
         </div>
 
         {/* Column 3: Statistical Summary, Weekly Chart & Team Comparison */}
-        <div className="flex flex-col gap-3 lg:col-span-4 xl:gap-3.5">
+        <div className="flex flex-col gap-3 md:col-span-4 xl:gap-3.5">
           {/* 1. Resumen de hoy (KPI principal >= 80px en 1080p) */}
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 xl:p-4">
             <div className="flex items-center justify-between">
