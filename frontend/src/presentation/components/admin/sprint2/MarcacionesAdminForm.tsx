@@ -236,6 +236,15 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
     pinnedTvMonth.anio === previewYear &&
     pinnedTvMonth.mes === previewMonth;
 
+  const currentMondayISO = mondayOfWeek(todayISO);
+  const prevMondayISO = addDaysISO(currentMondayISO, -7);
+  const pinnedTvWeeks = dataset.configuracion.semanas_puntualidad_tv ?? null;
+  const effectiveWeek1 = pinnedTvWeeks?.primera || currentMondayISO;
+  const effectiveWeek2 = pinnedTvWeeks?.segunda || prevMondayISO;
+  const isSelectedWeek1 = effectiveWeek1 === selectedMonday;
+  const isSelectedWeek2 = effectiveWeek2 === selectedMonday;
+  const hasPinnedWeeks = Boolean(pinnedTvWeeks?.primera || pinnedTvWeeks?.segunda);
+
   const shiftPreviewMonth = (delta: number) => {
     let m = previewMonth + delta;
     let y = previewYear;
@@ -686,6 +695,96 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
             </div>
           </div>
 
+          {/* TV projection controls for Página 1 and Página 2 */}
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-700">
+              <Tv className="h-3.5 w-3.5 text-[#E6007E]" />
+              <span>
+                En TV · Pág. 1:{' '}
+                <strong className="text-slate-950">
+                  {formatWeekRangeLabel(effectiveWeek1, addDaysISO(effectiveWeek1, 5))}
+                </strong>
+              </span>
+              <span className="text-slate-300">|</span>
+              <span>
+                Pág. 2:{' '}
+                <strong className="text-slate-950">
+                  {formatWeekRangeLabel(effectiveWeek2, addDaysISO(effectiveWeek2, 5))}
+                </strong>
+              </span>
+              {!hasPinnedWeeks && (
+                <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
+                  Automático
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                disabled={isSelectedWeek1 && Boolean(pinnedTvWeeks?.primera)}
+                onClick={() => {
+                  updateConfiguracion({
+                    semanas_puntualidad_tv: {
+                      primera: selectedMonday,
+                      segunda: pinnedTvWeeks?.segunda ?? null,
+                    },
+                  });
+                  onNotify(
+                    `TV actualizada: Página 1 semanal fijada en ${formatWeekRangeLabel(selectedMonday, addDaysISO(selectedMonday, 5))}`,
+                  );
+                }}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition-all ${
+                  isSelectedWeek1 && Boolean(pinnedTvWeeks?.primera)
+                    ? 'cursor-default bg-emerald-100 text-emerald-800'
+                    : 'bg-[#E6007E] text-white shadow-sm hover:bg-[#C9006E] active:scale-95'
+                }`}
+              >
+                <Tv className="h-3 w-3" />
+                <span>{isSelectedWeek1 && pinnedTvWeeks?.primera ? 'En Pág. 1' : 'Fijar en Pág. 1'}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={isSelectedWeek2 && Boolean(pinnedTvWeeks?.segunda)}
+                onClick={() => {
+                  updateConfiguracion({
+                    semanas_puntualidad_tv: {
+                      primera: pinnedTvWeeks?.primera ?? null,
+                      segunda: selectedMonday,
+                    },
+                  });
+                  onNotify(
+                    `TV actualizada: Página 2 semanal fijada en ${formatWeekRangeLabel(selectedMonday, addDaysISO(selectedMonday, 5))}`,
+                  );
+                }}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition-all ${
+                  isSelectedWeek2 && Boolean(pinnedTvWeeks?.segunda)
+                    ? 'cursor-default bg-emerald-100 text-emerald-800'
+                    : 'bg-slate-900 text-white shadow-sm hover:bg-slate-700 active:scale-95'
+                }`}
+              >
+                <Tv className="h-3 w-3" />
+                <span>{isSelectedWeek2 && pinnedTvWeeks?.segunda ? 'En Pág. 2' : 'Fijar en Pág. 2'}</span>
+              </button>
+
+              {hasPinnedWeeks && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateConfiguracion({ semanas_puntualidad_tv: null });
+                    setSelectedMonday(currentMondayISO);
+                    onNotify('TV semanal restaurada a Automático (semana actual y pasada)');
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  <span>Automático</span>
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-xs">
               <thead>
@@ -781,29 +880,18 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
                 <ChevronLeft className="h-4 w-4" />
               </button>
 
-              <select
-                value={previewMonth}
-                onChange={(e) => setPreviewMonth(Number(e.target.value))}
-                className="rounded-lg border-2 border-[#E6007E]/60 bg-white px-2.5 py-1.5 text-xs font-extrabold text-slate-900 focus:border-[#E6007E] focus:outline-none"
-              >
-                {MONTHS_FULL.map((name, idx) => (
-                  <option key={name} value={idx + 1}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={previewYear}
-                onChange={(e) => setPreviewYear(Number(e.target.value))}
-                className="rounded-lg border-2 border-[#E6007E]/60 bg-white px-2.5 py-1.5 text-xs font-extrabold text-slate-900 focus:border-[#E6007E] focus:outline-none"
-              >
-                {[todayYear - 1, todayYear, todayYear + 1].map((yr) => (
-                  <option key={yr} value={yr}>
-                    {yr}
-                  </option>
-                ))}
-              </select>
+              <SimonDatePicker
+                value={`${previewYear}-${String(previewMonth).padStart(2, '0')}-01`}
+                displayMode="month"
+                isDark={isDark}
+                onChange={(nextISO) => {
+                  const [y, m] = nextISO.split('-').map(Number);
+                  if (y && m) {
+                    setPreviewYear(y);
+                    setPreviewMonth(m);
+                  }
+                }}
+              />
 
               <button
                 type="button"

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React from 'react';
 import { AlertTriangle, BarChart3, CheckCircle2, Target, Wrench } from 'lucide-react';
 import type {
   PuntualidadDiaPersona,
@@ -9,7 +9,7 @@ import type {
 import { formatTardinessMinutes } from '../../../infrastructure/mocks/sprint2/attendanceEngine';
 import { useScreenPlayerStore } from '../../../application/store/screenPlayerStore';
 
-const DEFAULT_ROWS_PER_COLUMN = 8;
+const ROWS_PER_COLUMN = 10;
 const DAY_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
 function dayLabelFromISO(iso: string): string {
@@ -27,163 +27,116 @@ function getMedalClass(person: PuntualidadDiaPersona, top3OnTimeIds: string[]): 
 }
 
 function ArrivalStatusCell({ person }: { person: PuntualidadDiaPersona }) {
+  const pillBase =
+    'inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-0.5 text-[11px] font-extrabold tabular-nums lg:px-2.5 lg:py-1 lg:text-xs xl:text-base';
+
   switch (person.estado) {
     case 'a_tiempo':
       return (
-        <div className="flex flex-col items-end leading-tight">
-          <span className="inline-flex items-center gap-1 font-bold tabular-nums text-emerald-700">
-            <CheckCircle2 className="h-4 w-4 shrink-0 xl:h-5 xl:w-5" />
-            {person.hora ?? '—'}
-          </span>
-        </div>
+        <span
+          className={`${pillBase} bg-emerald-100/90 text-emerald-800`}
+          title={person.hora ? `Ingreso: ${person.hora}` : 'A tiempo'}
+        >
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700 xl:h-4 xl:w-4" />
+          <span>A tiempo</span>
+        </span>
       );
     case 'tardanza':
       return (
-        <div className="flex flex-col items-end leading-tight">
-          <span className="inline-flex items-center gap-1 font-extrabold tabular-nums text-amber-700">
-            {person.hora ?? '—'}
-            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 xl:h-5 xl:w-5" />+
-            {formatTardinessMinutes(person.minutos, true)}
-          </span>
-        </div>
-      );
-    case 'falta':
-      return (
-        <span className="rounded-md bg-red-100 px-2 py-0.5 text-xs font-extrabold text-red-700 xl:text-lg">
-          Falta
+        <span
+          className={`${pillBase} bg-amber-100/90 text-amber-900`}
+          title={person.hora ? `Ingreso: ${person.hora}` : 'Tardanza'}
+        >
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 xl:h-4 xl:w-4" />
+          <span>+{formatTardinessMinutes(person.minutos, true)}</span>
         </span>
       );
+    case 'falta':
+      return <span className={`${pillBase} bg-red-100 text-red-700`}>Falta</span>;
     case 'no_aplica':
       return (
-        <span className="rounded-md bg-slate-200/80 px-2 py-0.5 text-xs font-bold text-slate-600 xl:text-lg">
+        <span
+          className={`${pillBase} bg-slate-200/80 text-slate-600`}
+          title={person.motivo ?? 'No aplica'}
+        >
           {person.motivo ?? 'No aplica'}
         </span>
       );
     case 'pendiente':
-      return <span className="font-bold text-slate-400">—</span>;
     case 'sin_registro':
     default:
       return person.motivo && person.motivo !== 'Sin registro' ? (
-        <span className="rounded-md bg-slate-200/80 px-2 py-0.5 text-xs font-bold text-slate-600 xl:text-lg">
-          {person.motivo}
+        <span
+          className={`${pillBase} bg-slate-200/80 text-slate-700`}
+          title={person.motivo}
+        >
+          Justificado
         </span>
       ) : (
-        <span className="text-xs font-semibold text-slate-500 xl:text-lg">— Sin registro</span>
+        <span className={`${pillBase} bg-slate-200/60 font-bold text-slate-500`}>
+          Sin registro
+        </span>
       );
   }
-}
-
-/**
- * Calcula cuántas filas caben en la columna "Ingresos de hoy" según su altura real,
- * para llenarla antes de pasar el resto a "Continuación". Debajo de `md` (columnas
- * apiladas) se mantiene el reparto fijo.
- */
-function useRowsPerColumn() {
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const [rowsPerColumn, setRowsPerColumn] = useState(DEFAULT_ROWS_PER_COLUMN);
-  // Alto de fila máximo visto para el ancho actual: nunca baja mientras no cambie el
-  // ancho, así una fila un poco más alta no hace oscilar el reparto entre columnas.
-  const rowHeightRef = useRef({ width: 0, height: 0 });
-
-  const measure = useCallback(() => {
-    const body = bodyRef.current;
-    if (!body) return;
-    if (!window.matchMedia('(min-width: 768px)').matches) {
-      setRowsPerColumn(DEFAULT_ROWS_PER_COLUMN);
-      return;
-    }
-    const thead = body.querySelector('thead');
-    const rows = Array.from(body.querySelectorAll<HTMLTableRowElement>('tbody > tr'));
-    const width = body.clientWidth;
-    if (rowHeightRef.current.width !== width) rowHeightRef.current = { width, height: 0 };
-    const measured = rows.length
-      ? Math.max(...rows.map((r) => r.getBoundingClientRect().height))
-      : 0;
-    const rowHeight = Math.max(rowHeightRef.current.height, measured);
-    if (!rowHeight) return;
-    rowHeightRef.current.height = rowHeight;
-    const available = body.clientHeight - (thead?.getBoundingClientRect().height ?? 0);
-    const fit = Math.max(1, Math.floor((available + 1) / rowHeight));
-    setRowsPerColumn((prev) => (prev === fit ? prev : fit));
-  }, []);
-
-  // Re-medir tras cada render (cambian filas/página); solo actualiza si el valor cambia.
-  useLayoutEffect(() => {
-    measure();
-  });
-
-  useEffect(() => {
-    const body = bodyRef.current;
-    if (!body) return;
-    const ro = new ResizeObserver(() => measure());
-    ro.observe(body);
-    window.addEventListener('resize', measure);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, [measure]);
-
-  return { bodyRef, rowsPerColumn };
 }
 
 function PeopleColumn({
   title,
   rows,
   top3OnTimeIds,
-  bodyRef,
 }: {
   title: string;
   rows: PuntualidadDiaPersona[];
   top3OnTimeIds: string[];
-  bodyRef?: React.Ref<HTMLDivElement>;
 }) {
   return (
-    <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 md:absolute md:inset-0 xl:p-5">
-      <div className="mb-2.5 flex items-center gap-2.5">
-        <span className="h-6 w-1.5 rounded-full bg-[#E6007E] xl:h-8" />
-        <h2 className="font-extrabold text-slate-900 text-[clamp(1.05rem,1.65vw,2rem)]">{title}</h2>
+    <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-slate-50/70 p-2.5 md:absolute md:inset-0 lg:p-3.5 xl:p-5">
+      <div className="mb-2 flex items-center gap-2 lg:mb-2.5 lg:gap-2.5">
+        <span className="h-5 w-1.5 rounded-full bg-[#E6007E] lg:h-6 xl:h-8" />
+        <h2 className="whitespace-nowrap font-extrabold text-slate-900 text-base lg:text-[clamp(1.05rem,1.65vw,2rem)]">
+          {title}
+        </h2>
       </div>
 
-      <div ref={bodyRef} className="min-h-0 flex-1 overflow-hidden">
+      <div className="min-h-0 flex-1 overflow-hidden">
         <table className="w-full table-fixed border-collapse">
           <colgroup>
             <col className="w-[12%]" />
-            <col className="w-[54%]" />
-            <col className="w-[34%]" />
+            <col className="w-[50%] lg:w-[54%]" />
+            <col className="w-[38%] lg:w-[34%]" />
           </colgroup>
           <thead>
-            <tr className="border-b border-slate-200 text-left font-extrabold uppercase tracking-wide text-slate-500 text-[clamp(0.7rem,0.9vw,1.05rem)]">
-              <th className="pb-1.5">N.º</th>
-              <th className="pb-1.5">Personal</th>
-              <th className="pb-1.5 text-right">Hora</th>
+            <tr className="border-b border-slate-200 text-left font-extrabold uppercase tracking-wide text-slate-500 text-[10px] lg:text-[clamp(0.7rem,0.9vw,1.05rem)]">
+              <th className="pb-1 lg:pb-1.5">N.º</th>
+              <th className="pb-1 lg:pb-1.5">Personal</th>
+              <th className="pb-1 text-right lg:pb-1.5">Hora</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((p) => (
               <tr
                 key={p.persona_id}
-                className="border-t border-slate-200/60 text-[clamp(0.85rem,1.4vw,1.75rem)] leading-tight"
+                className="border-t border-slate-200/60 text-xs leading-tight lg:text-[clamp(0.85rem,1.4vw,1.75rem)]"
               >
-                <td className="py-1.5 xl:py-2.5">
+                <td className="py-1 lg:py-1.5 xl:py-2.5">
                   <span
-                    className={`inline-grid h-6 w-6 place-items-center rounded-full text-xs font-extrabold tabular-nums xl:h-9 xl:w-9 xl:text-lg ${getMedalClass(p, top3OnTimeIds)}`}
+                    className={`inline-grid h-5 w-5 place-items-center rounded-full text-[11px] font-extrabold tabular-nums lg:h-6 lg:w-6 lg:text-xs xl:h-9 xl:w-9 xl:text-lg ${getMedalClass(p, top3OnTimeIds)}`}
                   >
                     {p.orden}
                   </span>
                 </td>
-                <td className="py-1.5 pr-2 xl:py-2.5">
-                  <div className="flex items-center gap-1.5 min-w-0">
+                <td className="py-1 pr-1.5 lg:py-1.5 lg:pr-2 xl:py-2.5">
+                  <div className="flex min-w-0 items-center gap-1 lg:gap-1.5">
                     <span className="truncate font-bold text-slate-900">{p.nombre}</span>
                     {p.equipo_tecnico && (
                       <Wrench
-                        className="h-3.5 w-3.5 shrink-0 text-emerald-600 xl:h-5 xl:w-5"
+                        className="h-3 w-3 shrink-0 text-emerald-600 lg:h-3.5 lg:w-3.5 xl:h-5 xl:w-5"
                         aria-label="Equipo técnico"
                       />
                     )}
                   </div>
                 </td>
-                <td className="whitespace-nowrap py-1.5 text-right xl:py-2.5">
+                <td className="whitespace-nowrap py-1 text-right lg:py-1.5 xl:py-2.5">
                   <ArrivalStatusCell person={p} />
                 </td>
               </tr>
@@ -197,7 +150,7 @@ function PeopleColumn({
 
 export function PunctualityTodaySlideV2({ data }: { data: VistaPuntualidadDiaResponse }) {
   const progressPercent = useScreenPlayerStore((s) => s.progressPercent);
-  const { bodyRef, rowsPerColumn } = useRowsPerColumn();
+  const rowsPerColumn = ROWS_PER_COLUMN;
   const pageSize = rowsPerColumn * 2;
   const totalPages = Math.max(1, Math.ceil(data.personas.length / pageSize));
   const currentPage = Math.min(totalPages, Math.floor((progressPercent / 100) * totalPages) + 1);
@@ -218,85 +171,78 @@ export function PunctualityTodaySlideV2({ data }: { data: VistaPuntualidadDiaRes
   const restTeam = equipos.find((e) => e.equipo === 'resto');
 
   return (
-    <section className="flex min-h-0 w-full flex-1 flex-col gap-3 xl:gap-4">
+    <section className="flex min-h-0 w-full flex-1 flex-col gap-2 lg:gap-3 xl:gap-4">
       {/* Main 3-column grid */}
-      <div className="grid flex-1 grid-cols-1 gap-3 md:grid-cols-12 xl:gap-4">
-        {/* Column 1: Ingresos de hoy — se llena según la altura disponible.
-            En md las columnas de personal van en absolute para que la altura de la fila
-            la marque la columna de resumen (o la pantalla), no la cantidad de filas. */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-y-auto md:grid-cols-12 lg:gap-3 xl:gap-4">
+        {/* Column 1: Ingresos de hoy (10 filas) */}
         <div className="relative md:col-span-4">
-          <PeopleColumn
-            title="Ingresos de hoy"
-            rows={leftRows}
-            top3OnTimeIds={top3OnTimeIds}
-            bodyRef={bodyRef}
-          />
+          <PeopleColumn title="Ingresos de hoy" rows={leftRows} top3OnTimeIds={top3OnTimeIds} />
         </div>
 
-        {/* Column 2: Continuación — lo que no cupo en la columna 1 */}
+        {/* Column 2: Continuación (10 filas) */}
         <div className="relative md:col-span-4">
           <PeopleColumn title="Continuación" rows={rightRows} top3OnTimeIds={top3OnTimeIds} />
         </div>
 
-        {/* Column 3: Statistical Summary, Weekly Chart & Team Comparison */}
-        <div className="flex flex-col gap-3 md:col-span-4 xl:gap-3.5">
-          {/* 1. Resumen de hoy (KPI principal >= 80px en 1080p) */}
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 xl:p-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-5 w-5 text-emerald-700 xl:h-7 xl:w-7" />
-                <h2 className="text-base font-extrabold text-emerald-950 xl:text-2xl">
+        {/* Column 3: compacta solo en TV (< lg / ~960px); tamaño completo en PC (>= lg) */}
+        <div className="flex flex-col gap-2 md:col-span-4 lg:gap-3 xl:gap-3.5">
+          {/* 1. Resumen de hoy */}
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-2.5 lg:p-3.5 xl:p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5 lg:gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700 lg:h-5 lg:w-5 xl:h-7 xl:w-7" />
+                <h2 className="whitespace-nowrap text-sm font-extrabold text-emerald-950 lg:text-base xl:text-2xl">
                   A tiempo hoy
                 </h2>
               </div>
-              <span className="text-xs font-bold text-emerald-800/80 xl:text-base">
+              <span className="shrink-0 whitespace-nowrap text-[11px] font-bold text-emerald-800/80 lg:text-xs xl:text-base">
                 Límite {data.tolerancia_hasta}
               </span>
             </div>
 
-            <div className="mt-1 flex items-baseline gap-2.5">
-              <strong className="font-black leading-none text-emerald-800 tabular-nums text-[clamp(2.5rem,4.6vw,5.25rem)]">
+            <div className="mt-1 flex items-baseline gap-2 lg:gap-2.5">
+              <strong className="text-4xl font-black leading-none text-emerald-800 tabular-nums lg:text-[clamp(2.5rem,4.6vw,5.25rem)]">
                 {resumen.a_tiempo}
               </strong>
-              <span className="font-bold text-emerald-900/80 text-[clamp(1rem,1.65vw,2rem)]">
+              <span className="text-sm font-bold text-emerald-900/80 lg:text-[clamp(1rem,1.65vw,2rem)]">
                 de {resumen.personal}
               </span>
             </div>
 
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-emerald-200/80 pt-2 font-bold text-[clamp(0.75rem,1.05vw,1.25rem)]">
-              <span className="text-amber-800">▲ {resumen.tardanzas} tardanzas</span>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-emerald-200/80 pt-1.5 text-[11px] font-bold lg:mt-2 lg:gap-x-3 lg:pt-2 lg:text-[clamp(0.75rem,1.05vw,1.25rem)]">
+              <span className="whitespace-nowrap text-amber-800">▲ {resumen.tardanzas} tardanzas</span>
               <span className="text-slate-400">·</span>
-              <span className="text-slate-600">— {resumen.sin_registro} sin registro</span>
+              <span className="whitespace-nowrap text-slate-600">— {resumen.sin_registro} sin registro</span>
               <span className="text-slate-400">·</span>
-              <span className="text-red-700">{resumen.faltas} faltas</span>
+              <span className="whitespace-nowrap text-red-700">{resumen.faltas} faltas</span>
             </div>
           </div>
 
-          {/* 2. Puntualidad de la semana en curso (gráfico estadístico escala 0-100%) */}
-          <div className="flex-1 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 xl:p-4">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="h-5 w-1.5 rounded-full bg-[#E6007E] xl:h-7" />
-                <h2 className="text-base font-extrabold text-slate-900 xl:text-2xl">
+          {/* 2. Puntualidad de la semana en curso */}
+          <div className="flex-1 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-2.5 lg:p-3.5 xl:p-4">
+            <div className="mb-1.5 flex flex-nowrap items-center justify-between gap-1.5 lg:mb-2 lg:gap-2">
+              <div className="flex min-w-0 items-center gap-1.5 lg:gap-2">
+                <span className="h-4 w-1 shrink-0 rounded-full bg-[#E6007E] lg:h-5 lg:w-1.5 xl:h-7" />
+                <h2 className="whitespace-nowrap text-sm font-extrabold text-slate-900 lg:text-base xl:text-2xl">
                   Semana en curso
                 </h2>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-100 px-2.5 py-1 text-xs font-extrabold text-emerald-800 tabular-nums xl:text-lg">
-                <BarChart3 className="h-4 w-4" />
+              <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-emerald-100 px-2 py-0.5 text-[11px] font-extrabold text-emerald-800 tabular-nums lg:gap-1.5 lg:px-2.5 lg:py-1 lg:text-xs xl:text-lg">
+                <BarChart3 className="h-3.5 w-3.5 shrink-0 lg:h-4 lg:w-4" />
                 Promedio: {semana.promedio !== null ? `${semana.promedio}%` : '—'}
               </span>
             </div>
 
-            <div className="relative space-y-2 xl:space-y-2.5">
+            <div className="relative space-y-1.5 lg:space-y-2 xl:space-y-2.5">
               {/* Eje de referencia estadístico 0% / 50% / 100% */}
-              <div className="flex items-center gap-2 text-[10px] font-bold text-slate-400 xl:text-xs">
-                <span className="w-9 shrink-0" />
+              <div className="flex items-center gap-2 text-[9px] font-bold text-slate-400 lg:text-[10px] xl:text-xs">
+                <span className="w-7 shrink-0 lg:w-9" />
                 <div className="flex flex-1 justify-between">
                   <span>0%</span>
                   <span>50%</span>
                   <span>100%</span>
                 </div>
-                <span className="w-11 shrink-0 text-right" />
+                <span className="w-9 shrink-0 text-right lg:w-11" />
               </div>
 
               {semana.dias.map((d) => {
@@ -306,10 +252,10 @@ export function PunctualityTodaySlideV2({ data }: { data: VistaPuntualidadDiaRes
                   pct >= 85 ? 'bg-emerald-500' : pct >= 70 ? 'bg-amber-500' : 'bg-red-500';
                 return (
                   <div key={d.fecha} className="flex items-center gap-2">
-                    <span className="w-9 shrink-0 text-xs font-extrabold text-slate-700 xl:text-lg">
+                    <span className="w-7 shrink-0 text-[11px] font-extrabold text-slate-700 lg:w-9 lg:text-xs xl:text-lg">
                       {dayLabelFromISO(d.fecha)}
                     </span>
-                    <div className="relative h-3.5 flex-1 overflow-hidden rounded-full bg-slate-200/80 xl:h-5">
+                    <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200/80 lg:h-3.5 xl:h-5">
                       <div className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-slate-300/80" />
                       {hasVal && (
                         <div
@@ -318,7 +264,7 @@ export function PunctualityTodaySlideV2({ data }: { data: VistaPuntualidadDiaRes
                         />
                       )}
                     </div>
-                    <span className="w-11 shrink-0 text-right text-xs font-extrabold tabular-nums text-slate-800 xl:text-lg">
+                    <span className="w-9 shrink-0 text-right text-[11px] font-extrabold tabular-nums text-slate-800 lg:w-11 lg:text-xs xl:text-lg">
                       {hasVal ? `${pct}%` : '—'}
                     </span>
                   </div>
@@ -328,26 +274,26 @@ export function PunctualityTodaySlideV2({ data }: { data: VistaPuntualidadDiaRes
           </div>
 
           {/* 3. Comparación por equipo */}
-          <div className="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 xl:p-4">
-            <div className="mb-2 flex items-center gap-2">
-              <span className="h-5 w-1.5 rounded-full bg-[#E6007E] xl:h-7" />
-              <h2 className="text-base font-extrabold text-slate-900 xl:text-2xl">
+          <div className="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-2.5 lg:p-3.5 xl:p-4">
+            <div className="mb-1.5 flex items-center gap-1.5 lg:mb-2 lg:gap-2">
+              <span className="h-4 w-1 shrink-0 rounded-full bg-[#E6007E] lg:h-5 lg:w-1.5 xl:h-7" />
+              <h2 className="whitespace-nowrap text-sm font-extrabold text-slate-900 lg:text-base xl:text-2xl">
                 Comparación por equipo
               </h2>
             </div>
 
-            <div className="space-y-2.5">
+            <div className="space-y-1.5 lg:space-y-2.5">
               {[
                 { label: 'Técnicos', stat: techTeam },
                 { label: 'Resto del personal', stat: restTeam },
               ].map(({ label, stat }) => {
                 const pct = stat?.porcentaje ?? null;
                 return (
-                  <div key={label} className="flex items-center gap-2.5">
-                    <span className="w-32 shrink-0 text-xs font-bold text-slate-800 xl:w-44 xl:text-lg">
+                  <div key={label} className="flex items-center gap-2 lg:gap-2.5">
+                    <span className="w-24 shrink-0 text-[11px] font-bold leading-tight text-slate-800 lg:w-32 lg:text-xs xl:w-44 xl:text-lg">
                       {label}
                     </span>
-                    <div className="h-3.5 flex-1 overflow-hidden rounded-full bg-slate-200/80 xl:h-5">
+                    <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200/80 lg:h-3.5 xl:h-5">
                       {pct !== null && (
                         <div
                           className="h-full rounded-full bg-emerald-500"
@@ -355,7 +301,7 @@ export function PunctualityTodaySlideV2({ data }: { data: VistaPuntualidadDiaRes
                         />
                       )}
                     </div>
-                    <span className="w-12 shrink-0 text-right text-xs font-extrabold tabular-nums text-slate-900 xl:text-lg">
+                    <span className="w-9 shrink-0 text-right text-[11px] font-extrabold tabular-nums text-slate-900 lg:w-12 lg:text-xs xl:text-lg">
                       {pct !== null ? `${pct}%` : '—'}
                     </span>
                   </div>

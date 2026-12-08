@@ -35,6 +35,11 @@ function formatReadable(iso: string): string {
   return `${String(d).padStart(2, '0')} ${MONTHS_ES[Math.max(0, Math.min(11, m - 1))].slice(0, 3).toLowerCase()} ${y}`;
 }
 
+function formatReadableMonth(iso: string): string {
+  const { y, m } = parseISO(iso);
+  return `${MONTHS_ES[Math.max(0, Math.min(11, m - 1))]} ${y}`;
+}
+
 interface SimonDatePickerProps {
   value: string; // YYYY-MM-DD o '' cuando allowEmpty es true
   onChange: (nextISO: string) => void;
@@ -42,6 +47,8 @@ interface SimonDatePickerProps {
   minDate?: string; // YYYY-MM-DD: bloquea días anteriores
   allowEmpty?: boolean;
   emptyLabel?: string;
+  /** 'date' muestra "08 dic 2026"; 'month' muestra "Diciembre 2026" y al elegir cualquier día toma su mes y año. */
+  displayMode?: 'date' | 'month';
 }
 
 export function SimonDatePicker({
@@ -51,6 +58,7 @@ export function SimonDatePicker({
   minDate,
   allowEmpty = false,
   emptyLabel = 'Sin fecha (Por agendar)',
+  displayMode = 'date',
 }: SimonDatePickerProps) {
   const [open, setOpen] = useState(false);
   const todayISO = limaTodayKey();
@@ -123,7 +131,11 @@ export function SimonDatePicker({
       >
         <Calendar className="h-4 w-4 text-[#E6007E]" />
         <span className={value ? 'capitalize' : 'text-amber-700'}>
-          {value ? formatReadable(value) : emptyLabel}
+          {value
+            ? displayMode === 'month'
+              ? formatReadableMonth(value)
+              : formatReadable(value)
+            : emptyLabel}
         </span>
       </button>
 

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Fragment, useEffect, useState } from 'react';
+import React, { Fragment, useEffect } from 'react';
 import {
   AlertTriangle,
   Calendar,
@@ -13,6 +13,7 @@ import {
   UserX,
   Wrench,
 } from 'lucide-react';
+import { useScreenPlayerStore } from '../../../application/store/screenPlayerStore';
 
 const PAGE_SIZE = 12;
 import type {
@@ -63,7 +64,9 @@ function ModalityIcon({ atencion }: { atencion: SimonAtencionModalidad }) {
 }
 
 export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionResponse }) {
-  const [pageIndex, setPageIndex] = useState(0);
+  const pageIndex = useScreenPlayerStore((s) => s.pageIndex);
+  const setServicesPages = useScreenPlayerStore((s) => s.setServicesPages);
+  const setPageIndex = useScreenPlayerStore((s) => s.setPageIndex);
   const today = data.fecha || limaTodayKey();
 
   // Servicios con fecha futura (> hoy) y servicios sin fecha (por agendar)
@@ -79,8 +82,8 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
   const totalPages = Math.max(1, Math.ceil(totalAgenda / PAGE_SIZE));
 
   useEffect(() => {
-    setPageIndex((prev) => Math.min(prev, totalPages - 1));
-  }, [totalPages]);
+    setServicesPages(totalPages);
+  }, [totalPages, setServicesPages]);
 
   const safePageIndex = Math.min(pageIndex, totalPages - 1);
   const currentPage = safePageIndex + 1;
@@ -146,7 +149,7 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
       </div>
 
       {/* Main Grouped Table */}
-      <div className="min-h-0 flex-1 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-slate-200 bg-white shadow-sm">
         {totalAgenda > 0 ? (
           <table className="w-full min-w-[700px] table-fixed border-collapse text-left">
             <colgroup>

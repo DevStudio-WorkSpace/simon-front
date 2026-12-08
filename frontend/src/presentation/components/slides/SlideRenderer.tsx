@@ -15,12 +15,14 @@ import {
 } from '../../../application/store/screenPlayerStore';
 import { useSimonModuleStore } from '../../../application/store/simonModuleStore';
 import {
+  addDaysISO,
   computeRankingMes,
   computeVistaProgramacion,
   computeVistaPuntualidadDia,
   computeVistaPuntualidadMes,
   computeVistaPuntualidadSemana,
   limaTodayKey,
+  mondayOfWeek,
 } from '../../../infrastructure/mocks/sprint2/attendanceEngine';
 import { isSupabaseConfigured } from '../../../infrastructure/supabase/client';
 import { supabaseModuleRepository } from '../../../infrastructure/repositories/SupabaseModuleRepository';
@@ -174,8 +176,21 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
 
   const programacionEsEjemplo = !rpcProgramacion && !(isSupabaseConfigured && data?.services);
   const diaData = useMemo(() => computeVistaPuntualidadDia(dataset), [dataset]);
-  const semanaData = useMemo(() => computeVistaPuntualidadSemana(dataset), [dataset]);
-  const mesData = useMemo(() => computeVistaPuntualidadMes(dataset), [dataset]);
+  const semanaPages = useMemo(() => {
+    const currentMon = mondayOfWeek(limaTodayKey());
+    const prevMon = addDaysISO(currentMon, -7);
+    const pinned = dataset.configuracion.semanas_puntualidad_tv;
+    const firstMon = pinned?.primera || currentMon;
+    const secondMon = pinned?.segunda || prevMon;
+    return [
+      computeVistaPuntualidadSemana(dataset, firstMon),
+      computeVistaPuntualidadSemana(dataset, secondMon),
+    ];
+  }, [dataset]);
+  const mesData = useMemo(() => {
+    const pinned = dataset.configuracion.mes_puntualidad_tv;
+    return computeVistaPuntualidadMes(dataset, pinned?.anio, pinned?.mes);
+  }, [dataset]);
   const rankingData = useMemo(
     () => computeRankingMes(dataset, isSupabaseConfigured ? data?.services?.items : undefined),
     [dataset, data?.services?.items],
@@ -191,7 +206,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
     case 'puntualidad':
       return <PunctualityTodaySlideV2 data={diaData} />;
     case 'puntualidad_semana':
-      return <PunctualityWeekSlideV2 data={semanaData} />;
+      return <PunctualityWeekSlideV2 data={semanaPages[0]} weeks={semanaPages} />;
     case 'puntualidad_mes':
       return <PunctualityMonthSlideV2 data={mesData} />;
     case 'ranking':

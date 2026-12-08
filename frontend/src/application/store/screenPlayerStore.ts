@@ -398,8 +398,14 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
       const active = get().getActiveViews();
       if (active.length === 0) return;
       const { currentViewIndex, pageIndex, servicesPages } = get();
-      // En servicios, primero se avanza de página; la vista cambia cuando ya no hay más páginas.
-      if (selectCurrentView(get()).tipo === 'servicios' && pageIndex < servicesPages - 1) {
+      const currentTipo = selectCurrentView(get()).tipo;
+      const isPaginated =
+        currentTipo === 'servicios' ||
+        currentTipo === 'proximos_servicios' ||
+        currentTipo === 'puntualidad_semana' ||
+        currentTipo === 'actividades';
+      // En vistas paginadas, primero se avanza de página; la vista cambia cuando ya no hay más páginas.
+      if (isPaginated && pageIndex < servicesPages - 1) {
         updatePlayback({ pageIndex: pageIndex + 1 }, true);
         return;
       }
@@ -414,7 +420,13 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
       const active = get().getActiveViews();
       if (active.length === 0) return;
       const { currentViewIndex, pageIndex } = get();
-      if (selectCurrentView(get()).tipo === 'servicios' && pageIndex > 0) {
+      const currentTipo = selectCurrentView(get()).tipo;
+      const isPaginated =
+        currentTipo === 'servicios' ||
+        currentTipo === 'proximos_servicios' ||
+        currentTipo === 'puntualidad_semana' ||
+        currentTipo === 'actividades';
+      if (isPaginated && pageIndex > 0) {
         updatePlayback({ pageIndex: pageIndex - 1 }, true);
         return;
       }

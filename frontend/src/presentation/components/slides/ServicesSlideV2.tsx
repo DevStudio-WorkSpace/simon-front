@@ -219,7 +219,7 @@ export function ServicesSlideV2({
       </div>
 
       {/* Main Table */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div className="flex min-h-0 flex-1 flex-col overflow-auto rounded-xl border border-slate-200 bg-white">
         {pageItems.length > 0 ? (
           <table className="w-full min-w-[660px] table-fixed border-collapse text-left">
             <colgroup>

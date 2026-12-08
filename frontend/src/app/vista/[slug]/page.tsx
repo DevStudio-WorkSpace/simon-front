@@ -42,9 +42,9 @@ export default function VistaPruebaPage() {
   }
 
   return (
-    <div className="flex min-h-screen w-full flex-col overflow-x-hidden bg-white text-slate-900 md:min-h-dvh">
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-white text-slate-900">
       <ScreenHeader title={vista.titulo} viewTipo={vista.tipo} />
-      <main className="mx-auto flex w-full max-w-[1920px] flex-1 flex-col px-3 py-2 sm:px-6 xl:py-3">
+      <main className="mx-auto flex min-h-0 w-full max-w-[1920px] flex-1 flex-col overflow-hidden px-3 py-2 sm:px-6 xl:py-3">
         <SlideRenderer viewTipo={vista.tipo} />
       </main>
     </div>

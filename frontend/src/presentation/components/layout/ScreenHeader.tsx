@@ -9,6 +9,7 @@ import {
   useScreenPlayerStore,
 } from '../../../application/store/screenPlayerStore';
 import { useCurrentDateTime } from '../../../application/hooks/useCurrentDateTime';
+import { useSimonModuleStore } from '../../../application/store/simonModuleStore';
 import type { SlideViewType } from '../../../domain/models';
 import { limaTodayKey } from '../../../infrastructure/mocks/sprint2/attendanceEngine';
 
@@ -129,6 +130,9 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, viewTipo }) =
 
   const todayISO = limaTodayKey();
   const [currentYear, currentMonth] = todayISO.split('-').map(Number);
+  const pinnedTvMonth = useSimonModuleStore((s) => s.dataset.configuracion.mes_puntualidad_tv);
+  const displayMonth = pinnedTvMonth?.mes ?? currentMonth;
+  const displayYear = pinnedTvMonth?.anio ?? currentYear;
 
   const isPunctualityView =
     currentView.tipo === 'puntualidad' ||
@@ -147,15 +151,15 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, viewTipo }) =
   } else if (currentView.tipo === 'puntualidad_semana') {
     displayTitle = 'Puntualidad semanal';
   } else if (currentView.tipo === 'puntualidad_mes') {
-    const monthName = MONTHS_FULL[Math.max(0, Math.min(11, (currentMonth || 1) - 1))];
-    displayTitle = `Puntualidad mensual · ${monthName} ${currentYear}`;
+    const monthName = MONTHS_FULL[Math.max(0, Math.min(11, (displayMonth || 1) - 1))];
+    displayTitle = `Puntualidad mensual · ${monthName} ${displayYear}`;
   }
 
   // Solo la hora (HH:mm); la fecha ya va en el título.
   const currentTime = currentDateTime.split('·').pop()?.trim() ?? '';
 
   return (
-    <header className="relative z-20 w-full bg-white">
+    <header className="relative z-20 w-full shrink-0 bg-white">
       <div className="mx-auto flex max-w-[1920px] items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-6 2xl:py-3">
         {/* Brand section */}
         <div className="flex shrink-0 items-center gap-2.5 md:gap-3">

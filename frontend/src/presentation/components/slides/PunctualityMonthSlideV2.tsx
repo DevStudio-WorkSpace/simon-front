@@ -266,7 +266,7 @@ export function PunctualityMonthSlideV2({ data }: { data: VistaPuntualidadMesRes
   return (
     <section className="flex min-h-0 w-full flex-1 flex-col justify-between gap-2 xl:gap-3">
       {/* Main Monthly Evolution Table */}
-      <div className="min-h-0 flex-1 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full min-w-[700px] table-fixed border-collapse">
           <colgroup>
             <col className="w-[22%]" />

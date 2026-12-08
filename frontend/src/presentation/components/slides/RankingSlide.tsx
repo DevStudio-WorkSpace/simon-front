@@ -16,7 +16,7 @@ export const RankingSlide: React.FC<RankingSlideProps> = ({ monthName, contribut
 
   return (
     <section className="flex min-h-0 w-full flex-1 flex-col justify-between gap-3 xl:gap-5">
-      <div className="flex min-h-0 flex-1 flex-col gap-3 xl:gap-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto xl:gap-4">
         {/* Title subtitle row */}
         <div className="flex items-center justify-between pb-1">
           <div className="flex items-center gap-3">

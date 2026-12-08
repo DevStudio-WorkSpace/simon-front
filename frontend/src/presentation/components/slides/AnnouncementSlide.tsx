@@ -61,7 +61,7 @@ export function AnnouncementSlide({ announcements }: AnnouncementSlideProps) {
 
   return (
     <section className="flex min-h-0 w-full flex-1 flex-col justify-between gap-3">
-      <div className={`grid min-h-0 flex-1 gap-3 xl:gap-4 ${gridClass}`}>
+      <div className={`grid min-h-0 flex-1 gap-3 overflow-y-auto xl:gap-4 ${gridClass}`}>
         {active.map((announcement, idx) => (
           <article
             key={announcement.id}

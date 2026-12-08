@@ -261,6 +261,8 @@ export interface SimonConfiguracion {
   minutos_pausa: number;
   /** Mes fijado para proyectar en TV en la vista Puntualidad mensual. null/undefined = Automático (mes actual). */
   mes_puntualidad_tv?: { anio: number; mes: number } | null;
+  /** Semanas fijadas (lunes YYYY-MM-DD) para Página 1 y Página 2 de Puntualidad semanal en TV. null/undefined = Automático (actual + pasada). */
+  semanas_puntualidad_tv?: { primera?: string | null; segunda?: string | null } | null;
   /** URL embebida en el iframe de la pestaña Vistas de prueba en /admin. */
   url_vista_previa?: string;
 }

@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { InternalActivitiesData, ActivityState } from '../../../domain/models';
+import { useScreenPlayerStore } from '../../../application/store/screenPlayerStore';
 import { KpiCard } from '../ui/KpiCard';
 import { Badge, BadgeVariant } from '../ui/Badge';
 
@@ -24,15 +25,17 @@ const activityStateMap: Record<ActivityState, { label: string; variant: BadgeVar
 };
 
 export const ActivitiesSlide: React.FC<ActivitiesSlideProps> = ({ data }) => {
-  const [pageIndex, setPageIndex] = useState(0);
+  const pageIndex = useScreenPlayerStore((s) => s.pageIndex);
+  const setServicesPages = useScreenPlayerStore((s) => s.setServicesPages);
+  const setPageIndex = useScreenPlayerStore((s) => s.setPageIndex);
 
   const visibleActivities = data.activities.filter((item) => item.state !== 'validada');
   const totalItems = visibleActivities.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
 
   useEffect(() => {
-    setPageIndex((prev) => Math.min(prev, totalPages - 1));
-  }, [totalPages]);
+    setServicesPages(totalPages);
+  }, [totalPages, setServicesPages]);
 
   const safePageIndex = Math.min(pageIndex, totalPages - 1);
   const currentPage = safePageIndex + 1;
@@ -71,7 +74,7 @@ export const ActivitiesSlide: React.FC<ActivitiesSlideProps> = ({ data }) => {
       </div>
 
       {/* Activities Table */}
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-x-auto rounded-xl border border-slate-200 bg-white p-2 xl:p-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto rounded-xl border border-slate-200 bg-white p-2 xl:p-3">
         {pageItems.length > 0 ? (
           <table className="w-full min-w-[580px] table-fixed border-separate border-spacing-y-1 text-left [&_td]:px-2 [&_th]:px-2 xl:[&_td]:px-4 xl:[&_th]:px-4">
             <colgroup>

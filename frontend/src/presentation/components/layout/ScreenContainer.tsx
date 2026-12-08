@@ -158,12 +158,12 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
           </div>
         </div>
       ) : (
-        <div className="flex min-h-screen w-full flex-col overflow-x-hidden md:min-h-dvh bg-white text-slate-900">
-          {/* Shared Header */}
+        <div className="flex h-dvh w-full flex-col overflow-hidden bg-white text-slate-900">
+          {/* Shared Header (siempre visible) */}
           <ScreenHeader title={title} />
 
           {/* Main Slide Content Area */}
-          <main className="mx-auto flex w-full max-w-[1920px] flex-1 flex-col px-3 py-2 sm:px-6 xl:py-3">
+          <main className="mx-auto flex min-h-0 w-full max-w-[1920px] flex-1 flex-col overflow-hidden px-3 py-2 sm:px-6 xl:py-3">
             {children}
           </main>
         </div>
