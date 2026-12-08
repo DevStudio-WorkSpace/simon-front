@@ -158,31 +158,31 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, viewTipo }) =
     <header className="relative z-20 w-full bg-white">
       <div className="mx-auto flex max-w-[1920px] items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-6 2xl:py-3">
         {/* Brand section */}
-        <div className="flex shrink-0 items-center gap-3 md:gap-4">
+        <div className="flex shrink-0 items-center gap-2.5 md:gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/go-service-latam.png"
             alt="GO Service LATAM"
             width={1103}
             height={285}
-            className="h-auto w-24 shrink-0 sm:w-28 xl:w-40"
+            className="h-auto w-20 shrink-0 sm:w-24 xl:w-40"
           />
-          <span className="hidden whitespace-nowrap border-l-2 border-slate-300 pl-3 font-bold tracking-tight text-slate-900 md:pl-4 lg:inline text-[clamp(0.95rem,1.5vw,2rem)]">
+          <span className="hidden whitespace-nowrap border-l-2 border-slate-300 pl-2.5 font-bold tracking-tight text-slate-900 md:inline md:pl-3 text-[clamp(0.85rem,1.35vw,1.9rem)]">
             {areaLabel}
           </span>
         </div>
 
         {/* Center View Title, entre separadores verticales */}
         <div className="hidden min-w-0 flex-1 items-center md:flex">
-          <span className="hidden h-8 w-0.5 shrink-0 bg-slate-300 lg:block xl:h-11" />
-          <h1 className="min-w-0 flex-1 truncate px-2 text-center font-extrabold tracking-tight text-slate-900 text-[clamp(1.1rem,2.1vw,2.75rem)]">
+          <span className="hidden h-7 w-0.5 shrink-0 bg-slate-300 md:block xl:h-11" />
+          <h1 className="min-w-0 flex-1 truncate px-2 text-center font-extrabold tracking-tight text-slate-900 text-[clamp(1rem,1.9vw,2.6rem)]">
             {displayTitle}
           </h1>
-          <span className="h-8 w-0.5 shrink-0 bg-slate-300 xl:h-11" />
+          <span className="h-7 w-0.5 shrink-0 bg-slate-300 xl:h-11" />
         </div>
 
         {/* Right: hora y número de vista (never wraps) */}
-        <div className="flex shrink-0 items-center gap-2.5 whitespace-nowrap sm:gap-3 md:gap-4">
+        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap sm:gap-2.5 md:gap-3">
           {paused && (
             <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 font-bold text-amber-900 text-[clamp(0.72rem,0.95vw,1.25rem)]">
               <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500 xl:h-2.5 xl:w-2.5" />

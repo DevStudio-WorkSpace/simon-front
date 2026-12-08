@@ -123,15 +123,15 @@ function KpiCard({
 }) {
   return (
     <div
-      className={`flex items-center justify-center gap-3 rounded-2xl border px-4 py-2 shadow-sm xl:gap-5 2xl:py-3.5 ${cardClass}`}
+      className={`flex min-w-0 items-center justify-center gap-2 rounded-xl border px-3 py-1.5 shadow-sm md:gap-2.5 md:rounded-2xl md:px-3.5 md:py-2 xl:gap-4 xl:px-5 xl:py-3 ${cardClass}`}
     >
       <span
-        className={`font-extrabold leading-none tabular-nums text-[clamp(2rem,3.8vw,4.75rem)] ${valueClass}`}
+        className={`shrink-0 font-extrabold leading-none tabular-nums text-[clamp(1.5rem,2.8vw,4.25rem)] ${valueClass}`}
       >
         {value}
       </span>
       <span
-        className={`font-bold leading-tight tracking-tight text-[clamp(0.95rem,1.6vw,2.1rem)] ${labelClass}`}
+        className={`truncate whitespace-nowrap font-bold leading-tight tracking-tight text-[clamp(0.78rem,1.25vw,1.85rem)] ${labelClass}`}
       >
         {label}
       </span>
@@ -186,8 +186,8 @@ export function ServicesSlideV2({
 
   return (
     <section className="flex min-h-0 w-full flex-1 flex-col gap-2.5 xl:gap-3.5">
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 xl:gap-4">
+      {/* KPI Cards: 2x2 en celular, 1 sola fila desde 768px (TV y PC) */}
+      <div className="shrink-0 grid grid-cols-2 gap-2 md:grid-cols-4 lg:gap-3 xl:gap-4">
         <KpiCard
           value={totalToday}
           label={plural(totalToday, 'servicio hoy', 'servicios hoy')}
@@ -252,12 +252,12 @@ export function ServicesSlideV2({
                 return (
                   <tr
                     key={`${item.numero_orden ?? item.n}-${item.cliente}-${item.fecha}`}
-                    className="h-[clamp(2.5rem,5.2vh,3.6rem)] border-t border-slate-100 leading-tight even:bg-blue-50/60 text-[clamp(0.78rem,1.25vw,1.5rem)]"
+                    className="h-[clamp(1.85rem,4.6vh,3.4rem)] border-t border-slate-100 leading-tight even:bg-blue-50/60 text-[clamp(0.75rem,1.2vw,1.45rem)]"
                   >
-                    <td className="whitespace-nowrap px-4 py-1.5 font-bold tabular-nums text-slate-900 xl:py-2">
+                    <td className="whitespace-nowrap px-3 py-1 font-bold tabular-nums text-slate-900 xl:px-4 xl:py-1.5">
                       {formatOrderBadge(item)}
                     </td>
-                    <td className="px-2 py-1.5 xl:py-2">
+                    <td className="px-2 py-1 xl:py-1.5">
                       <div className="flex min-w-0 items-center gap-2 xl:gap-2.5">
                         <ModalityIcon atencion={item.atencion} />
                         <span className="truncate font-medium text-slate-800">
