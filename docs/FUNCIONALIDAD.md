@@ -28,7 +28,7 @@ Cada vista tiene su componente en `frontend/src/presentation/components/slides/`
    - **Filtro (admin → TV):** en Servicios de hoy del admin, el select "Filtrar por" elige **Fecha** (Hoy, Mañana, Esta semana, Por agendar, Todas) o **Ciudad**. Se guarda en `views_config` (vista `servicios`, campo `filtroServicios`) dentro de `screen_control`, y la TV lo aplica antes de paginar. Sin filtro guardado = Hoy, como antes. El admin no filtra su propia tabla.
 2. **Puntualidad de hoy:** quiénes llegaron a tiempo y cuántos llegaron tarde. Datos del módulo Sprint 2.
 3. **Puntualidad semanal y mensual:** grilla de asistencia y porcentajes. Datos del módulo Sprint 2.
-   - Semanal: por defecto muestra la semana actual y la anterior (9 personas por página). En Asistencia → Grilla semanal, el interruptor "Mostrar semana anterior en la TV" deja solo la semana actual (o la Pág. 1 fijada). La TV relee esta configuración cada 10 s, sin recargar.
+   - Semanal: muestra una sola semana (9 personas por página): la que esté abierta en Asistencia → Grilla semanal. Al navegar a otra semana, la TV la sigue y la mantiene hasta que alguien pulse "Semana actual"; no vuelve sola. La TV relee esta configuración cada 10 s, sin recargar. Orden: primero Soporte técnico (llave verde, según el área de la persona) y luego el resto; dentro de cada grupo, de más a menos puntual (porcentaje a tiempo sobre días con ingreso o falta, luego más llegadas a tiempo, menos faltas y menos minutos de tardanza). Quien no tiene registros en la semana va al final de su grupo.
 4. **Anuncios:** anuncios activos de la tabla `announcements`, con fecha de inicio y fin.
 5. **Actividades, ranking y meta:** existen en `vistasPrueba.ts`. (sin verificar: cuáles están activas en la TV real.)
 

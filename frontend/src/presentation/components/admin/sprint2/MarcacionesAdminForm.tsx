@@ -110,7 +110,8 @@ function AttendanceStatusSelect({
 }: {
   value: QuickStatusValue | '';
   disabled?: boolean;
-  onChange: (next: QuickStatusValue) => void;
+  /** '' = sin estado: deja el día vacío, como si no se hubiera marcado nada. */
+  onChange: (next: QuickStatusValue | '') => void;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -170,6 +171,23 @@ function AttendanceStatusSelect({
           role="listbox"
           className="absolute left-0 top-full z-40 mt-1 w-36 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl"
         >
+          <li>
+            <button
+              type="button"
+              role="option"
+              aria-selected={!value}
+              onClick={() => {
+                onChange('');
+                setOpen(false);
+              }}
+              className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-bold transition-colors ${
+                !value ? 'bg-slate-100 text-slate-950' : 'text-slate-500 hover:bg-slate-50'
+              }`}
+            >
+              <span className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-dashed border-slate-400" />
+              <span>Sin estado</span>
+            </button>
+          </li>
           {STATUS_OPTIONS.map((opt) => {
             const active = opt.value === value;
             return (
@@ -214,7 +232,6 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
 
   const [mode, setMode] = useState<'dia' | 'semana' | 'mensual'>('dia');
   const [selectedDate, setSelectedDate] = useState<string>(todayISO);
-  const [selectedMonday, setSelectedMonday] = useState<string>(mondayOfWeek(todayISO));
   const [previewYear, setPreviewYear] = useState<number>(
     dataset.configuracion.mes_puntualidad_tv?.anio ?? todayYear,
   );
@@ -237,14 +254,17 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
     pinnedTvMonth.mes === previewMonth;
 
   const currentMondayISO = mondayOfWeek(todayISO);
-  const prevMondayISO = addDaysISO(currentMondayISO, -7);
-  const pinnedTvWeeks = dataset.configuracion.semanas_puntualidad_tv ?? null;
-  const showPrevWeekTv = dataset.configuracion.mostrar_semana_anterior_tv !== false;
-  const effectiveWeek1 = pinnedTvWeeks?.primera || currentMondayISO;
-  const effectiveWeek2 = pinnedTvWeeks?.segunda || prevMondayISO;
-  const isSelectedWeek1 = effectiveWeek1 === selectedMonday;
-  const isSelectedWeek2 = effectiveWeek2 === selectedMonday;
-  const hasPinnedWeeks = Boolean(pinnedTvWeeks?.primera || pinnedTvWeeks?.segunda);
+  // La semana que se ve en la grilla es la que proyecta la TV: se guarda en la configuración
+  // para que la pantalla (y otros admins) la sigan. Sin semana guardada = semana actual.
+  const selectedMonday =
+    dataset.configuracion.semanas_puntualidad_tv?.primera || currentMondayISO;
+  const isCurrentWeek = selectedMonday === currentMondayISO;
+  const goToWeek = (monday: string) => {
+    updateConfiguracion({
+      semanas_puntualidad_tv:
+        monday === currentMondayISO ? null : { primera: monday, segunda: null },
+    });
+  };
 
   const shiftPreviewMonth = (delta: number) => {
     let m = previewMonth + delta;
@@ -349,8 +369,26 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
     onNotify(`Marcación registrada a las ${hhmm}`);
   };
 
-  const handleSelectStatus = (personaId: string, status: QuickStatusValue) => {
+  const handleSelectStatus = (personaId: string, status: QuickStatusValue | '') => {
     const key = `${personaId}|${selectedDate}`;
+    if (!status) {
+      // Igual que Borrar: quita marcaciones, novedades y motivo del día.
+      setManualPunch(personaId, selectedDate, null);
+      setSinRegistroMotivo(personaId, selectedDate, '');
+      setDraftTimes((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      setDraftMotivos((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      setEditingMotivoKey(null);
+      onNotify('Día sin estado');
+      return;
+    }
     const assignedTime = setQuickAttendanceStatus(personaId, selectedDate, status);
     setDraftTimes((prev) => {
       const next = { ...prev };
@@ -659,7 +697,7 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setSelectedMonday(addDaysISO(selectedMonday, -7))}
+                onClick={() => goToWeek(addDaysISO(selectedMonday, -7))}
                 className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-bold hover:bg-slate-100"
               >
                 ← Semana anterior
@@ -669,14 +707,14 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
               </span>
               <button
                 type="button"
-                onClick={() => setSelectedMonday(addDaysISO(selectedMonday, 7))}
+                onClick={() => goToWeek(addDaysISO(selectedMonday, 7))}
                 className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-bold hover:bg-slate-100"
               >
                 Semana siguiente →
               </button>
               <button
                 type="button"
-                onClick={() => setSelectedMonday(mondayOfWeek(todayISO))}
+                onClick={() => goToWeek(currentMondayISO)}
                 className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold hover:bg-slate-100"
               >
                 Semana actual
@@ -696,122 +734,31 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
             </div>
           </div>
 
-          {/* TV projection controls for Página 1 and Página 2 */}
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs">
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-700">
-              <Tv className="h-3.5 w-3.5 text-[#E6007E]" />
-              <span>
-                En TV · Pág. 1:{' '}
-                <strong className="text-slate-950">
-                  {formatWeekRangeLabel(effectiveWeek1, addDaysISO(effectiveWeek1, 5))}
-                </strong>
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-[11px] font-bold text-slate-700">
+            <Tv className="h-3.5 w-3.5 text-[#E6007E]" />
+            <span>
+              En TV:{' '}
+              <strong className="text-slate-950">
+                {formatWeekRangeLabel(selectedMonday, addDaysISO(selectedMonday, 5))}
+              </strong>
+            </span>
+            {isCurrentWeek ? (
+              <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
+                Automático
               </span>
-              {showPrevWeekTv && (
-                <>
-                  <span className="text-slate-300">|</span>
-                  <span>
-                    Pág. 2:{' '}
-                    <strong className="text-slate-950">
-                      {formatWeekRangeLabel(effectiveWeek2, addDaysISO(effectiveWeek2, 5))}
-                    </strong>
-                  </span>
-                </>
-              )}
-              {!hasPinnedWeeks && (
-                <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
-                  Automático
-                </span>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                disabled={isSelectedWeek1 && Boolean(pinnedTvWeeks?.primera)}
-                onClick={() => {
-                  updateConfiguracion({
-                    semanas_puntualidad_tv: {
-                      primera: selectedMonday,
-                      segunda: pinnedTvWeeks?.segunda ?? null,
-                    },
-                  });
-                  onNotify(
-                    `TV actualizada: Página 1 semanal fijada en ${formatWeekRangeLabel(selectedMonday, addDaysISO(selectedMonday, 5))}`,
-                  );
-                }}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition-all ${
-                  isSelectedWeek1 && Boolean(pinnedTvWeeks?.primera)
-                    ? 'cursor-default bg-emerald-100 text-emerald-800'
-                    : 'bg-[#E6007E] text-white shadow-sm hover:bg-[#C9006E] active:scale-95'
-                }`}
-              >
-                <Tv className="h-3 w-3" />
-                <span>{isSelectedWeek1 && pinnedTvWeeks?.primera ? 'En Pág. 1' : 'Fijar en Pág. 1'}</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={isSelectedWeek2 && Boolean(pinnedTvWeeks?.segunda)}
-                onClick={() => {
-                  updateConfiguracion({
-                    semanas_puntualidad_tv: {
-                      primera: pinnedTvWeeks?.primera ?? null,
-                      segunda: selectedMonday,
-                    },
-                  });
-                  onNotify(
-                    `TV actualizada: Página 2 semanal fijada en ${formatWeekRangeLabel(selectedMonday, addDaysISO(selectedMonday, 5))}`,
-                  );
-                }}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition-all ${
-                  isSelectedWeek2 && Boolean(pinnedTvWeeks?.segunda)
-                    ? 'cursor-default bg-emerald-100 text-emerald-800'
-                    : 'bg-slate-900 text-white shadow-sm hover:bg-slate-700 active:scale-95'
-                }`}
-              >
-                <Tv className="h-3 w-3" />
-                <span>{isSelectedWeek2 && pinnedTvWeeks?.segunda ? 'En Pág. 2' : 'Fijar en Pág. 2'}</span>
-              </button>
-
-              {hasPinnedWeeks && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateConfiguracion({ semanas_puntualidad_tv: null });
-                    setSelectedMonday(currentMondayISO);
-                    onNotify('TV semanal restaurada a Automático (semana actual y pasada)');
-                  }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
-                >
-                  <RotateCcw className="h-3 w-3" />
-                  <span>Automático</span>
-                </button>
-              )}
-
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100">
-                <input
-                  type="checkbox"
-                  checked={showPrevWeekTv}
-                  onChange={(e) => {
-                    updateConfiguracion({ mostrar_semana_anterior_tv: e.target.checked });
-                    onNotify(
-                      e.target.checked
-                        ? 'La TV muestra la semana actual y la anterior'
-                        : 'La TV muestra solo una semana',
-                    );
-                  }}
-                  className="h-3.5 w-3.5 accent-[#E6007E]"
-                />
-                <span>Mostrar semana anterior en la TV</span>
-              </label>
-            </div>
+            ) : (
+              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                Semana fijada: la TV la mantiene hasta volver a Semana actual
+              </span>
+            )}
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-xs">
+            {/* Ancho fijo: un motivo largo no debe ensanchar su día y deformar la grilla. */}
+            <table className="w-full min-w-[760px] table-fixed border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-extrabold uppercase text-slate-600">
-                  <th className="px-2 py-2 text-left">Personal</th>
+                  <th className="w-[170px] px-2 py-2 text-left">Personal</th>
                   {weekDays.map((d, i) => (
                     <th key={d} className="px-2 py-2 text-center">
                       <div className="inline-flex items-center gap-1">
@@ -842,8 +789,11 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
                           <button
                             type="button"
                             onClick={() => cycleQuickAttendanceCheck(p.id, d)}
-                            title="Clic 1: Verde · Clic 2: Amarillo · Clic 3: Blanco"
-                            className={`inline-flex h-8 w-full min-w-[68px] items-center justify-center gap-1 rounded-lg border px-1.5 text-xs font-extrabold transition-all active:scale-95 ${
+                            title={
+                              (estado === 'no_aplica' ? att?.motivo : customMotivo) ||
+                              'Clic 1: Verde · Clic 2: Amarillo · Clic 3: Blanco'
+                            }
+                            className={`flex h-8 w-full min-w-0 items-center justify-center gap-1 rounded-lg border px-1.5 text-xs font-extrabold transition-all active:scale-95 ${
                               estado === 'a_tiempo'
                                 ? 'border-emerald-400 bg-emerald-100 text-emerald-700'
                                 : estado === 'tardanza'

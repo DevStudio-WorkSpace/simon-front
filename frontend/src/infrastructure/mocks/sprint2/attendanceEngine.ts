@@ -438,6 +438,10 @@ export function computeAsistenciaRango(
   return rows;
 }
 
+function isSoporteTecnico(p: SimonPersona): boolean {
+  return p.area === 'soporte_tecnico' || p.equipo_tecnico;
+}
+
 function sortPeopleTeamThenName(a: SimonPersona, b: SimonPersona): number {
   if (a.equipo_tecnico !== b.equipo_tecnico) return a.equipo_tecnico ? -1 : 1;
   return a.nombre_mostrar.localeCompare(b.nombre_mostrar, 'es');
@@ -735,9 +739,14 @@ export function computeVistaPuntualidadSemana(
     .filter((p) => p.estado === 'activa')
     .sort(sortPeopleTeamThenName);
 
+  // Puntaje para ordenar del más puntual al más tardón; no se muestra en la TV.
+  const score = new Map<string, { faltas: number; minutosTarde: number }>();
+
   const personas: PuntualidadSemanaPersona[] = activePeople.map((p) => {
     let onTime = 0;
     let ingresos = 0;
+    let faltas = 0;
+    let minutosTarde = 0;
     const celdas: PuntualidadSemanaCelda[] = dias.map(({ fecha }) => {
       const att = computePersonDayAttendance(p, fecha, dataset, nowDate, nowTime);
       if (!att) return { fecha, estado: 'no_aplica', motivo: 'No aplica' };
@@ -748,9 +757,13 @@ export function computeVistaPuntualidadSemana(
       }
       if (att.estado === 'tardanza') {
         ingresos += 1;
+        minutosTarde += att.minutos ?? 0;
         return { fecha, estado: 'tardanza', minutos: att.minutos };
       }
-      if (att.estado === 'falta') return { fecha, estado: 'falta' };
+      if (att.estado === 'falta') {
+        faltas += 1;
+        return { fecha, estado: 'falta' };
+      }
       if (att.estado === 'no_aplica') {
         return { fecha, estado: 'no_aplica', motivo: att.motivo ?? 'No aplica' };
       }
@@ -762,14 +775,33 @@ export function computeVistaPuntualidadSemana(
       return { fecha, estado: 'sin_registro', motivo: customMotivo || null };
     });
 
+    score.set(p.id, { faltas, minutosTarde });
     return {
       persona_id: p.id,
       nombre: p.nombre_mostrar,
-      equipo_tecnico: p.equipo_tecnico,
+      // La llave marca a Soporte técnico: el área ya está cargada para todos, la casilla no.
+      equipo_tecnico: isSoporteTecnico(p),
       celdas,
       a_tiempo: onTime,
       ingresos,
     };
+  });
+
+  const ratio = (x: PuntualidadSemanaPersona): number => {
+    const esperados = x.ingresos + (score.get(x.persona_id)?.faltas ?? 0);
+    return esperados > 0 ? x.a_tiempo / esperados : -1;
+  };
+  personas.sort((a, b) => {
+    if (a.equipo_tecnico !== b.equipo_tecnico) return a.equipo_tecnico ? -1 : 1;
+    const r = ratio(b) - ratio(a);
+    if (r !== 0) return r;
+    if (a.a_tiempo !== b.a_tiempo) return b.a_tiempo - a.a_tiempo;
+    const sa = score.get(a.persona_id)!;
+    const sb = score.get(b.persona_id)!;
+    // Una falta pesa más que cualquier tardanza.
+    if (sa.faltas !== sb.faltas) return sa.faltas - sb.faltas;
+    if (sa.minutosTarde !== sb.minutosTarde) return sa.minutosTarde - sb.minutosTarde;
+    return a.nombre.localeCompare(b.nombre, 'es');
   });
 
   return {

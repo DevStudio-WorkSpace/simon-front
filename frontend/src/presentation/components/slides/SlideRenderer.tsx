@@ -15,7 +15,6 @@ import {
 } from '../../../application/store/screenPlayerStore';
 import { useSimonModuleStore } from '../../../application/store/simonModuleStore';
 import {
-  addDaysISO,
   computeRankingMes,
   computeVistaProgramacion,
   computeVistaPuntualidadDia,
@@ -179,16 +178,11 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
 
   const programacionEsEjemplo = !rpcProgramacion && !(isSupabaseConfigured && data?.services);
   const diaData = useMemo(() => computeVistaPuntualidadDia(dataset), [dataset]);
+  // Una sola semana: la que el admin tiene abierta en la grilla semanal (o la actual).
   const semanaPages = useMemo(() => {
-    const currentMon = mondayOfWeek(limaTodayKey());
-    const prevMon = addDaysISO(currentMon, -7);
-    const pinned = dataset.configuracion.semanas_puntualidad_tv;
-    const firstMon = pinned?.primera || currentMon;
-    const secondMon = pinned?.segunda || prevMon;
-    const first = computeVistaPuntualidadSemana(dataset, firstMon);
-    // Desde el admin se puede ocultar la segunda semana para acortar la rotación.
-    if (dataset.configuracion.mostrar_semana_anterior_tv === false) return [first];
-    return [first, computeVistaPuntualidadSemana(dataset, secondMon)];
+    const monday =
+      dataset.configuracion.semanas_puntualidad_tv?.primera || mondayOfWeek(limaTodayKey());
+    return [computeVistaPuntualidadSemana(dataset, monday)];
   }, [dataset]);
   const mesData = useMemo(() => {
     const pinned = dataset.configuracion.mes_puntualidad_tv;

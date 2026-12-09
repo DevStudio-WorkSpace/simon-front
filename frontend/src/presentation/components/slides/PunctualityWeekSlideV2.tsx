@@ -252,7 +252,7 @@ export function PunctualityWeekSlideV2({
         <div className="flex shrink-0 items-center gap-2 xl:gap-3">
           <span className="inline-flex items-center gap-1.5 text-emerald-800">
             <Wrench className="h-4 w-4 text-emerald-600 xl:h-5 xl:w-5" />
-            Equipo técnico
+            Soporte técnico
           </span>
           {totalPages > 1 && (
             <>
