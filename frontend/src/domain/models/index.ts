@@ -308,6 +308,15 @@ export type SlideViewType =
   | 'anuncio'
   | 'actividades';
 
+export type FiltroFechaServicios = 'hoy' | 'manana' | 'semana' | 'por_agendar' | 'todas';
+
+// Filtro que el admin elige para la vista Servicios de hoy; viaja dentro de views_config.
+export interface FiltroServicios {
+  fecha: FiltroFechaServicios;
+  /** Ciudad tal como aparece entre paréntesis en el cliente. Vacío = todas. */
+  ciudad: string;
+}
+
 export interface SlideViewConfig {
   id: number;
   tipo: SlideViewType;
@@ -315,6 +324,7 @@ export interface SlideViewConfig {
   order: number;
   seconds: number;
   active: boolean;
+  filtroServicios?: FiltroServicios;
 }
 
 export * from './sprint2';

@@ -11,6 +11,10 @@ import { formatSimonDateTime } from '../../../application/hooks/useCurrentDateTi
 import { ScreenHeader } from './ScreenHeader';
 import { BackgroundPlaylist } from './BackgroundPlaylist';
 import { useSimonModuleStore } from '../../../application/store/simonModuleStore';
+import { isSupabaseConfigured } from '../../../infrastructure/supabase/client';
+
+// Asistencia pesa más que el control de pantalla (que se sondea cada 2 s); 10 s basta.
+const SIMON_REFRESH_MS = 10_000;
 
 interface ScreenContainerProps {
   children: React.ReactNode;
@@ -49,6 +53,17 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
 
   useEffect(() => {
     useSimonModuleStore.getState().hydrate();
+  }, []);
+
+  // La TV está siempre abierta: relee asistencia y su configuración para que
+  // los cambios del admin (p. ej. mostrar u ocultar la semana anterior) lleguen sin recargar.
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    const timer = window.setInterval(
+      () => useSimonModuleStore.getState().refreshFromRemote(),
+      SIMON_REFRESH_MS,
+    );
+    return () => window.clearInterval(timer);
   }, []);
 
   // El tema se aplica al <html> para que globals.css pinte toda la pantalla.

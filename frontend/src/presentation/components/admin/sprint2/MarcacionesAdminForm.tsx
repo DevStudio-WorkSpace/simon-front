@@ -239,6 +239,7 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
   const currentMondayISO = mondayOfWeek(todayISO);
   const prevMondayISO = addDaysISO(currentMondayISO, -7);
   const pinnedTvWeeks = dataset.configuracion.semanas_puntualidad_tv ?? null;
+  const showPrevWeekTv = dataset.configuracion.mostrar_semana_anterior_tv !== false;
   const effectiveWeek1 = pinnedTvWeeks?.primera || currentMondayISO;
   const effectiveWeek2 = pinnedTvWeeks?.segunda || prevMondayISO;
   const isSelectedWeek1 = effectiveWeek1 === selectedMonday;
@@ -705,13 +706,17 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
                   {formatWeekRangeLabel(effectiveWeek1, addDaysISO(effectiveWeek1, 5))}
                 </strong>
               </span>
-              <span className="text-slate-300">|</span>
-              <span>
-                Pág. 2:{' '}
-                <strong className="text-slate-950">
-                  {formatWeekRangeLabel(effectiveWeek2, addDaysISO(effectiveWeek2, 5))}
-                </strong>
-              </span>
+              {showPrevWeekTv && (
+                <>
+                  <span className="text-slate-300">|</span>
+                  <span>
+                    Pág. 2:{' '}
+                    <strong className="text-slate-950">
+                      {formatWeekRangeLabel(effectiveWeek2, addDaysISO(effectiveWeek2, 5))}
+                    </strong>
+                  </span>
+                </>
+              )}
               {!hasPinnedWeeks && (
                 <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
                   Automático
@@ -782,6 +787,23 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
                   <span>Automático</span>
                 </button>
               )}
+
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100">
+                <input
+                  type="checkbox"
+                  checked={showPrevWeekTv}
+                  onChange={(e) => {
+                    updateConfiguracion({ mostrar_semana_anterior_tv: e.target.checked });
+                    onNotify(
+                      e.target.checked
+                        ? 'La TV muestra la semana actual y la anterior'
+                        : 'La TV muestra solo una semana',
+                    );
+                  }}
+                  className="h-3.5 w-3.5 accent-[#E6007E]"
+                />
+                <span>Mostrar semana anterior en la TV</span>
+              </label>
             </div>
           </div>
 

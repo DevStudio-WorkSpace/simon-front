@@ -104,6 +104,8 @@ interface SimonModuleState {
   syncError: string | null;
 
   hydrate: () => void;
+  /** Relee Supabase y aplica la versión remota si cambió. Lo usa la TV para no depender de recargar. */
+  refreshFromRemote: () => void;
   resetDataset: () => void;
 
   // Vistas calculadas bajo Contrato v1
@@ -254,6 +256,20 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
         })
         .catch((err: unknown) => {
           console.warn('[simon] no se pudo leer Supabase, se usa la copia local', err);
+        });
+    },
+
+    refreshFromRemote: () => {
+      if (typeof window === 'undefined' || readPending()) return;
+      loadSimonDataset()
+        .then((remote) => {
+          if (!remote || readPending()) return;
+          if (JSON.stringify(remote) === JSON.stringify(get().dataset)) return;
+          persistDataset(remote);
+          set({ dataset: remote, lastUpdatedAt: new Date().toISOString() });
+        })
+        .catch(() => {
+          // Sin conexión se sigue mostrando lo último que llegó; se reintenta en el próximo ciclo.
         });
     },
 

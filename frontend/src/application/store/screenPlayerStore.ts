@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import {
+  FiltroServicios,
   InternalActivitiesData,
   MonthlyGoalData,
   PunctualityData,
@@ -155,6 +156,7 @@ interface ScreenPlayerState {
   nextSlide: () => void;
   setServicesPages: (pages: number) => void;
   setPageIndex: (pageIndex: number) => void;
+  setServicesFilter: (filtro: FiltroServicios) => void;
   prevSlide: () => void;
   togglePause: () => void;
   setPause: (paused: boolean) => void;
@@ -392,6 +394,13 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
       }
     },
 
+    setServicesFilter: (filtro: FiltroServicios) => {
+      const { viewsConfig } = get();
+      const updated = viewsConfig.map((v) =>
+        v.tipo === 'servicios' ? { ...v, filtroServicios: filtro } : v,
+      );
+      updatePlayback({ viewsConfig: updated });
+    },
     setPageIndex: (targetPageIndex: number) => {
       const { servicesPages } = get();
       const clamped = Math.max(0, Math.min(servicesPages - 1, targetPageIndex));

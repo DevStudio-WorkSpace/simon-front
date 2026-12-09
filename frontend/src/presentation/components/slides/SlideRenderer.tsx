@@ -185,10 +185,10 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
     const pinned = dataset.configuracion.semanas_puntualidad_tv;
     const firstMon = pinned?.primera || currentMon;
     const secondMon = pinned?.segunda || prevMon;
-    return [
-      computeVistaPuntualidadSemana(dataset, firstMon),
-      computeVistaPuntualidadSemana(dataset, secondMon),
-    ];
+    const first = computeVistaPuntualidadSemana(dataset, firstMon);
+    // Desde el admin se puede ocultar la segunda semana para acortar la rotación.
+    if (dataset.configuracion.mostrar_semana_anterior_tv === false) return [first];
+    return [first, computeVistaPuntualidadSemana(dataset, secondMon)];
   }, [dataset]);
   const mesData = useMemo(() => {
     const pinned = dataset.configuracion.mes_puntualidad_tv;

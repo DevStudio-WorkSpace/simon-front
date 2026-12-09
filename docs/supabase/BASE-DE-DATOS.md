@@ -25,7 +25,9 @@ Hay una sola base de SIMON que usamos nosotros: el proyecto **simon-admin**. Es 
 
 Las columnas de cada tabla están en `esquema.sql`. Todas las tablas `simon_*` tienen RLS activo con políticas públicas (`anon`), porque el admin todavía no tiene login real.
 
-**Lo que no existe en simon-admin:** ninguna función `simon_*` (`simon_vista_programacion`, `simon_vista_puntualidad_*`, `simon_asistencia_dia`, `simon_importar_marcaciones`, `simon_orden`). El documento de vistas las usa, pero no están creadas aquí.
+**Lo que no existe en simon-admin:** ninguna función en el esquema `public` (`simon_vista_programacion`, `simon_vista_puntualidad_*`, `simon_asistencia_dia`, `simon_importar_marcaciones`, `simon_orden`). Comprobado con consulta a `pg_proc`: no hay funciones.
+
+**Consecuencia para la TV:** `SlideRenderer` intenta la función `simon_vista_programacion`; como no existe, cae a la tabla `services`, que es la que edita el admin. Por eso los cambios del admin y el filtro de Servicios de hoy sí llegan a la TV hoy. Cuando RP-TECH cree la función, la TV pasará a leer de ella y habrá que revisar que el filtro siga aplicándose (el filtro se aplica en el frontend sobre la lista recibida).
 
 ## 2. Qué pide el ajuste del Sprint 2
 

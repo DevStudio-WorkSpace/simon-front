@@ -1,6 +1,8 @@
 'use client';
 
 import React, { Fragment, useCallback, useEffect, useState } from 'react';
+import { useScreenPlayerStore } from '../../../application/store/screenPlayerStore';
+import { splitClientCity } from '../../../infrastructure/mocks/sprint2/attendanceEngine';
 import {
   AlertTriangle,
   ChevronLeft,
@@ -14,9 +16,7 @@ import {
 import type { ServiceItem } from '../../../domain/models';
 import {
   deleteService,
-  getPendingFollowup,
   listServices,
-  savePendingFollowup,
   saveService,
 } from '../../../infrastructure/supabase/servicesApi';
 import { isSupabaseConfigured } from '../../../infrastructure/supabase/client';
@@ -51,7 +51,6 @@ function isUnassignedTech(name: string | undefined): boolean {
 
 export function ServicesEditor({ onNotify }: ServicesEditorProps) {
   const [items, setItems] = useState<ServiceItem[]>([]);
-  const [followup, setFollowup] = useState('0');
   const [editing, setEditing] = useState<{ service: ServiceItem; creating: boolean } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -60,9 +59,8 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
   const reload = useCallback(async () => {
     setLoading(true);
     try {
-      const [list, pending] = await Promise.all([listServices(), getPendingFollowup()]);
+      const list = await listServices();
       setItems(list);
-      setFollowup(String(pending));
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudieron cargar los servicios');
@@ -99,22 +97,26 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
     }
   };
 
-  const saveFollowup = async () => {
-    const count = Number.parseInt(followup, 10);
-    if (!Number.isFinite(count) || count < 0) {
-      setError('El contador de seguimiento debe ser un número mayor o igual a 0');
-      return;
-    }
-    try {
-      await savePendingFollowup(count);
-      onNotify('Clientes por llamar actualizados');
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo guardar el contador');
-    }
-  };
-
   const today = todayKey();
+
+  // Filtros que controlarán la vista de Servicios de hoy en la TV (todavía no conectados a la TV).
+  // El filtro se guarda en la vista de servicios (views_config) y la TV lo aplica.
+  const servicesFiltro = useScreenPlayerStore(
+    (s) => s.viewsConfig.find((v) => v.tipo === 'servicios')?.filtroServicios,
+  );
+  const setServicesFilter = useScreenPlayerStore((s) => s.setServicesFilter);
+  const filterFecha = servicesFiltro?.fecha ?? 'hoy';
+  const filterCiudad = servicesFiltro?.ciudad ?? '';
+  const [filterBy, setFilterBy] = useState<'fecha' | 'ciudad'>(
+    filterCiudad ? 'ciudad' : 'fecha',
+  );
+  const cityOptions = Array.from(
+    new Set(
+      items
+        .map((item) => splitClientCity(item.clientName).city)
+        .filter(Boolean),
+    ),
+  ).sort((a, b) => a.localeCompare(b, 'es'));
   // Orden numérico por N° (#0001, #0002, #0003...)
   const sorted = [...items].sort(
     (a, b) => parseOrderNumber(a.orderNumber) - parseOrderNumber(b.orderNumber),
@@ -237,13 +239,63 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
                 : 'Modo local (sin Supabase): los cambios se guardan en este navegador y la TV los refleja en unos segundos.'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setEditing({ service: newService(items), creating: true })}
-            className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E6007E] hover:bg-[#C9006E] text-white font-semibold text-xs transition-all active:scale-95"
-          >
-            <Plus className="w-3.5 h-3.5" /> Nuevo servicio
-          </button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Filtrar por"
+                value={filterBy}
+                onChange={(e) => {
+                  const next = e.target.value as typeof filterBy;
+                  setFilterBy(next);
+                  // Por fecha: sin ciudad. Por ciudad: esa ciudad en todas las fechas.
+                  setServicesFilter(
+                    next === 'fecha' ? { fecha: 'hoy', ciudad: '' } : { fecha: 'todas', ciudad: '' },
+                  );
+                }}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
+              >
+                <option value="fecha">Filtrar por: Fecha</option>
+                <option value="ciudad">Filtrar por: Ciudad</option>
+              </select>
+              {filterBy === 'fecha' ? (
+                <select
+                  aria-label="Fecha"
+                  value={filterFecha}
+                  onChange={(e) =>
+                    setServicesFilter({ fecha: e.target.value as typeof filterFecha, ciudad: '' })
+                  }
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
+                >
+                  <option value="hoy">Hoy</option>
+                  <option value="manana">Mañana</option>
+                  <option value="semana">Esta semana</option>
+                  <option value="por_agendar">Por agendar</option>
+                  <option value="todas">Todas</option>
+                </select>
+              ) : (
+                <select
+                  aria-label="Ciudad"
+                  value={filterCiudad}
+                  onChange={(e) => setServicesFilter({ fecha: 'todas', ciudad: e.target.value })}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
+                >
+                  <option value="">Todas</option>
+                  {cityOptions.map((city) => (
+                    <option key={city} value={city}>
+                      {city}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setEditing({ service: newService(items), creating: true })}
+              className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E6007E] hover:bg-[#C9006E] text-white font-semibold text-xs transition-all active:scale-95"
+            >
+              <Plus className="w-3.5 h-3.5" /> Nuevo servicio
+            </button>
+          </div>
         </div>
 
         {error && (
@@ -251,35 +303,6 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
             {error}
           </p>
         )}
-
-        {/* Seguimiento compacto */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-slate-50/90 border border-slate-200">
-          <div>
-            <span className="text-xs font-semibold text-slate-800 block">
-              Clientes por llamar (seguimiento)
-            </span>
-            <span className="text-[11px] text-slate-500">
-              Contador visible en el KPI superior de la vista de servicios
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <input
-              type="number"
-              min={0}
-              aria-label="Clientes por llamar"
-              value={followup}
-              onChange={(e) => setFollowup(e.target.value)}
-              className="w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold font-mono text-center text-slate-900"
-            />
-            <button
-              type="button"
-              onClick={() => void saveFollowup()}
-              className="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-white font-medium text-xs transition-all active:scale-95"
-            >
-              Guardar
-            </button>
-          </div>
-        </div>
 
         {loading ? (
           <p className="text-sm text-slate-500">Cargando servicios…</p>

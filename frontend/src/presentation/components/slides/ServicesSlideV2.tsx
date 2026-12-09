@@ -20,16 +20,27 @@ import type {
   VistaProgramacionResponse,
 } from '../../../domain/models/sprint2';
 import {
+  addDaysISO,
   cleanClientName,
-  splitClientCity,
   limaTodayKey,
+  mondayOfWeek,
+  splitClientCity,
 } from '../../../infrastructure/mocks/sprint2/attendanceEngine';
+import type { FiltroFechaServicios } from '../../../domain/models';
 import { useScreenPlayerStore } from '../../../application/store/screenPlayerStore';
 
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 11;
 
 const PILL_BASE =
   'inline-flex min-w-[7.5em] max-w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 font-extrabold leading-tight text-[clamp(0.7rem,1.05vw,1.3rem)]';
+
+const FILTRO_FECHA_LABEL: Record<FiltroFechaServicios, string> = {
+  hoy: 'Hoy',
+  manana: 'Mañana',
+  semana: 'Semana',
+  por_agendar: 'Por agendar',
+  todas: 'Todas',
+};
 
 function plural(n: number, singular: string, pluralForm: string) {
   return n === 1 ? singular : pluralForm;
@@ -42,6 +53,23 @@ function cleanBlank(value: string | null | undefined): string | null {
   const lower = trimmed.toLowerCase();
   if (lower === 'sin asignar' || lower === 'no asignado') return null;
   return trimmed;
+}
+
+function matchesFecha(fecha: string, filtro: FiltroFechaServicios, today: string): boolean {
+  switch (filtro) {
+    case 'hoy':
+      return Boolean(fecha) && fecha <= today;
+    case 'manana':
+      return fecha === addDaysISO(today, 1);
+    case 'semana': {
+      const monday = mondayOfWeek(today);
+      return Boolean(fecha) && fecha >= monday && fecha <= addDaysISO(monday, 6);
+    }
+    case 'por_agendar':
+      return !fecha;
+    case 'todas':
+      return true;
+  }
 }
 
 function parseOrderNum(item: ProgramacionServicioItem): number {
@@ -155,8 +183,13 @@ export function ServicesSlideV2({
   const today = data.fecha || limaTodayKey();
 
   // Solo servicios vigentes de hoy (fecha <= hoy). Futuros y sin fecha se muestran en "Próximos servicios y por agendar".
+  // Filtro elegido en el admin (Servicios de hoy). Sin filtro guardado = "Hoy", como antes.
+  const filtro = useScreenPlayerStore(
+    (s) => s.viewsConfig.find((v) => v.tipo === 'servicios')?.filtroServicios,
+  );
   const todayServices = data.servicios
-    .filter((s) => Boolean(s.fecha) && s.fecha <= today)
+    .filter((s) => matchesFecha(s.fecha, filtro?.fecha ?? 'hoy', today))
+    .filter((s) => !filtro?.ciudad || splitClientCity(s.cliente).city === filtro.ciudad)
     .sort((a, b) => {
       const aDone = a.estado === 'terminado' ? 1 : 0;
       const bDone = b.estado === 'terminado' ? 1 : 0;
@@ -242,13 +275,13 @@ export function ServicesSlideV2({
             </colgroup>
             <thead>
               <tr className="border-b-2 border-blue-100 bg-white font-extrabold text-slate-900 text-[clamp(0.78rem,1.25vw,1.5rem)]">
-                <th className="px-4 py-2 xl:py-2.5">N°</th>
-                <th className="px-2 py-2 pl-8 xl:py-2.5 xl:pl-11">Cliente</th>
-                <th className="px-2 py-2 xl:py-2.5">Servicio</th>
-                <th className="px-2 py-2 text-center xl:py-2.5">Técnico</th>
-                <th className="px-2 py-2 text-center xl:py-2.5">Hora</th>
-                <th className="px-2 py-2 text-center xl:py-2.5">Prioridad</th>
-                <th className="px-3 py-2 text-center xl:py-2.5">Estado</th>
+                <th className="px-4 py-1 xl:py-1.5">N°</th>
+                <th className="px-2 py-1 pl-8 xl:py-1.5 xl:pl-11">Cliente</th>
+                <th className="px-2 py-1 xl:py-1.5">Servicio</th>
+                <th className="px-2 py-1 text-center xl:py-1.5">Técnico</th>
+                <th className="px-2 py-1 text-center xl:py-1.5">Hora</th>
+                <th className="px-2 py-1 text-center xl:py-1.5">Prioridad</th>
+                <th className="px-3 py-1 text-center xl:py-1.5">Estado</th>
               </tr>
             </thead>
             <tbody>
@@ -331,8 +364,8 @@ export function ServicesSlideV2({
       </div>
 
       {/* Footer: leyenda · datos de ejemplo · urgente · paginación y conteo */}
-      <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-2 pt-2 font-medium text-slate-700 text-[clamp(0.74rem,1.1vw,1.35rem)] xl:pt-2.5">
-        <div className="flex flex-wrap items-center gap-3 xl:gap-4">
+      <div className="shrink-0 flex flex-nowrap items-center justify-between gap-2 whitespace-nowrap border-t border-slate-200 px-2 pt-2 font-medium text-slate-700 text-[clamp(0.66rem,0.95vw,1.2rem)] xl:pt-2.5">
+        <div className="flex flex-nowrap items-center gap-2 xl:gap-3">
           <span className="inline-flex items-center gap-1.5">
             <MapPin className="h-4 w-4 text-slate-600 xl:h-5 xl:w-5" /> Visita
           </span>
@@ -348,7 +381,20 @@ export function ServicesSlideV2({
 
         {esEjemplo && <span className="italic text-slate-700">Datos de ejemplo</span>}
 
-        <div className="flex flex-wrap items-center gap-3 xl:gap-4">
+        <span className="inline-flex shrink-0 items-center gap-2 rounded-md border border-slate-300 bg-slate-50 px-2 py-0.5 font-bold text-slate-800">
+          Filtro: {FILTRO_FECHA_LABEL[filtro?.fecha ?? 'hoy']}
+          {filtro?.ciudad ? ` · ${filtro.ciudad}` : ''}
+        </span>
+
+        {urgentCount > 0 ? (
+          <span className="animate-pulse rounded-md border border-red-300 bg-red-50 px-2 py-0.5 font-bold text-red-700">
+            ⚠ {urgentCount} {plural(urgentCount, 'urgente', 'urgentes')}: máquina parada
+          </span>
+        ) : (
+          <span className="text-slate-500">Sin urgentes</span>
+        )}
+
+        <div className="flex flex-nowrap items-center gap-2 xl:gap-3">
           <span className="italic text-red-600">Urgente = máquina parada</span>
           <span className="text-slate-300">|</span>
           {totalPages > 1 && (
@@ -363,7 +409,7 @@ export function ServicesSlideV2({
                 <ChevronLeft className="h-4 w-4" />
               </button>
               <span className="font-bold tabular-nums text-slate-900">
-                Página {currentPage}/{totalPages}
+                {currentPage}/{totalPages}
               </span>
               <button
                 type="button"
@@ -379,8 +425,8 @@ export function ServicesSlideV2({
           )}
           <span className="tabular-nums text-slate-900">
             {totalPages > 1
-              ? `${rangeStart}–${rangeEnd} de ${totalToday} servicios de hoy`
-              : `${totalToday} de ${totalToday} servicios de hoy`}
+              ? `${rangeStart}–${rangeEnd} de ${totalToday}`
+              : `${totalToday} de ${totalToday}`}
           </span>
         </div>
       </div>
