@@ -342,7 +342,12 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
                           {item.clientName || 'Sin asignar'}
                         </td>
                         <td className="px-3.5 py-2.5 text-slate-600">
-                          {item.serviceDescription || 'Mantenimiento'}
+                          {/* Mismo formato que la TV: Servicio (Equipo). */}
+                          {(() => {
+                            const servicio = item.serviceDescription || 'Mantenimiento';
+                            const equipo = item.machineModel?.trim();
+                            return equipo ? `${servicio} (${equipo})` : servicio;
+                          })()}
                         </td>
                         <td className="px-3.5 py-2.5 font-medium text-slate-900 whitespace-nowrap">
                           {techUnassigned ? (
