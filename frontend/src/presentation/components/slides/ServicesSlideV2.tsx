@@ -21,6 +21,7 @@ import type {
 } from '../../../domain/models/sprint2';
 import {
   cleanClientName,
+  splitClientCity,
   limaTodayKey,
 } from '../../../infrastructure/mocks/sprint2/attendanceEngine';
 import { useScreenPlayerStore } from '../../../application/store/screenPlayerStore';
@@ -163,6 +164,14 @@ export function ServicesSlideV2({
       const aUrg = a.prioridad === 'urgente' ? 0 : 1;
       const bUrg = b.prioridad === 'urgente' ? 0 : 1;
       if (aUrg !== bUrg) return aUrg - bUrg;
+      // Dentro de cada grupo, las filas de la misma ciudad quedan juntas; sin ciudad al final.
+      const aCity = splitClientCity(a.cliente).city;
+      const bCity = splitClientCity(b.cliente).city;
+      if (aCity !== bCity) {
+        if (!aCity) return 1;
+        if (!bCity) return -1;
+        return aCity.localeCompare(bCity, 'es');
+      }
       return parseOrderNum(a) - parseOrderNum(b);
     });
 
@@ -261,14 +270,20 @@ export function ServicesSlideV2({
                       <div className="flex min-w-0 items-center gap-2 xl:gap-2.5">
                         <ModalityIcon atencion={item.atencion} />
                         <span className="truncate font-medium text-slate-800">
-                          {cleanClientName(item.cliente)}
+                          {cleanClientName(splitClientCity(item.cliente).client)}
+                          {splitClientCity(item.cliente).city && (
+                            <span className="font-extrabold text-slate-950">
+                              {' '}
+                              ({splitClientCity(item.cliente).city})
+                            </span>
+                          )}
                         </span>
                       </div>
                     </td>
-                    <td className="truncate px-2 py-1.5 font-medium text-slate-800 xl:py-2">
+                    <td className="truncate px-2 py-1 font-medium text-slate-800 xl:py-2">
                       {serviceLabel}
                     </td>
-                    <td className="px-2 py-1.5 text-center xl:py-2">
+                    <td className="px-2 py-1 text-center xl:py-2">
                       {tech ? (
                         <span className="font-extrabold text-slate-900">{tech}</span>
                       ) : (
@@ -278,7 +293,7 @@ export function ServicesSlideV2({
                         </span>
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-2 py-1.5 text-center font-medium tabular-nums text-slate-800 xl:py-2">
+                    <td className="whitespace-nowrap px-2 py-1 text-center font-medium tabular-nums text-slate-800 xl:py-2">
                       {time ? (
                         time
                       ) : (
@@ -288,7 +303,7 @@ export function ServicesSlideV2({
                         </span>
                       )}
                     </td>
-                    <td className="px-2 py-1.5 text-center xl:py-2">
+                    <td className="px-2 py-1 text-center xl:py-2">
                       {item.prioridad === 'urgente' ? (
                         <span className={`${PILL_BASE} bg-red-100 text-red-600`}>
                           <AlertTriangle className="h-[1em] w-[1em] shrink-0" aria-hidden />
@@ -298,7 +313,7 @@ export function ServicesSlideV2({
                         <span className="font-medium text-slate-700">Normal</span>
                       )}
                     </td>
-                    <td className="px-3 py-1.5 text-center xl:py-2">
+                    <td className="px-3 py-1 text-center xl:py-2">
                       <StatePill estado={item.estado} motivo={item.motivo_espera} />
                     </td>
                   </tr>

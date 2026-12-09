@@ -61,12 +61,15 @@ function mapLegacyServicesToProgramacion(
     const cleanTech = cleanOptionalField(item.technicianName);
     const cleanMachine = cleanOptionalField(item.machineModel);
     const cleanTime = cleanOptionalField(item.time);
+    // 'cotizar' todavía no existe en la TV: se muestra como programado hasta definir su pantalla.
     const estado: SimonServicioEstado =
       item.state === 'espera_repuesto'
         ? 'en_espera'
-        : !cleanTech && item.state === 'programado'
-          ? 'sin_tecnico'
-          : item.state;
+        : item.state === 'cotizar'
+          ? 'programado'
+          : !cleanTech && item.state === 'programado'
+            ? 'sin_tecnico'
+            : item.state;
     const atencion: SimonAtencionModalidad = item.modality === 'taller' ? 'local' : item.modality;
 
     return {

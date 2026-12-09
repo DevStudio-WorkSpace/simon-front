@@ -213,6 +213,7 @@ describe('Vistas de TV', () => {
           espera_repuesto: { label: 'Espera repuesto' },
           sin_tecnico: { label: 'Sin técnico' },
           terminado: { label: 'Terminado' },
+          cotizar: { label: 'Cotizar' },
         }}
       />,
     );

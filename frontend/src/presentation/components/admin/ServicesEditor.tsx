@@ -293,13 +293,13 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
               <thead className="bg-slate-50/90 border-b border-slate-200">
                 <tr className="text-left text-[11px] uppercase tracking-wide font-medium text-slate-500">
                   <th className="px-3.5 py-2.5">Nº</th>
-                  <th className="px-3.5 py-2.5">Día</th>
-                  <th className="px-3.5 py-2.5">Hora</th>
-                  <th className="px-3.5 py-2.5">Prioridad</th>
-                  <th className="px-3.5 py-2.5">Técnico</th>
                   <th className="px-3.5 py-2.5">Cliente</th>
                   <th className="px-3.5 py-2.5">Servicio</th>
+                  <th className="px-3.5 py-2.5">Técnico</th>
+                  <th className="px-3.5 py-2.5">Hora</th>
+                  <th className="px-3.5 py-2.5">Prioridad</th>
                   <th className="px-3.5 py-2.5">Estado</th>
+                  <th className="px-3.5 py-2.5">Día</th>
                   <th className="px-3.5 py-2.5 text-right">Acciones</th>
                 </tr>
               </thead>
@@ -315,13 +315,19 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
                         <td className="px-3.5 py-2.5 font-mono text-xs font-bold text-slate-700 whitespace-nowrap">
                           {item.orderNumber}
                         </td>
-                        <td className="px-3.5 py-2.5 text-xs text-slate-500 whitespace-nowrap">
-                          {isUnscheduled ? (
-                            <span className="rounded bg-amber-50 px-2 py-0.5 font-bold text-amber-800">
-                              Por agendar
+                        <td className="px-3.5 py-2.5 text-slate-700">
+                          {item.clientName || 'Sin asignar'}
+                        </td>
+                        <td className="px-3.5 py-2.5 text-slate-600">
+                          {item.serviceDescription || 'Mantenimiento'}
+                        </td>
+                        <td className="px-3.5 py-2.5 font-medium text-slate-900 whitespace-nowrap">
+                          {techUnassigned ? (
+                            <span className="inline-flex items-center rounded-md bg-purple-100 px-2 py-0.5 text-xs font-bold text-purple-800">
+                              Sin asignar
                             </span>
                           ) : (
-                            dayGroupLabel(group, today)
+                            item.technicianName
                           )}
                         </td>
                         <td className="px-3.5 py-2.5 font-mono text-xs tabular-nums text-slate-700 whitespace-nowrap">
@@ -342,21 +348,6 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
                             {item.priority === 'urgente' ? 'Urgente' : 'Normal'}
                           </span>
                         </td>
-                        <td className="px-3.5 py-2.5 font-medium text-slate-900 whitespace-nowrap">
-                          {techUnassigned ? (
-                            <span className="inline-flex items-center rounded-md bg-purple-100 px-2 py-0.5 text-xs font-bold text-purple-800">
-                              Sin asignar
-                            </span>
-                          ) : (
-                            item.technicianName
-                          )}
-                        </td>
-                        <td className="px-3.5 py-2.5 text-slate-700">
-                          {item.clientName || 'Sin asignar'}
-                        </td>
-                        <td className="px-3.5 py-2.5 text-slate-600">
-                          {item.serviceDescription || 'Mantenimiento'}
-                        </td>
                         <td className="px-3.5 py-2.5 whitespace-nowrap">
                           <span
                             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${
@@ -370,6 +361,15 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
                             <span className="ml-1.5 text-xs text-slate-400">
                               {item.cancelled ? '(anulado)' : '(cerrado)'}
                             </span>
+                          )}
+                        </td>
+                        <td className="px-3.5 py-2.5 text-xs text-slate-500 whitespace-nowrap">
+                          {isUnscheduled ? (
+                            <span className="rounded bg-amber-50 px-2 py-0.5 font-bold text-amber-800">
+                              Por agendar
+                            </span>
+                          ) : (
+                            dayGroupLabel(group, today)
                           )}
                         </td>
                         <td className="px-3.5 py-2.5 text-right whitespace-nowrap">

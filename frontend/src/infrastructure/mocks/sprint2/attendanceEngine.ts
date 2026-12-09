@@ -169,6 +169,13 @@ export function mondayOfWeek(iso: string): string {
 }
 
 /** Limpia formas societarias (S.A.C., S.A., S.R.L., E.I.R.L.) del nombre del cliente */
+// La ciudad va entre paréntesis al final del nombre del cliente: "Ciro (Gamarra)".
+export function splitClientCity(name: string): { client: string; city: string } {
+  const trimmed = name.trim();
+  const match = trimmed.match(/^(.+?)\s*\(([^()]+)\)$/);
+  return match ? { client: match[1].trim(), city: match[2].trim() } : { client: trimmed, city: '' };
+}
+
 export function cleanClientName(name: string): string {
   return name
     .replace(/\b(S\.?\s*A\.?\s*C\.?|S\.?\s*R\.?\s*L\.?|E\.?\s*I\.?\s*R\.?\s*L\.?|S\.?\s*A\.?)\.?$/i, '')
