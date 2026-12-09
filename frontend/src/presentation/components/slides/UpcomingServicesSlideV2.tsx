@@ -63,6 +63,24 @@ function ModalityIcon({ atencion }: { atencion: SimonAtencionModalidad }) {
   return <MapPin className={cls} aria-label="Visita" />;
 }
 
+/** Número que se muestra en la celda N°: el de la orden si existe, si no el correlativo. */
+function orderNumberOf(item: ProgramacionServicioItem): number {
+  const m = (item.numero_orden ?? '').match(/d+/);
+  return m ? Number(m[0]) : item.n;
+}
+
+/**
+ * Orden de la agenda: primero la fecha, luego la hora (sin hora va al final del día) y por último
+ * el número de servicio, para que dos servicios a la misma hora no cambien de lugar al refrescar.
+ */
+function compareAgenda(a: ProgramacionServicioItem, b: ProgramacionServicioItem): number {
+  return (
+    a.fecha.localeCompare(b.fecha) ||
+    (a.hora ?? '99:99').localeCompare(b.hora ?? '99:99') ||
+    orderNumberOf(a) - orderNumberOf(b)
+  );
+}
+
 export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionResponse }) {
   const pageIndex = useScreenPlayerStore((s) => s.pageIndex);
   const setServicesPages = useScreenPlayerStore((s) => s.setServicesPages);
@@ -72,11 +90,16 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
   // Servicios con fecha futura (> hoy) y servicios sin fecha (por agendar)
   const futureItems = data.servicios
     .filter((s) => Boolean(s.fecha) && s.fecha > today && s.estado !== 'terminado')
-    .sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.hora ?? '99:99').localeCompare(b.hora ?? '99:99'));
+    .sort(compareAgenda);
 
-  const unscheduledItems = data.servicios.filter(
-    (s) => (!s.fecha || s.fecha.trim() === '') && s.estado !== 'terminado',
-  );
+  // Por agendar: sin fecha, se ordenan por hora y luego por número.
+  const unscheduledItems = data.servicios
+    .filter((s) => (!s.fecha || s.fecha.trim() === '') && s.estado !== 'terminado')
+    .sort(
+      (a, b) =>
+        (a.hora ?? '99:99').localeCompare(b.hora ?? '99:99') ||
+        orderNumberOf(a) - orderNumberOf(b),
+    );
 
   const totalAgenda = futureItems.length + unscheduledItems.length;
   const totalPages = Math.max(1, Math.ceil(totalAgenda / PAGE_SIZE));
@@ -182,7 +205,7 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
                     </tr>
                   )}
                   <tr className="bg-slate-100/90">
-                    <td colSpan={7} className="border-l-4 border-l-[#E6007E] px-3 py-1.5 xl:py-2">
+                    <td colSpan={7} className="border-l-4 border-l-purple-600 px-3 py-1.5 xl:py-2">
                       <div className="flex items-center gap-2.5">
                         <Calendar className="h-4 w-4 text-slate-700 xl:h-5 xl:w-5" />
                         <span className="font-black tracking-wide text-slate-900 text-[clamp(0.8rem,1.15vw,1.35rem)]">

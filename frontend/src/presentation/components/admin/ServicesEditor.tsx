@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  FileText,
   Pencil,
   Plus,
   UserX,
@@ -136,6 +137,7 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
   const urgentCount = activeToday.filter((item) => item.priority === 'urgente').length;
   const inProgressCount = activeToday.filter((item) => item.state === 'atendiendo').length;
   const unassignedCount = activeToday.filter((item) => isUnassignedTech(item.technicianName)).length;
+  const quoteCount = activeToday.filter((item) => item.state === 'cotizar').length;
   const futureCount = items.filter(
     (item) =>
       !item.closed &&
@@ -156,7 +158,7 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
           </h2>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-0 lg:divide-x divide-slate-200/80">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 lg:gap-0 lg:divide-x divide-slate-200/80">
           <div className="lg:pr-5 flex items-center gap-3 min-w-0">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-50 border border-slate-200/80 text-[#E6007E]">
               <ClipboardList className="w-4 h-4" />
@@ -224,6 +226,25 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
                 {unassignedCount}
               </p>
               <span className="text-xs text-slate-500 block">Por asignar</span>
+            </div>
+          </div>
+
+          <div className="lg:pl-5 flex items-center gap-3 min-w-0">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-50 border border-slate-200/80 text-red-600">
+              <FileText className="w-4 h-4" />
+            </span>
+            <div className="min-w-0">
+              <span className="text-[11px] text-slate-400 uppercase font-medium block">
+                Por cotizar
+              </span>
+              <p
+                className={`text-base sm:text-lg font-semibold leading-tight tabular-nums ${
+                  quoteCount > 0 ? 'text-red-600' : 'text-slate-900'
+                }`}
+              >
+                {quoteCount}
+              </p>
+              <span className="text-xs text-slate-500 block">Pendientes de cotizar</span>
             </div>
           </div>
         </div>
@@ -379,7 +400,10 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
                         <td className="px-3.5 py-2.5 whitespace-nowrap">
                           <span
                             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${
-                              stateBadgeClasses[stateMeta.variant] ??
+                              // Sin técnico en ámbar, igual que su contador del resumen.
+                              (item.state === 'sin_tecnico'
+                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                : stateBadgeClasses[stateMeta.variant]) ??
                               'bg-slate-100 text-slate-600 border-slate-200'
                             }`}
                           >

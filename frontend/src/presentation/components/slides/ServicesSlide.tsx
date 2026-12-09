@@ -35,7 +35,8 @@ export const stateVariantMap: Record<ServiceState, { label: string; variant: Bad
   espera_repuesto: { label: 'Espera repuesto', variant: 'waiting' },
   sin_tecnico: { label: 'Sin técnico', variant: 'unassigned' },
   terminado: { label: 'Terminado', variant: 'success' },
-  cotizar: { label: 'Cotizar', variant: 'neutral' },
+  // Rojo como 'Sin técnico': son servicios que siguen pendientes de decisión.
+  cotizar: { label: 'Cotizar', variant: 'unassigned' },
 };
 
 const modalityIcons: Record<ServiceModality, React.ReactNode> = {
