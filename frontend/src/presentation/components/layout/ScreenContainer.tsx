@@ -9,6 +9,7 @@ import {
 import { useRemoteControlKeyboard } from '../../../application/hooks/useRemoteControlKeyboard';
 import { formatSimonDateTime } from '../../../application/hooks/useCurrentDateTime';
 import { ScreenHeader } from './ScreenHeader';
+import { BackgroundPlaylist } from './BackgroundPlaylist';
 import { useSimonModuleStore } from '../../../application/store/simonModuleStore';
 
 interface ScreenContainerProps {
@@ -140,6 +141,9 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
 
   return (
     <>
+      {/* La música de fondo debe seguir montada aunque la TV esté cargando o muestre un error. */}
+      <BackgroundPlaylist />
+
       {isLoading ? (
         <div className="h-screen w-screen flex flex-col items-center justify-center bg-[var(--background)] text-slate-800">
           <div className="w-12 h-12 border-4 border-[#e6007e] border-t-transparent rounded-full animate-spin mb-4" />
