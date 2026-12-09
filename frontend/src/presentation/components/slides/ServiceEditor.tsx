@@ -39,7 +39,7 @@ const modalityOptions: Record<ServiceModality, string> = {
 };
 
 // Opciones fijas del admin. Se guardan como texto en services.service_description y services.machine_model.
-const SERVICIO_OPTIONS = ['Diag.', 'Mant.', 'Capac.', 'Perfil.', 'Repar.'];
+const SERVICIO_OPTIONS = ['Diag.', 'Mant.', 'Capac.', 'Perfil.', 'Repar.', 'Inst.'];
 const EQUIPO_OPTIONS = [
   'IMP SUBLIM.',
   'DTF',
@@ -315,30 +315,6 @@ export function ServiceEditor({
                 />
               </label>
 
-              {/* Equipo * (antes Máquina) */}
-              <label className="block min-w-0 text-xs font-bold text-slate-700">
-                Equipo <span className="text-[#E6007E]">*</span>
-                <select
-                  ref={(el) => {
-                    if (el) inputs.current.machineModel = el;
-                  }}
-                  name="machineModel"
-                  value={draft.machineModel}
-                  onChange={(e) => {
-                    setDraft((c) => ({ ...c, machineModel: e.target.value }));
-                    if (error?.field === 'machineModel') setError(null);
-                  }}
-                  className={`mt-1 block w-full cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold ${focusStyle}`}
-                >
-                  <option value="">Seleccionar equipo</option>
-                  {withCurrent(EQUIPO_OPTIONS, draft.machineModel).map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
               {/* Servicio * (obligatorio) */}
               <label className="block min-w-0 text-xs font-bold text-slate-700">
                 Servicio <span className="text-[#E6007E]">*</span>
@@ -356,6 +332,30 @@ export function ServiceEditor({
                 >
                   <option value="">Seleccionar servicio</option>
                   {withCurrent(SERVICIO_OPTIONS, draft.serviceDescription).map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {/* Equipo * (antes Máquina) */}
+              <label className="block min-w-0 text-xs font-bold text-slate-700">
+                Equipo <span className="text-[#E6007E]">*</span>
+                <select
+                  ref={(el) => {
+                    if (el) inputs.current.machineModel = el;
+                  }}
+                  name="machineModel"
+                  value={draft.machineModel}
+                  onChange={(e) => {
+                    setDraft((c) => ({ ...c, machineModel: e.target.value }));
+                    if (error?.field === 'machineModel') setError(null);
+                  }}
+                  className={`mt-1 block w-full cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold ${focusStyle}`}
+                >
+                  <option value="">Seleccionar equipo</option>
+                  {withCurrent(EQUIPO_OPTIONS, draft.machineModel).map((opt) => (
                     <option key={opt} value={opt}>
                       {opt}
                     </option>
