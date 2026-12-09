@@ -159,9 +159,11 @@ export function ServiceEditor({
     const client = draft.clientName.trim();
     const city = draft.clientCity.trim();
     const equipment = draft.machineModel.trim();
+    const servicio = draft.serviceDescription.trim();
 
     if (!client) return reject('clientName', 'El campo Cliente es obligatorio.');
     if (!city) return reject('clientCity', 'El campo Ciudad es obligatorio.');
+    if (!servicio) return reject('serviceDescription', 'El campo Servicio es obligatorio.');
     if (!equipment) return reject('machineModel', 'El campo Equipo es obligatorio.');
 
     const rawTime = draft.time.trim();
@@ -187,7 +189,7 @@ export function ServiceEditor({
         clientName: joinClientAndCity(client, city),
         modality: draft.modality,
         serviceDate: draft.serviceDate,
-        serviceDescription: draft.serviceDescription.trim() || 'Mantenimiento',
+        serviceDescription: servicio,
         machineModel: equipment,
         state: resolvedState,
         waitReason: resolvedState === service.state ? service.waitReason : undefined,
@@ -235,7 +237,7 @@ export function ServiceEditor({
             </h2>
             {creating && (
               <p className="text-xs font-semibold text-blue-800">
-                Campos obligatorios: Cliente, Ciudad y Equipo (*)
+                Campos obligatorios: Cliente, Ciudad, Servicio y Equipo (*)
               </p>
             )}
           </div>
@@ -337,16 +339,19 @@ export function ServiceEditor({
                 </select>
               </label>
 
-              {/* Servicio (opcional) */}
+              {/* Servicio * (obligatorio) */}
               <label className="block min-w-0 text-xs font-bold text-slate-700">
-                Servicio <span className="font-normal text-slate-400">(opcional)</span>
+                Servicio <span className="text-[#E6007E]">*</span>
                 <select
                   ref={(el) => {
                     if (el) inputs.current.serviceDescription = el;
                   }}
                   name="serviceDescription"
                   value={draft.serviceDescription}
-                  onChange={(e) => setDraft((c) => ({ ...c, serviceDescription: e.target.value }))}
+                  onChange={(e) => {
+                    setDraft((c) => ({ ...c, serviceDescription: e.target.value }));
+                    if (error?.field === 'serviceDescription') setError(null);
+                  }}
                   className={`mt-1 block w-full cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium ${focusStyle}`}
                 >
                   <option value="">Seleccionar servicio</option>
