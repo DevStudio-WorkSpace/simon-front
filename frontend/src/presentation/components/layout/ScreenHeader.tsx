@@ -127,6 +127,7 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, viewTipo }) =
   const currentSlide = viewTipo ? VIEW_ORDER.indexOf(viewTipo) + 1 : storeSlide;
   const totalSlides = viewTipo ? VIEW_ORDER.length : storeTotal;
   const currentDateTime = useCurrentDateTime();
+  const headerBadge = useScreenPlayerStore((s) => s.headerBadge);
 
   const todayISO = limaTodayKey();
   const [currentYear, currentMonth] = todayISO.split('-').map(Number);
@@ -179,9 +180,16 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, viewTipo }) =
         {/* Center View Title, entre separadores verticales */}
         <div className="hidden min-w-0 flex-1 items-center md:flex">
           <span className="hidden h-7 w-0.5 shrink-0 bg-slate-300 md:block xl:h-11" />
-          <h1 className="min-w-0 flex-1 truncate px-2 text-center font-extrabold tracking-tight text-slate-900 text-[clamp(1rem,1.9vw,2.6rem)]">
-            {displayTitle}
-          </h1>
+          <div className="flex min-w-0 flex-1 items-center justify-center gap-3 px-2">
+            <h1 className="min-w-0 truncate text-center font-extrabold tracking-tight text-slate-900 text-[clamp(1rem,1.9vw,2.6rem)]">
+              {displayTitle}
+            </h1>
+            {headerBadge && (
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-emerald-50 px-3 py-0.5 font-extrabold text-slate-900 ring-1 ring-emerald-200 text-[clamp(0.8rem,1.1vw,1.6rem)]">
+                {headerBadge}
+              </span>
+            )}
+          </div>
           <span className="h-7 w-0.5 shrink-0 bg-slate-300 xl:h-11" />
         </div>
 

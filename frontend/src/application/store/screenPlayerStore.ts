@@ -143,6 +143,8 @@ interface ScreenPlayerState {
   secondsPerSlide: number;
   progressPercent: number; // 0 to 100
   pageIndex: number; // página actual dentro de la vista de servicios (0 = primera)
+  headerBadge: string | null; // texto que la vista publica para el encabezado (p. ej. el rango de la semana)
+  setHeaderBadge: (badge: string | null) => void;
   servicesPages: number; // cuántas páginas tiene la vista de servicios
   rotationClock: RotationClock;
   isLoading: boolean;
@@ -335,6 +337,8 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
     secondsPerSlide: initialActive[0]?.seconds || 10,
     progressPercent: 0,
     pageIndex: 0,
+    headerBadge: null,
+    setHeaderBadge: (badge) => set({ headerBadge: badge }),
     servicesPages: 1,
     rotationClock: { elapsedMs: 0, startedAt: null },
     isLoading: true,

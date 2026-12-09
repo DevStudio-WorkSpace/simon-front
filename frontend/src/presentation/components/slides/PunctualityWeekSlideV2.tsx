@@ -11,6 +11,9 @@ import {
   shortNovedadMotivo,
 } from '../../../infrastructure/mocks/sprint2/attendanceEngine';
 import { useScreenPlayerStore } from '../../../application/store/screenPlayerStore';
+// Personas por página: con 9 filas la tabla completa cabe en la TV de 960×540 sin scroll.
+const PAGE_ROWS = 9;
+
 const DAY_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 const MONTHS_SHORT = [
   'ene',
@@ -102,27 +105,39 @@ export function PunctualityWeekSlideV2({
   const pageIndex = useScreenPlayerStore((s) => s.pageIndex);
   const setServicesPages = useScreenPlayerStore((s) => s.setServicesPages);
   const setPageIndex = useScreenPlayerStore((s) => s.setPageIndex);
+  const setHeaderBadge = useScreenPlayerStore((s) => s.setHeaderBadge);
 
   const weekList = weeks && weeks.length > 0 ? weeks : [data];
-  const totalPages = weekList.length;
+
+  // Cada semana se parte en páginas de PAGE_ROWS personas; la paginación recorre todas.
+  const pages = weekList.flatMap((week) => {
+    const count = Math.max(1, Math.ceil(week.personas.length / PAGE_ROWS));
+    return Array.from({ length: count }, (_, chunk) => ({
+      week,
+      offset: chunk * PAGE_ROWS,
+      rows: week.personas.slice(chunk * PAGE_ROWS, (chunk + 1) * PAGE_ROWS),
+    }));
+  });
+  const totalPages = pages.length;
 
   useEffect(() => {
     setServicesPages(totalPages);
   }, [totalPages, setServicesPages]);
 
   const safeWeekIdx = Math.min(pageIndex, totalPages - 1);
-  const activeWeek = weekList[safeWeekIdx] ?? data;
+  const activePage = pages[safeWeekIdx];
+  const activeWeek = activePage?.week ?? data;
   const currentPage = safeWeekIdx + 1;
+  const weekLabel = formatWeekRangeLabel(activeWeek.desde, activeWeek.hasta);
+
+  // El rango de la semana va en el encabezado de la TV, junto al título.
+  useEffect(() => {
+    setHeaderBadge(weekLabel);
+    return () => setHeaderBadge(null);
+  }, [weekLabel, setHeaderBadge]);
 
   return (
     <section className="flex min-h-0 w-full flex-1 flex-col gap-2.5 xl:gap-3.5">
-      {/* Period Range Pill */}
-      <div className="shrink-0 flex items-center justify-between gap-3">
-        <span className="inline-flex items-center rounded-full bg-emerald-50 px-4 py-1 text-sm font-extrabold text-slate-900 ring-1 ring-emerald-200 xl:text-2xl">
-          {formatWeekRangeLabel(activeWeek.desde, activeWeek.hasta)}
-        </span>
-      </div>
-
       {/* Weekly Grid Table (solo esta zona hace scroll si hay muchas filas) */}
       <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-slate-200 bg-white p-2 xl:p-3">
         <table className="w-full min-w-[660px] table-fixed border-separate border-spacing-x-1.5 border-spacing-y-1">
@@ -160,8 +175,8 @@ export function PunctualityWeekSlideV2({
             </tr>
           </thead>
           <tbody>
-            {activeWeek.personas.map((person, rowIdx) => {
-              const globalNum = rowIdx + 1;
+            {(activePage?.rows ?? []).map((person, localIdx) => {
+              const globalNum = (activePage?.offset ?? 0) + localIdx + 1;
               return (
                 <tr
                   key={person.persona_id}
@@ -212,8 +227,8 @@ export function PunctualityWeekSlideV2({
       </div>
 
       {/* Footer Legend + Pagination */}
-      <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-800 xl:text-[20px]">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+      <div className="shrink-0 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-bold leading-tight whitespace-nowrap text-slate-800 xl:gap-3 xl:px-4 xl:py-2 xl:text-[20px]">
+        <div className="flex min-w-0 items-center gap-x-3 xl:gap-x-5">
           <span className="inline-flex items-center gap-1.5">
             <CheckCircle2 className="h-4 w-4 text-emerald-700 xl:h-5 xl:w-5" /> A tiempo
           </span>
@@ -234,14 +249,13 @@ export function PunctualityWeekSlideV2({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex shrink-0 items-center gap-2 xl:gap-3">
           <span className="inline-flex items-center gap-1.5 text-emerald-800">
             <Wrench className="h-4 w-4 text-emerald-600 xl:h-5 xl:w-5" />
             Equipo técnico
           </span>
           {totalPages > 1 && (
             <>
-              <span className="text-slate-300">|</span>
               <div className="inline-flex items-center gap-1.5">
                 <button
                   type="button"
@@ -253,7 +267,7 @@ export function PunctualityWeekSlideV2({
                   <ChevronLeft className="h-4 w-4" />
                 </button>
                 <span className="font-bold tabular-nums text-slate-900">
-                  Página {currentPage}/{totalPages}
+                  {currentPage}/{totalPages}
                 </span>
                 <button
                   type="button"
