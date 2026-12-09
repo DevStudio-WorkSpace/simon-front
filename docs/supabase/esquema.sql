@@ -41,6 +41,11 @@ create table public.services (
   service_date date not null default ((now() at time zone 'America/Lima'))::date
 );
 
+-- Añadido en la migración 2026-12-09_services_state_cotizar (estado Cotizar).
+alter table public.services
+  add constraint services_state_check
+  check (state = any (array['atendiendo'::text, 'programado'::text, 'espera_repuesto'::text, 'sin_tecnico'::text, 'terminado'::text, 'cotizar'::text]));
+
 create table public.service_board (
   id integer primary key default 1,
   pending_followup_count integer not null default 0
