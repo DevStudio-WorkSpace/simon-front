@@ -218,7 +218,7 @@ describe('Vistas de TV', () => {
       />,
     );
     try {
-      expect(screen.getAllByRole('textbox')).toHaveLength(4);
+      expect(screen.getAllByRole('textbox')).toHaveLength(3);
       const editor = within(screen.getByRole('dialog'));
       const heading = editor.getByRole('heading', { name: 'Editar servicio #0151' });
       expect(within(heading).getByText('#0151')).toBeVisible();
@@ -284,7 +284,7 @@ describe('Vistas de TV', () => {
       expect(screen.getByRole('heading', { name: 'Nuevo servicio #0158' })).toBeInTheDocument();
       const createEditor = within(screen.getByRole('dialog'));
       expect(createEditor.getByText('#0158', { exact: true })).toBeVisible();
-      expect(createEditor.getAllByRole('textbox')).toHaveLength(4);
+      expect(createEditor.getAllByRole('textbox')).toHaveLength(3);
       expect(createEditor.getByRole('combobox', { name: 'Prioridad' })).toHaveValue('programado');
       const modality = createEditor.getByRole('combobox', { name: 'Modalidad' });
       expect(modality).toHaveValue('visita');
@@ -302,8 +302,8 @@ describe('Vistas de TV', () => {
       fireEvent.change(createEditor.getByRole('combobox', { name: /Equipo/ }), {
         target: { value: 'DTF' },
       });
-      fireEvent.change(createEditor.getByRole('textbox', { name: /Técnico/ }), {
-        target: { value: 'Técnico demo' },
+      fireEvent.change(createEditor.getByRole('combobox', { name: /Técnico/ }), {
+        target: { value: 'Luis Ramos' },
       });
       fireEvent.change(createEditor.getByRole('textbox', { name: /Hora/ }), {
         target: { value: '17:30' },

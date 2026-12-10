@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Trash2, X } from 'lucide-react';
 import type {
@@ -12,6 +12,7 @@ import type {
 import { todayKey } from '../../../lib/serviceDays';
 import { formatTimeInput24h } from '../../../infrastructure/mocks/sprint2/attendanceEngine';
 import { SimonDatePicker } from '../admin/sprint2/SimonDatePicker';
+import { useSimonModuleStore } from '../../../application/store/simonModuleStore';
 
 function splitClientAndCity(raw: string): { client: string; city: string } {
   const trimmed = raw.trim();
@@ -118,6 +119,16 @@ export function ServiceEditor({
   const stateOptions = Object.fromEntries(
     (Object.keys(states) as ServiceState[]).map((key) => [key, states[key].label]),
   ) as Record<ServiceState, string>;
+
+  const personas = useSimonModuleStore((s) => s.dataset.personas);
+  const technicianOptions = useMemo(
+    () =>
+      personas
+        .filter((p) => p.estado === 'activa' && p.equipo_tecnico)
+        .map((p) => p.nombre_mostrar)
+        .sort((a, b) => a.localeCompare(b, 'es')),
+    [personas],
+  );
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -369,18 +380,22 @@ export function ServiceEditor({
               {/* Técnico (opcional -> Sin asignar) */}
               <label className="block min-w-0 text-xs font-bold text-slate-700">
                 Técnico <span className="font-normal text-slate-400">(vacío = Sin asignar)</span>
-                <input
+                <select
                   ref={(el) => {
                     if (el) inputs.current.technicianName = el;
                   }}
-                  type="text"
                   name="technicianName"
-                  placeholder="Sin asignar"
-                  maxLength={45}
                   value={draft.technicianName}
                   onChange={(e) => setDraft((c) => ({ ...c, technicianName: e.target.value }))}
-                  className={`mt-1 block w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium ${focusStyle}`}
-                />
+                  className={`mt-1 block w-full cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium ${focusStyle}`}
+                >
+                  <option value="">Sin asignar</option>
+                  {withCurrent(technicianOptions, draft.technicianName).map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
               </label>
 
               {/* Hora (opcional -> Por confirmar) */}
