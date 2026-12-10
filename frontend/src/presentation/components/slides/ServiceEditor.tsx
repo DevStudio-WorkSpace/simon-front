@@ -39,7 +39,7 @@ const modalityOptions: Record<ServiceModality, string> = {
 };
 
 // Opciones fijas del admin. Se guardan como texto en services.service_description y services.machine_model.
-const SERVICIO_OPTIONS = ['Diag.', 'Mant.', 'Capac.', 'Perfil.', 'Repar.', 'Inst.'];
+const SERVICIO_OPTIONS = ['Diag.', 'Mant.', 'Capac.', 'Perfil.', 'Repar.', 'Inst.', 'Activ.'];
 const EQUIPO_OPTIONS = [
   'IMP SUBLIM.',
   'DTF',
