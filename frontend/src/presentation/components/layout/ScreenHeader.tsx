@@ -138,7 +138,7 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, viewTipo }) =
   const currentPos = activeViews.findIndex((v) => v.id === storeView?.id);
 
   let currentSlide = viewTipo ? VIEW_ORDER.indexOf(viewTipo) + 1 : storeSlide;
-  let totalSlides = viewTipo ? VIEW_ORDER.length : storeTotal + extraServicePages;
+  const totalSlides = viewTipo ? VIEW_ORDER.length : storeTotal + extraServicePages;
   if (!viewTipo && extraServicePages > 0 && servicesPos !== -1) {
     if (storeView?.tipo === 'servicios') {
       currentSlide = servicesPos + 1 + pageIndex;
