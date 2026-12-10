@@ -30,6 +30,7 @@ import { UpcomingServicesSlideV2 } from './UpcomingServicesSlideV2';
 import { PunctualityTodaySlideV2 } from './PunctualityTodaySlideV2';
 import { PunctualityWeekSlideV2 } from './PunctualityWeekSlideV2';
 import { PunctualityMonthSlideV2 } from './PunctualityMonthSlideV2';
+import { PunctualityTeamsSlide } from './PunctualityTeamsSlide';
 import { RankingSlide } from './RankingSlide';
 import { GoalSlide } from './GoalSlide';
 import { AnnouncementSlide } from './AnnouncementSlide';
@@ -206,6 +207,8 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
       return <PunctualityWeekSlideV2 data={semanaPages[0]} weeks={semanaPages} />;
     case 'puntualidad_mes':
       return <PunctualityMonthSlideV2 data={mesData} />;
+    case 'puntualidad_equipos':
+      return <PunctualityTeamsSlide data={diaData} />;
     case 'ranking':
       return (
         <RankingSlide monthName={rankingData.monthName} contributors={rankingData.contributors} />

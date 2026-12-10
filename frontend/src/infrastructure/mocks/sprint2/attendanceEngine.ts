@@ -595,14 +595,19 @@ export function computeVistaPuntualidadDia(
   };
 
   dayRows.sort((a, b) => {
+    // Equipo técnico primero, luego el resto; dentro de cada grupo por orden de ingreso.
+    const teamDiff = (a.persona.equipo_tecnico ? 0 : 1) - (b.persona.equipo_tecnico ? 0 : 1);
+    if (teamDiff !== 0) return teamDiff;
+
+    const aTime = a.att.hora_ingreso ? parseTimeToSeconds(a.att.hora_ingreso) : null;
+    const bTime = b.att.hora_ingreso ? parseTimeToSeconds(b.att.hora_ingreso) : null;
+    if (aTime !== null && bTime !== null && aTime !== bTime) return aTime - bTime;
+    if (aTime !== null && bTime === null) return -1;
+    if (aTime === null && bTime !== null) return 1;
+
     const ga = groupRank(a.att.estado);
     const gb = groupRank(b.att.estado);
     if (ga !== gb) return ga - gb;
-    if (ga === 0 && a.att.hora_ingreso && b.att.hora_ingreso) {
-      const diff =
-        parseTimeToSeconds(a.att.hora_ingreso) - parseTimeToSeconds(b.att.hora_ingreso);
-      if (diff !== 0) return diff;
-    }
     return a.persona.nombre_mostrar.localeCompare(b.persona.nombre_mostrar, 'es');
   });
 

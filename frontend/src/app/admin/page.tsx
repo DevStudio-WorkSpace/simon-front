@@ -610,6 +610,7 @@ export default function AdminPage() {
                                 puntualidad: 'Punt. hoy',
                                 puntualidad_semana: 'Punt. semana',
                                 puntualidad_mes: 'Punt. mes',
+                                puntualidad_equipos: 'Comp. equipos',
                                 ranking: 'Ranking',
                                 meta: 'Meta',
                                 anuncio: 'Anuncio',

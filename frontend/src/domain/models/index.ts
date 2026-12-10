@@ -303,6 +303,7 @@ export type SlideViewType =
   | 'puntualidad'
   | 'puntualidad_semana'
   | 'puntualidad_mes'
+  | 'puntualidad_equipos'
   | 'ranking'
   | 'meta'
   | 'anuncio'
@@ -356,14 +357,22 @@ export const DEFAULT_VIEWS_CONFIG: SlideViewConfig[] = [
     seconds: 10,
     active: true,
   },
-  { id: 3, tipo: 'ranking', title: 'Ranking del mes', order: 6, seconds: 10, active: false },
-  { id: 4, tipo: 'meta', title: 'Meta del mes', order: 7, seconds: 10, active: false },
-  { id: 5, tipo: 'anuncio', title: 'Anuncio de hoy', order: 8, seconds: 10, active: false },
+  {
+    id: 10,
+    tipo: 'puntualidad_equipos',
+    title: 'Comparación por equipo',
+    order: 6,
+    seconds: 10,
+    active: true,
+  },
+  { id: 3, tipo: 'ranking', title: 'Ranking del mes', order: 7, seconds: 10, active: false },
+  { id: 4, tipo: 'meta', title: 'Meta del mes', order: 8, seconds: 10, active: false },
+  { id: 5, tipo: 'anuncio', title: 'Anuncio de hoy', order: 9, seconds: 10, active: false },
   {
     id: 6,
     tipo: 'actividades',
     title: 'Actividades internas',
-    order: 9,
+    order: 10,
     seconds: 10,
     active: false,
   },
