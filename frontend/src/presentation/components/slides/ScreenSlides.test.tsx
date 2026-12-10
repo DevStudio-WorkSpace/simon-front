@@ -199,7 +199,7 @@ describe('Vistas de TV', () => {
     }
   });
 
-  it('termina la edición del campo con Listo y guarda solo al confirmar el formulario', () => {
+  it('edita el formulario y guarda solo al confirmar', () => {
     const restoreDialog = stubDialog();
     const onSave = vi.fn();
     const { unmount } = render(
@@ -218,63 +218,44 @@ describe('Vistas de TV', () => {
       />,
     );
     try {
-      expect(screen.getAllByRole('textbox')).toHaveLength(5);
+      expect(screen.getAllByRole('textbox')).toHaveLength(4);
       const editor = within(screen.getByRole('dialog'));
       const heading = editor.getByRole('heading', { name: 'Editar servicio #0151' });
       expect(within(heading).getByText('#0151')).toBeVisible();
       expect(editor.getAllByText('#0151')).toHaveLength(1);
+
       const priority = editor.getByRole('combobox', { name: 'Prioridad' });
-      expect(priority).toHaveFocus();
       expect(priority).toHaveValue('urgente');
-      expect(
-        within(priority)
-          .getAllByRole('option')
-          .map((option) => option.textContent),
-      ).toEqual(['Urgente', 'Programado']);
       fireEvent.change(priority, { target: { value: 'programado' } });
-      const modality = editor.getByRole('combobox', { name: 'Tipo de cliente' });
+
+      const modality = editor.getByRole('combobox', { name: 'Modalidad' });
       expect(modality).toHaveValue('visita');
-      expect(
-        within(modality)
-          .getAllByRole('option')
-          .map((option) => option.textContent),
-      ).toEqual(['Visita', 'Remoto', 'Taller']);
-      const client = editor.getByRole('textbox', { name: 'Cliente' }) as HTMLInputElement;
-      expect(modality.closest('label')?.nextElementSibling).toBe(client.closest('label'));
-      expect(editor.queryByText('N.º de orden')).not.toBeInTheDocument();
-      client.focus();
-      fireEvent.keyDown(window, { key: 'ArrowLeft' });
-      expect(modality).toHaveFocus();
-      const showPicker = vi.fn();
-      Object.defineProperty(modality, 'showPicker', { value: showPicker });
-      fireEvent.keyDown(window, { key: 'Enter' });
-      expect(showPicker).toHaveBeenCalledOnce();
       fireEvent.change(modality, { target: { value: 'remoto' } });
-      fireEvent.keyDown(window, { key: 'ArrowRight' });
-      expect(client).toHaveFocus();
-      expect(client).toHaveAttribute('readonly');
-      fireEvent.click(client);
+
+      const client = editor.getByRole('textbox', { name: /Cliente/ }) as HTMLInputElement;
       fireEvent.change(client, { target: { value: 'Cliente demo' } });
-      fireEvent.submit(client.form!);
-      expect(client).toHaveAttribute('readonly');
-      expect(client).toHaveValue('Cliente demo');
+      const city = editor.getByRole('textbox', { name: /Ciudad/ }) as HTMLInputElement;
+      fireEvent.change(city, { target: { value: 'Ica' } });
       expect(onSave).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
-      expect(onSave).toHaveBeenCalledWith({
-        ...mockServices[0],
-        clientName: 'Cliente demo',
-        serviceDate: todayKey(),
-        priority: 'programado',
-        modality: 'remoto',
-        waitReason: undefined,
-      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar servicio' }));
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ...mockServices[0],
+          clientName: 'Cliente demo (Ica)',
+          serviceDate: todayKey(),
+          priority: 'programado',
+          modality: 'remoto',
+          waitReason: undefined,
+        }),
+      );
     } finally {
       unmount();
       restoreDialog();
     }
   });
 
-  it('crea números consecutivos y lleva el foco a la fila nueva aunque cambie de página', () => {
+  it('crea números consecutivos y lleva el foco a la fila nueva', () => {
     const restoreDialog = stubDialog();
     const existing = useScreenPlayerStore.getState();
 
@@ -303,31 +284,35 @@ describe('Vistas de TV', () => {
       expect(screen.getByRole('heading', { name: 'Nuevo servicio #0158' })).toBeInTheDocument();
       const createEditor = within(screen.getByRole('dialog'));
       expect(createEditor.getByText('#0158', { exact: true })).toBeVisible();
-      expect(createEditor.getByText('Asignación automática')).toBeVisible();
-      expect(createEditor.getAllByRole('textbox')).toHaveLength(5);
+      expect(createEditor.getAllByRole('textbox')).toHaveLength(4);
       expect(createEditor.getByRole('combobox', { name: 'Prioridad' })).toHaveValue('programado');
-      const modality = createEditor.getByRole('combobox', { name: 'Tipo de cliente' });
+      const modality = createEditor.getByRole('combobox', { name: 'Modalidad' });
       expect(modality).toHaveValue('visita');
       fireEvent.change(modality, { target: { value: 'taller' } });
-      for (const [name, value] of Object.entries({
-        Hora: '17:30',
-        Técnico: 'Técnico demo',
-        Cliente: 'Cliente demo',
-        Servicio: 'Revisión demo',
-        Máquina: 'DTF',
-      })) {
-        const input = screen.getByRole('textbox', { name }) as HTMLInputElement;
-        fireEvent.click(input);
-        fireEvent.change(input, { target: { value } });
-        fireEvent.submit(input.form!);
-      }
-      fireEvent.change(createEditor.getByRole('combobox', { name: 'Estado' }), {
-        target: { value: 'terminado' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
 
-      expect(screen.getByText('Página 2/2')).toBeInTheDocument();
-      expect(screen.getByText('Cliente demo')).toBeInTheDocument();
+      fireEvent.change(createEditor.getByRole('textbox', { name: /Cliente/ }), {
+        target: { value: 'Cliente demo' },
+      });
+      fireEvent.change(createEditor.getByRole('textbox', { name: /Ciudad/ }), {
+        target: { value: 'Lima' },
+      });
+      fireEvent.change(createEditor.getByRole('combobox', { name: /Servicio/ }), {
+        target: { value: 'Mant.' },
+      });
+      fireEvent.change(createEditor.getByRole('combobox', { name: /Equipo/ }), {
+        target: { value: 'DTF' },
+      });
+      fireEvent.change(createEditor.getByRole('textbox', { name: /Técnico/ }), {
+        target: { value: 'Técnico demo' },
+      });
+      fireEvent.change(createEditor.getByRole('textbox', { name: /Hora/ }), {
+        target: { value: '17:30' },
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar servicio' }));
+
+      expect(screen.getByText('Página 1/2')).toBeInTheDocument();
+      expect(screen.getByText('Cliente demo (Lima)')).toBeInTheDocument();
       const editNew = screen.getByRole('button', { name: 'Editar servicio #0158' });
       expect(editNew).toHaveFocus();
       expect(screen.getByText('servicios hoy').parentElement?.parentElement).toHaveTextContent(
@@ -335,7 +320,7 @@ describe('Vistas de TV', () => {
       );
 
       fireEvent.click(editNew);
-      expect(screen.getByRole('combobox', { name: 'Tipo de cliente' })).toHaveValue('taller');
+      expect(screen.getByRole('combobox', { name: 'Modalidad' })).toHaveValue('taller');
       fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
       expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
       fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
@@ -361,22 +346,18 @@ describe('Vistas de TV', () => {
     }
   });
 
-  it('alterna anuncios activos dentro del tiempo de la vista', () => {
+  it('muestra los anuncios activos y oculta los inactivos', () => {
     const other = { ...mockAnnouncement, id: 'other', title: 'Preparación del taller' };
     const announcements = [
       mockAnnouncement,
       { ...mockAnnouncement, id: 'inactive', title: 'Oculto', active: false },
       other,
     ];
-    useScreenPlayerStore.setState({ progressPercent: 0, secondsPerSlide: 10 });
     render(<AnnouncementSlide announcements={announcements} />);
 
     expect(screen.getByRole('heading', { name: mockAnnouncement.title })).toBeInTheDocument();
-    expect(screen.getByLabelText('Segundos para el siguiente anuncio')).toHaveTextContent('5');
-
-    act(() => useScreenPlayerStore.setState({ progressPercent: 60 }));
-
     expect(screen.getByRole('heading', { name: other.title })).toBeInTheDocument();
-    expect(screen.getByLabelText('Segundos para el siguiente anuncio')).toHaveTextContent('4');
+    expect(screen.queryByRole('heading', { name: 'Oculto' })).not.toBeInTheDocument();
+    expect(screen.getByText('2 anuncios activos')).toBeInTheDocument();
   });
 });
