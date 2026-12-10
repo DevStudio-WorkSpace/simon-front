@@ -260,6 +260,14 @@ export function ServicesSlideV2({
         />
       </div>
 
+      {totalPages > 1 && (
+        <div className="shrink-0 flex justify-end px-1">
+          <span className="inline-flex items-center rounded-md border border-slate-300 bg-slate-50 px-2 py-0.5 text-xs font-bold tabular-nums text-slate-800 xl:text-base">
+            {currentPage}/{totalPages}
+          </span>
+        </div>
+      )}
+
       {/* Main Table */}
       <div className="flex min-h-0 flex-1 flex-col overflow-auto rounded-xl border border-slate-200 bg-white">
         {pageItems.length > 0 ? (
@@ -408,9 +416,6 @@ export function ServicesSlideV2({
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
-              <span className="font-bold tabular-nums text-slate-900">
-                {currentPage}/{totalPages}
-              </span>
               <button
                 type="button"
                 onClick={() => setPageIndex(safePageIndex + 1)}
