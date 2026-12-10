@@ -115,17 +115,37 @@ const VIEW_ORDER: SlideViewType[] = [
 ];
 
 export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, viewTipo }) => {
-  const { storeSlide, storeTotal, storeView, paused } = useScreenPlayerStore(
+  const { storeSlide, storeTotal, storeView, paused, servicesPages, pageIndex, viewsConfig } = useScreenPlayerStore(
     useShallow((state) => ({
       storeSlide: state.currentSlide,
       storeTotal: state.totalSlides,
       storeView: selectCurrentView(state),
       paused: state.isPaused || state.isEditingServices,
+      servicesPages: state.servicesPages,
+      pageIndex: state.pageIndex,
+      viewsConfig: state.viewsConfig,
     })),
   );
   const currentView = viewTipo ? { ...storeView, tipo: viewTipo } : storeView;
-  const currentSlide = viewTipo ? VIEW_ORDER.indexOf(viewTipo) + 1 : storeSlide;
-  const totalSlides = viewTipo ? VIEW_ORDER.length : storeTotal;
+
+  // Las páginas internas de "Servicios de hoy" cuentan en el indicador global (ej. 1/5 -> 1/6).
+  const extraServicePages = Math.max(0, servicesPages - 1);
+  const activeViews = [...viewsConfig]
+    .filter((v) => v.active)
+    .sort((a, b) => a.order - b.order || a.id - b.id);
+  const servicesPos = activeViews.findIndex((v) => v.tipo === 'servicios'); // 0-based
+  const currentPos = activeViews.findIndex((v) => v.id === storeView?.id);
+
+  let currentSlide = viewTipo ? VIEW_ORDER.indexOf(viewTipo) + 1 : storeSlide;
+  let totalSlides = viewTipo ? VIEW_ORDER.length : storeTotal + extraServicePages;
+  if (!viewTipo && extraServicePages > 0 && servicesPos !== -1) {
+    if (storeView?.tipo === 'servicios') {
+      currentSlide = servicesPos + 1 + pageIndex;
+    } else if (currentPos > servicesPos) {
+      currentSlide = storeSlide + extraServicePages;
+    }
+  }
+
   const currentDateTime = useCurrentDateTime();
   const headerBadge = useScreenPlayerStore((s) => s.headerBadge);
 
