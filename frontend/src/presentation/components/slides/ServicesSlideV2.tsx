@@ -215,11 +215,8 @@ export function ServicesSlideV2({
   }, [totalPages, setServicesPages]);
 
   const safePageIndex = Math.min(pageIndex, totalPages - 1);
-  const currentPage = safePageIndex + 1;
   const startIdx = safePageIndex * PAGE_SIZE;
   const pageItems = todayServices.slice(startIdx, startIdx + PAGE_SIZE);
-  const rangeStart = pageItems.length > 0 ? startIdx + 1 : 0;
-  const rangeEnd = startIdx + pageItems.length;
 
   const totalToday = todayServices.length;
   const urgentCount = todayServices.filter((s) => s.prioridad === 'urgente').length;
@@ -417,14 +414,8 @@ export function ServicesSlideV2({
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
-              <span className="text-slate-300">·</span>
             </div>
           )}
-          <span className="tabular-nums text-slate-900">
-            {totalPages > 1
-              ? `${rangeStart}–${rangeEnd} de ${totalToday}`
-              : `${totalToday} de ${totalToday}`}
-          </span>
         </div>
       </div>
     </section>
