@@ -62,7 +62,7 @@ describe('Vistas de TV', () => {
     const extra = {
       ...mockServices[2],
       id: 'test-service',
-      orderNumber: '#9999',
+      orderNumber: '#0001',
       time: '08:00',
     };
     const services = [extra, ...mockServices];
@@ -70,7 +70,7 @@ describe('Vistas de TV', () => {
 
     const table = within(screen.getByRole('table'));
     expect(table.getAllByRole('row')).toHaveLength(10);
-    expect(table.getAllByRole('row')[1]).toHaveTextContent('#9999');
+    expect(table.getAllByRole('row')[1]).toHaveTextContent('#0001');
     expect(screen.getByText('Página 1/2')).toBeInTheDocument();
     expect(table.queryByText('Terminado')).not.toBeInTheDocument();
 
@@ -81,7 +81,7 @@ describe('Vistas de TV', () => {
     expect(table.getByText('Terminado')).toBeInTheDocument();
   });
 
-  it('ordena por hora y muestra el día de la semana y el mes', () => {
+  it('ordena por N° y muestra el día de la semana y el mes', () => {
     const today = todayKey();
     const base = mockServices[2];
     const services = [

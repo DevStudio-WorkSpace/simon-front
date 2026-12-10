@@ -1,13 +1,7 @@
 'use client';
 
 import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  dayGroupLabel,
-  dayGroupOf,
-  shortDateLabel,
-  timeToMinutes,
-  todayKey,
-} from '../../../lib/serviceDays';
+import { dayGroupLabel, dayGroupOf, shortDateLabel, todayKey } from '../../../lib/serviceDays';
 import { useScreenPlayerStore } from '../../../application/store/screenPlayerStore';
 import { ServiceEditor } from './ServiceEditor';
 import {
@@ -117,7 +111,7 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
   }, [metrics, services, serviceEdits, deletedServiceIds]);
 
   const today = todayKey();
-  // Hoy primero; dentro de cada día, por hora. Los terminados quedan al final.
+  // Hoy primero; dentro de cada día por N° de servicio. Los terminados quedan al final.
   const ordered = useMemo(
     () =>
       [...items].sort((a, b) => {
@@ -126,12 +120,9 @@ export const ServicesSlide: React.FC<ServicesSlideProps> = ({
           return group === 'hoy' ? '' : group;
         };
         const finished = (item: ServiceItem) => Number(item.state === 'terminado');
-        const urgent = (item: ServiceItem) => Number(item.priority === 'urgente');
         return (
           day(a).localeCompare(day(b)) ||
           finished(a) - finished(b) ||
-          timeToMinutes(a.time) - timeToMinutes(b.time) ||
-          urgent(b) - urgent(a) ||
           a.orderNumber.localeCompare(b.orderNumber)
         );
       }),
