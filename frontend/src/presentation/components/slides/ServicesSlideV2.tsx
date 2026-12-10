@@ -178,6 +178,7 @@ export function ServicesSlideV2({
 }) {
   const pageIndex = useScreenPlayerStore((s) => s.pageIndex);
   const setServicesPages = useScreenPlayerStore((s) => s.setServicesPages);
+  const setServiciosHoyPages = useScreenPlayerStore((s) => s.setServiciosHoyPages);
   const setPageIndex = useScreenPlayerStore((s) => s.setPageIndex);
 
   const today = data.fecha || limaTodayKey();
@@ -212,7 +213,8 @@ export function ServicesSlideV2({
 
   useEffect(() => {
     setServicesPages(totalPages);
-  }, [totalPages, setServicesPages]);
+    setServiciosHoyPages(totalPages);
+  }, [totalPages, setServicesPages, setServiciosHoyPages]);
 
   const safePageIndex = Math.min(pageIndex, totalPages - 1);
   const startIdx = safePageIndex * PAGE_SIZE;

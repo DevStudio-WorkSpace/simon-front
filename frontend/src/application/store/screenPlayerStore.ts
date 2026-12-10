@@ -146,7 +146,8 @@ interface ScreenPlayerState {
   pageIndex: number; // página actual dentro de la vista de servicios (0 = primera)
   headerBadge: string | null; // texto que la vista publica para el encabezado (p. ej. el rango de la semana)
   setHeaderBadge: (badge: string | null) => void;
-  servicesPages: number; // cuántas páginas tiene la vista de servicios
+  servicesPages: number; // cuántas páginas tiene la vista paginada actual
+  serviciosHoyPages: number; // páginas de "Servicios de hoy" para el contador global del header
   rotationClock: RotationClock;
   isLoading: boolean;
   error: string | null;
@@ -155,6 +156,7 @@ interface ScreenPlayerState {
   initialize: (code: string) => Promise<void>;
   nextSlide: () => void;
   setServicesPages: (pages: number) => void;
+  setServiciosHoyPages: (pages: number) => void;
   setPageIndex: (pageIndex: number) => void;
   setServicesFilter: (filtro: FiltroServicios) => void;
   prevSlide: () => void;
@@ -342,6 +344,7 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
     headerBadge: null,
     setHeaderBadge: (badge) => set({ headerBadge: badge }),
     servicesPages: 1,
+    serviciosHoyPages: 1,
     rotationClock: { elapsedMs: 0, startedAt: null },
     isLoading: true,
     error: null,
@@ -392,6 +395,11 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
       if (next !== servicesPages || pageIndex >= next) {
         set({ servicesPages: next, pageIndex: Math.min(pageIndex, next - 1) });
       }
+    },
+
+    setServiciosHoyPages: (pages: number) => {
+      const next = Math.max(1, pages);
+      if (get().serviciosHoyPages !== next) set({ serviciosHoyPages: next });
     },
 
     setServicesFilter: (filtro: FiltroServicios) => {
