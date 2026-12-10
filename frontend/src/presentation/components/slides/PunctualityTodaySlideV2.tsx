@@ -275,11 +275,12 @@ export function PunctualityTodaySlideV2({ data }: { data: VistaPuntualidadDiaRes
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-100/90 px-4 py-2 xl:px-5 xl:py-2.5">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-amber-100/90 px-4 py-2 xl:px-5 xl:py-2.5">
           <div className="flex items-center gap-2.5">
             <Target className="h-5 w-5 shrink-0 text-amber-800 xl:h-7 xl:w-7" />
             <span className="text-base font-extrabold text-slate-900 xl:text-2xl">{data.meta}</span>
           </div>
+          <span className="hidden h-5 w-px bg-amber-300 sm:block" aria-hidden="true" />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold lg:text-sm xl:text-lg">
             <span className="whitespace-nowrap text-amber-800">▲ {resumen.tardanzas} tardanzas</span>
             <span className="text-slate-400">·</span>
