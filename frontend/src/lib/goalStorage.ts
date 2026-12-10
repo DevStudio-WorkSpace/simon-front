@@ -42,9 +42,10 @@ export function computeDaysRemaining(
   deadlineDate?: string | null,
   todayISO: string = limaTodayKey(),
 ): number {
-  const target = deadlineDate && /^\d{4}-\d{2}-\d{2}$/.test(deadlineDate)
-    ? deadlineDate
-    : getCurrentMonthYear(todayISO).lastDayISO;
+  const target =
+    deadlineDate && /^\d{4}-\d{2}-\d{2}$/.test(deadlineDate)
+      ? deadlineDate
+      : getCurrentMonthYear(todayISO).lastDayISO;
   const [y1, m1, d1] = todayISO.split('-').map(Number);
   const [y2, m2, d2] = target.split('-').map(Number);
   const a = Date.UTC(y1, (m1 || 1) - 1, d1 || 1);

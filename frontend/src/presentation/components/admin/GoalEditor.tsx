@@ -155,7 +155,10 @@ export function GoalEditor({ onNotify }: GoalEditorProps) {
     const nextItems = exists
       ? items.map((item) => (item.id === cleanItem.id ? cleanItem : item))
       : [cleanItem, ...items];
-    commitItems(nextItems, exists ? `Meta actualizada: ${cleanItem.title}` : `Meta agregada: ${cleanItem.title}`);
+    commitItems(
+      nextItems,
+      exists ? `Meta actualizada: ${cleanItem.title}` : `Meta agregada: ${cleanItem.title}`,
+    );
     setDraft(null);
     setError(null);
   };
@@ -215,7 +218,9 @@ export function GoalEditor({ onNotify }: GoalEditorProps) {
               <p className="text-base sm:text-lg font-semibold font-mono text-slate-900 leading-tight">
                 {items.length}
               </p>
-              <span className="text-xs text-slate-500 block">Registradas en {currentPeriodLabel}</span>
+              <span className="text-xs text-slate-500 block">
+                Registradas en {currentPeriodLabel}
+              </span>
             </div>
           </div>
 
@@ -290,280 +295,282 @@ export function GoalEditor({ onNotify }: GoalEditorProps) {
         >
           {draft && (
             <form onSubmit={handleSaveDraft} className="bg-white">
-            {/* Form Header */}
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 bg-gradient-to-r from-[#E6007E]/[0.07] via-fuchsia-50/40 to-white px-5 py-3.5">
-              <div className="flex items-center gap-2.5">
-                <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#E6007E] text-white shadow-sm">
-                  <Target className="h-4 w-4" />
-                </span>
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-900">
-                    {items.some((i) => i.id === draft.id) ? 'Editar meta del mes' : 'Crear nueva meta'}
-                  </h3>
-                  <p className="text-[11px] font-medium text-slate-500">
-                    Periodo actual: {currentPeriodLabel} ·{' '}
-                    {computeDaysRemaining(draft.deadlineDate)} días restantes
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setDraft(null);
-                  setError(null);
-                }}
-                aria-label="Cerrar formulario"
-                className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {/* Form Body */}
-            <div className="grid grid-cols-1 gap-5 p-5 lg:grid-cols-12">
-              {/* Left Column: Title, Status, Progress */}
-              <div className="space-y-4 lg:col-span-7">
-                <label className="block">
-                  <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                    Título de la meta *
+              {/* Form Header */}
+              <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 bg-gradient-to-r from-[#E6007E]/[0.07] via-fuchsia-50/40 to-white px-5 py-3.5">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#E6007E] text-white shadow-sm">
+                    <Target className="h-4 w-4" />
                   </span>
-                  <input
-                    type="text"
-                    required
-                    value={draft.title}
-                    onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-                    placeholder={`Ej. Meta comercial de ${currentPeriod.monthName}`}
-                    className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 transition-all placeholder:text-slate-400 focus:border-[#E6007E] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E6007E]/20"
-                  />
-                </label>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <label className="block">
-                    <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                      Estado de la meta
-                    </span>
-                    <select
-                      value={draft.status}
-                      onChange={(e) =>
-                        setDraft({ ...draft, status: e.target.value as MonthlyGoalStatus })
-                      }
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 focus:border-[#E6007E] focus:outline-none focus:ring-2 focus:ring-[#E6007E]/20"
-                    >
-                      {GOAL_STATUS_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
                   <div>
-                    <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                      Mes y año actual
-                    </span>
-                    <div className="flex h-[42px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-100/80 px-3 text-sm font-bold text-slate-700">
-                      <Calendar className="h-4 w-4 text-[#E6007E]" />
-                      <span>{currentPeriodLabel}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Status quick pills with icons */}
-                <div className="flex flex-wrap gap-1.5">
-                  {GOAL_STATUS_OPTIONS.map((opt) => {
-                    const Icon = opt.icon;
-                    const active = draft.status === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => setDraft({ ...draft, status: opt.value })}
-                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-all ${
-                          active
-                            ? `${opt.badgeClass} ring-2 ring-[#E6007E]/25`
-                            : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
-                        }`}
-                      >
-                        <Icon className="h-3.5 w-3.5" />
-                        <span>{opt.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Progress Box */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-xs font-bold uppercase tracking-wide text-slate-600">
-                      Porcentaje de avance
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="number"
-                        min={0}
-                        max={100}
-                        value={draft.progressPercentage}
-                        onChange={(e) => {
-                          const val = Number(e.target.value);
-                          setDraft({
-                            ...draft,
-                            progressPercentage: Number.isFinite(val)
-                              ? Math.max(0, Math.min(100, val))
-                              : 0,
-                          });
-                        }}
-                        className="w-20 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-center font-mono text-sm font-extrabold text-[#E6007E] focus:border-[#E6007E] focus:outline-none"
-                      />
-                      <span className="text-xs font-bold text-slate-500">%</span>
-                    </div>
-                  </div>
-
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={draft.progressPercentage}
-                    onChange={(e) =>
-                      setDraft({ ...draft, progressPercentage: Number(e.target.value) })
-                    }
-                    className="w-full cursor-pointer accent-[#E6007E]"
-                  />
-
-                  <div className="flex flex-wrap justify-between gap-1 text-[11px] font-bold">
-                    {[25, 50, 75, 100].map((mark) => (
-                      <button
-                        key={mark}
-                        type="button"
-                        onClick={() => setDraft({ ...draft, progressPercentage: mark })}
-                        className={`rounded-md px-2 py-0.5 transition-colors ${
-                          draft.progressPercentage >= mark
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-white text-slate-400 hover:text-slate-700'
-                        }`}
-                      >
-                        {mark}%
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Right Column: SimonDatePicker + Image Dropzone */}
-              <div className="space-y-4 lg:col-span-5">
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                      Fecha límite
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 ring-1 ring-amber-200">
-                      <Clock className="h-3 w-3" />
+                    <h3 className="text-sm font-extrabold text-slate-900">
+                      {items.some((i) => i.id === draft.id)
+                        ? 'Editar meta del mes'
+                        : 'Crear nueva meta'}
+                    </h3>
+                    <p className="text-[11px] font-medium text-slate-500">
+                      Periodo actual: {currentPeriodLabel} ·{' '}
                       {computeDaysRemaining(draft.deadlineDate)} días restantes
-                    </span>
-                  </div>
-                  <SimonDatePicker
-                    value={draft.deadlineDate ?? currentPeriod.lastDayISO}
-                    onChange={(nextISO) => setDraft({ ...draft, deadlineDate: nextISO })}
-                  />
-                </div>
-
-                {/* Drag & Drop Image Upload */}
-                <div className="space-y-1.5">
-                  <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                    Imagen opcional
-                  </span>
-                  <div
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setIsDraggingImage(true);
-                    }}
-                    onDragLeave={() => setIsDraggingImage(false)}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      setIsDraggingImage(false);
-                      handleImageFile(e.dataTransfer.files?.[0]);
-                    }}
-                    onClick={() => fileInputRef.current?.click()}
-                    className={`flex min-h-[150px] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-4 text-center transition-all ${
-                      isDraggingImage
-                        ? 'border-[#E6007E] bg-[#E6007E]/5'
-                        : 'border-slate-300 bg-slate-50/50 hover:border-[#E6007E]/60 hover:bg-fuchsia-50/20'
-                    }`}
-                  >
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => handleImageFile(e.target.files?.[0])}
-                    />
-                    {draft.imageDataUrl ? (
-                      <div className="flex flex-col items-center gap-2">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={draft.imageDataUrl}
-                          alt="Vista previa de meta"
-                          className="h-24 w-auto rounded-lg border border-slate-200 object-contain shadow-sm"
-                        />
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDraft({ ...draft, imageDataUrl: null });
-                          }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 hover:bg-red-100"
-                        >
-                          <Trash2 className="h-3 w-3" /> Quitar imagen
-                        </button>
-                      </div>
-                    ) : (
-                      <>
-                        <span className="grid h-10 w-10 place-items-center rounded-full bg-white text-[#E6007E] shadow-sm ring-1 ring-slate-200">
-                          <Upload className="h-4 w-4" />
-                        </span>
-                        <span className="text-xs font-bold text-slate-700">
-                          Arrastrá una imagen o hacé clic
-                        </span>
-                        <span className="text-[11px] text-slate-400">PNG, JPG o WEBP</span>
-                      </>
-                    )}
+                    </p>
                   </div>
                 </div>
-              </div>
-            </div>
-
-            {/* Form Footer */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 bg-slate-50/80 px-5 py-3.5">
-              <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs font-bold text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={draft.visible}
-                  onChange={(e) => setDraft({ ...draft, visible: e.target.checked })}
-                  className="h-4 w-4 rounded accent-[#E6007E]"
-                />
-                <span>Mostrar esta meta en la TV</span>
-              </label>
-
-              <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     setDraft(null);
                     setError(null);
                   }}
-                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100"
+                  aria-label="Cerrar formulario"
+                  className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700"
                 >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#E6007E] px-5 py-2 text-xs font-bold text-white shadow-sm transition-all hover:bg-[#C9006E] active:scale-95"
-                >
-                  <Save className="h-3.5 w-3.5" />
-                  <span>Guardar meta</span>
+                  <X className="h-4 w-4" />
                 </button>
               </div>
-            </div>
-          </form>
+
+              {/* Form Body */}
+              <div className="grid grid-cols-1 gap-5 p-5 lg:grid-cols-12">
+                {/* Left Column: Title, Status, Progress */}
+                <div className="space-y-4 lg:col-span-7">
+                  <label className="block">
+                    <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                      Título de la meta *
+                    </span>
+                    <input
+                      type="text"
+                      required
+                      value={draft.title}
+                      onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                      placeholder={`Ej. Meta comercial de ${currentPeriod.monthName}`}
+                      className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 transition-all placeholder:text-slate-400 focus:border-[#E6007E] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E6007E]/20"
+                    />
+                  </label>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label className="block">
+                      <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                        Estado de la meta
+                      </span>
+                      <select
+                        value={draft.status}
+                        onChange={(e) =>
+                          setDraft({ ...draft, status: e.target.value as MonthlyGoalStatus })
+                        }
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 focus:border-[#E6007E] focus:outline-none focus:ring-2 focus:ring-[#E6007E]/20"
+                      >
+                        {GOAL_STATUS_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <div>
+                      <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                        Mes y año actual
+                      </span>
+                      <div className="flex h-[42px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-100/80 px-3 text-sm font-bold text-slate-700">
+                        <Calendar className="h-4 w-4 text-[#E6007E]" />
+                        <span>{currentPeriodLabel}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Status quick pills with icons */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {GOAL_STATUS_OPTIONS.map((opt) => {
+                      const Icon = opt.icon;
+                      const active = draft.status === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setDraft({ ...draft, status: opt.value })}
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-all ${
+                            active
+                              ? `${opt.badgeClass} ring-2 ring-[#E6007E]/25`
+                              : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
+                          }`}
+                        >
+                          <Icon className="h-3.5 w-3.5" />
+                          <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Progress Box */}
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-bold uppercase tracking-wide text-slate-600">
+                        Porcentaje de avance
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={draft.progressPercentage}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            setDraft({
+                              ...draft,
+                              progressPercentage: Number.isFinite(val)
+                                ? Math.max(0, Math.min(100, val))
+                                : 0,
+                            });
+                          }}
+                          className="w-20 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-center font-mono text-sm font-extrabold text-[#E6007E] focus:border-[#E6007E] focus:outline-none"
+                        />
+                        <span className="text-xs font-bold text-slate-500">%</span>
+                      </div>
+                    </div>
+
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={draft.progressPercentage}
+                      onChange={(e) =>
+                        setDraft({ ...draft, progressPercentage: Number(e.target.value) })
+                      }
+                      className="w-full cursor-pointer accent-[#E6007E]"
+                    />
+
+                    <div className="flex flex-wrap justify-between gap-1 text-[11px] font-bold">
+                      {[25, 50, 75, 100].map((mark) => (
+                        <button
+                          key={mark}
+                          type="button"
+                          onClick={() => setDraft({ ...draft, progressPercentage: mark })}
+                          className={`rounded-md px-2 py-0.5 transition-colors ${
+                            draft.progressPercentage >= mark
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-white text-slate-400 hover:text-slate-700'
+                          }`}
+                        >
+                          {mark}%
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right Column: SimonDatePicker + Image Dropzone */}
+                <div className="space-y-4 lg:col-span-5">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                        Fecha límite
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 ring-1 ring-amber-200">
+                        <Clock className="h-3 w-3" />
+                        {computeDaysRemaining(draft.deadlineDate)} días restantes
+                      </span>
+                    </div>
+                    <SimonDatePicker
+                      value={draft.deadlineDate ?? currentPeriod.lastDayISO}
+                      onChange={(nextISO) => setDraft({ ...draft, deadlineDate: nextISO })}
+                    />
+                  </div>
+
+                  {/* Drag & Drop Image Upload */}
+                  <div className="space-y-1.5">
+                    <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                      Imagen opcional
+                    </span>
+                    <div
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setIsDraggingImage(true);
+                      }}
+                      onDragLeave={() => setIsDraggingImage(false)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setIsDraggingImage(false);
+                        handleImageFile(e.dataTransfer.files?.[0]);
+                      }}
+                      onClick={() => fileInputRef.current?.click()}
+                      className={`flex min-h-[150px] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-4 text-center transition-all ${
+                        isDraggingImage
+                          ? 'border-[#E6007E] bg-[#E6007E]/5'
+                          : 'border-slate-300 bg-slate-50/50 hover:border-[#E6007E]/60 hover:bg-fuchsia-50/20'
+                      }`}
+                    >
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => handleImageFile(e.target.files?.[0])}
+                      />
+                      {draft.imageDataUrl ? (
+                        <div className="flex flex-col items-center gap-2">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={draft.imageDataUrl}
+                            alt="Vista previa de meta"
+                            className="h-24 w-auto rounded-lg border border-slate-200 object-contain shadow-sm"
+                          />
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDraft({ ...draft, imageDataUrl: null });
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 hover:bg-red-100"
+                          >
+                            <Trash2 className="h-3 w-3" /> Quitar imagen
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <span className="grid h-10 w-10 place-items-center rounded-full bg-white text-[#E6007E] shadow-sm ring-1 ring-slate-200">
+                            <Upload className="h-4 w-4" />
+                          </span>
+                          <span className="text-xs font-bold text-slate-700">
+                            Arrastrá una imagen o hacé clic
+                          </span>
+                          <span className="text-[11px] text-slate-400">PNG, JPG o WEBP</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Form Footer */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 bg-slate-50/80 px-5 py-3.5">
+                <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs font-bold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={draft.visible}
+                    onChange={(e) => setDraft({ ...draft, visible: e.target.checked })}
+                    className="h-4 w-4 rounded accent-[#E6007E]"
+                  />
+                  <span>Mostrar esta meta en la TV</span>
+                </label>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraft(null);
+                      setError(null);
+                    }}
+                    className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#E6007E] px-5 py-2 text-xs font-bold text-white shadow-sm transition-all hover:bg-[#C9006E] active:scale-95"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    <span>Guardar meta</span>
+                  </button>
+                </div>
+              </div>
+            </form>
           )}
         </AdminFormModal>
 

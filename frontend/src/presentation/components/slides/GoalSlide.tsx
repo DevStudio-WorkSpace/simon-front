@@ -196,9 +196,7 @@ export function GoalSlide({ data }: { data: MonthlyGoalData }) {
           <span>Periodo: {periodLabel}</span>
         </span>
         <span className="tabular-nums text-slate-700">
-          {visibleItems.length === 1
-            ? '1 meta activa'
-            : `${visibleItems.length} metas activas`}
+          {visibleItems.length === 1 ? '1 meta activa' : `${visibleItems.length} metas activas`}
         </span>
       </div>
     </section>

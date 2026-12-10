@@ -108,15 +108,9 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
   const setServicesFilter = useScreenPlayerStore((s) => s.setServicesFilter);
   const filterFecha = servicesFiltro?.fecha ?? 'hoy';
   const filterCiudad = servicesFiltro?.ciudad ?? '';
-  const [filterBy, setFilterBy] = useState<'fecha' | 'ciudad'>(
-    filterCiudad ? 'ciudad' : 'fecha',
-  );
+  const [filterBy, setFilterBy] = useState<'fecha' | 'ciudad'>(filterCiudad ? 'ciudad' : 'fecha');
   const cityOptions = Array.from(
-    new Set(
-      items
-        .map((item) => splitClientCity(item.clientName).city)
-        .filter(Boolean),
-    ),
+    new Set(items.map((item) => splitClientCity(item.clientName).city).filter(Boolean)),
   ).sort((a, b) => a.localeCompare(b, 'es'));
   // Orden numérico por N° (#0001, #0002, #0003...)
   const sorted = [...items].sort(
@@ -136,7 +130,9 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
   );
   const urgentCount = activeToday.filter((item) => item.priority === 'urgente').length;
   const inProgressCount = activeToday.filter((item) => item.state === 'atendiendo').length;
-  const unassignedCount = activeToday.filter((item) => isUnassignedTech(item.technicianName)).length;
+  const unassignedCount = activeToday.filter((item) =>
+    isUnassignedTech(item.technicianName),
+  ).length;
   const quoteCount = activeToday.filter((item) => item.state === 'cotizar').length;
   const futureCount = items.filter(
     (item) =>
@@ -270,7 +266,9 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
                   setFilterBy(next);
                   // Por fecha: sin ciudad. Por ciudad: esa ciudad en todas las fechas.
                   setServicesFilter(
-                    next === 'fecha' ? { fecha: 'hoy', ciudad: '' } : { fecha: 'todas', ciudad: '' },
+                    next === 'fecha'
+                      ? { fecha: 'hoy', ciudad: '' }
+                      : { fecha: 'todas', ciudad: '' },
                   );
                 }}
                 className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700"

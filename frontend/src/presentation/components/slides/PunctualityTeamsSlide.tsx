@@ -31,9 +31,13 @@ export function PunctualityTeamsSlide({ data }: { data: VistaPuntualidadDiaRespo
               <div key={label} className="space-y-3 xl:space-y-4">
                 <div className="flex items-end justify-between gap-4">
                   <div className="min-w-0">
-                    <p className="text-lg font-extrabold text-slate-900 lg:text-2xl xl:text-4xl">{label}</p>
+                    <p className="text-lg font-extrabold text-slate-900 lg:text-2xl xl:text-4xl">
+                      {label}
+                    </p>
                     <p className="text-sm font-semibold text-slate-600 lg:text-base xl:text-2xl">
-                      {stat ? `${stat.a_tiempo} a tiempo de ${stat.ingresos} ingresos` : 'Sin datos'}
+                      {stat
+                        ? `${stat.a_tiempo} a tiempo de ${stat.ingresos} ingresos`
+                        : 'Sin datos'}
                     </p>
                   </div>
                   <span className="shrink-0 text-4xl font-black tabular-nums text-slate-900 lg:text-5xl xl:text-7xl">
@@ -57,7 +61,9 @@ export function PunctualityTeamsSlide({ data }: { data: VistaPuntualidadDiaRespo
       <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-100/90 px-4 py-2.5 xl:px-5 xl:py-3">
         <div className="flex items-center gap-2.5">
           <Target className="h-5 w-5 shrink-0 text-amber-800 xl:h-6 xl:w-6" />
-          <span className="text-sm font-extrabold text-slate-900 lg:text-base xl:text-2xl">{meta}</span>
+          <span className="text-sm font-extrabold text-slate-900 lg:text-base xl:text-2xl">
+            {meta}
+          </span>
         </div>
         <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 xl:text-lg">
           <Wrench className="h-4 w-4 text-emerald-600 xl:h-5 xl:w-5" />

@@ -126,7 +126,15 @@ function RowTrendAligned({
         aria-hidden="true"
       >
         {/* Guías horizontales sutiles de escala 0% y 100% */}
-        <line x1={0} y1={84} x2={100} y2={84} stroke="#E2E8F0" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+        <line
+          x1={0}
+          y1={84}
+          x2={100}
+          y2={84}
+          stroke="#E2E8F0"
+          strokeWidth="1"
+          vectorEffect="non-scaling-stroke"
+        />
 
         {/* Línea punteada gris si todas las semanas pasadas/actuales no tienen datos */}
         {allNonFutureNull && nonFuturePoints.length >= 2 && (

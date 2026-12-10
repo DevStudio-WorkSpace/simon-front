@@ -99,10 +99,7 @@ export const ActivitiesSlide: React.FC<ActivitiesSlideProps> = ({ data }) => {
                 };
 
                 return (
-                  <tr
-                    key={item.id}
-                    className="h-[clamp(2.4rem,4.8vh,3.4rem)] bg-slate-100/80"
-                  >
+                  <tr key={item.id} className="h-[clamp(2.4rem,4.8vh,3.4rem)] bg-slate-100/80">
                     <td className="font-black text-slate-900 truncate">{item.technicianName}</td>
                     <td className="font-semibold text-slate-800 truncate">{item.activityTitle}</td>
                     <td>

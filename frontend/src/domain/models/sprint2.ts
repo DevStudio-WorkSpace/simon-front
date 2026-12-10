@@ -4,11 +4,7 @@
  */
 
 export type SimonServicioEstado =
-  | 'programado'
-  | 'atendiendo'
-  | 'en_espera'
-  | 'sin_tecnico'
-  | 'terminado';
+  'programado' | 'atendiendo' | 'en_espera' | 'sin_tecnico' | 'terminado';
 
 export type SimonAtencionModalidad = 'visita' | 'remoto' | 'local';
 export type SimonPrioridad = 'normal' | 'urgente';
@@ -16,37 +12,19 @@ export type SimonServicioOrigen = 'rptech' | 'manual';
 export type SimonFuenteServicios = 'rptech' | 'manual' | 'ambas';
 
 export type SimonAsistenciaEstado =
-  | 'a_tiempo'
-  | 'tardanza'
-  | 'sin_registro'
-  | 'falta'
-  | 'no_aplica'
-  | 'pendiente';
+  'a_tiempo' | 'tardanza' | 'sin_registro' | 'falta' | 'no_aplica' | 'pendiente';
 
 export type SimonEvolucionTipo = 'mejoro' | 'empeoro' | 'se_mantuvo' | 'sin_datos';
 
 export type SimonNovedadTipo =
-  | 'falta'
-  | 'permiso'
-  | 'vacaciones'
-  | 'licencia'
-  | 'feriado'
-  | 'ingreso_en_cliente';
+  'falta' | 'permiso' | 'vacaciones' | 'licencia' | 'feriado' | 'ingreso_en_cliente';
 
 export type SimonPersonaEstado = 'activa' | 'por_revisar' | 'inactiva';
-export type SimonArea =
-  | 'soporte_tecnico'
-  | 'administracion'
-  | 'ventas'
-  | 'otra'
-  | 'por_confirmar';
+export type SimonArea = 'soporte_tecnico' | 'administracion' | 'ventas' | 'otra' | 'por_confirmar';
 
 export type SimonMarcacionOrigen = 'huellero' | 'manual' | 'sinot';
 export type SimonVistaCodigo =
-  | 'programacion'
-  | 'puntualidad_dia'
-  | 'puntualidad_semana'
-  | 'puntualidad_mes';
+  'programacion' | 'puntualidad_dia' | 'puntualidad_semana' | 'puntualidad_mes';
 
 // ============================================================================
 // 1. Contrato RPC: simon_vista_programacion

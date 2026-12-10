@@ -193,9 +193,8 @@ export const RankingSlide: React.FC<RankingSlideProps> = ({ monthName, contribut
                 Asistencia
               </div>
               <p className="mt-0.5 text-[11px] font-medium text-slate-600 xl:text-sm">
-                Asistió ese día (a tiempo o tarde){' '}
-                <strong className="text-slate-900">+10</strong> · Ausente{' '}
-                <strong className="text-slate-900">0</strong>
+                Asistió ese día (a tiempo o tarde) <strong className="text-slate-900">+10</strong> ·
+                Ausente <strong className="text-slate-900">0</strong>
               </p>
             </div>
           </div>

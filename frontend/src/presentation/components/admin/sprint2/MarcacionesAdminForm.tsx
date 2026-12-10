@@ -256,8 +256,7 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
   const currentMondayISO = mondayOfWeek(todayISO);
   // La semana que se ve en la grilla es la que proyecta la TV: se guarda en la configuración
   // para que la pantalla (y otros admins) la sigan. Sin semana guardada = semana actual.
-  const selectedMonday =
-    dataset.configuracion.semanas_puntualidad_tv?.primera || currentMondayISO;
+  const selectedMonday = dataset.configuracion.semanas_puntualidad_tv?.primera || currentMondayISO;
   const isCurrentWeek = selectedMonday === currentMondayISO;
   const goToWeek = (monday: string) => {
     updateConfiguracion({

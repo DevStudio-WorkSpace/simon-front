@@ -114,7 +114,8 @@ export function formatTimeInput24h(raw: string): string | null {
     mStr = (parts[1] ?? '').replace(/\D/g, '');
     if (!hStr) return null;
     if (mStr.length === 0) mStr = '00';
-    else if (mStr.length === 1) mStr = mStr.padEnd(2, '0'); // 9:2 -> 09:20
+    else if (mStr.length === 1)
+      mStr = mStr.padEnd(2, '0'); // 9:2 -> 09:20
     else if (mStr.length > 2) mStr = mStr.slice(0, 2);
   } else {
     const digits = cleaned.replace(/\D/g, '');
@@ -178,7 +179,10 @@ export function splitClientCity(name: string): { client: string; city: string } 
 
 export function cleanClientName(name: string): string {
   return name
-    .replace(/\b(S\.?\s*A\.?\s*C\.?|S\.?\s*R\.?\s*L\.?|E\.?\s*I\.?\s*R\.?\s*L\.?|S\.?\s*A\.?)\.?$/i, '')
+    .replace(
+      /\b(S\.?\s*A\.?\s*C\.?|S\.?\s*R\.?\s*L\.?|E\.?\s*I\.?\s*R\.?\s*L\.?|S\.?\s*A\.?)\.?$/i,
+      '',
+    )
     .trim()
     .replace(/[\s,.-]+$/, '');
 }
@@ -467,7 +471,9 @@ export function computeVistaProgramacion(
   });
 
   // Por llamar: casos terminados con posventa_pendiente de CUALQUIER fecha
-  const porLlamar = allowedOrigin.filter((s) => s.estado === 'terminado' && s.posventa_pendiente).length;
+  const porLlamar = allowedOrigin.filter(
+    (s) => s.estado === 'terminado' && s.posventa_pendiente,
+  ).length;
 
   // Qué entra en la lista: hoy, futuros, sin fecha (por agendar), sin técnico y en espera
   const visibleRaw = allowedOrigin.filter((s) => {
@@ -533,7 +539,9 @@ export function computeVistaProgramacion(
   const serviciosHoy = servicios.filter(
     (s) => s.fecha === fecha || s.estado === 'sin_tecnico',
   ).length;
-  const urgentes = servicios.filter((s) => s.prioridad === 'urgente' && s.estado !== 'terminado').length;
+  const urgentes = servicios.filter(
+    (s) => s.prioridad === 'urgente' && s.estado !== 'terminado',
+  ).length;
   const atendiendo = servicios.filter((s) => s.estado === 'atendiendo').length;
   const sinTecnico = servicios.filter((s) => s.estado === 'sin_tecnico').length;
 

@@ -279,121 +279,121 @@ export function AnnouncementsEditor({ onNotify }: AnnouncementsEditorProps) {
                 void persist(draft, true);
               }}
             >
-            {/* Form Header */}
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 bg-gradient-to-r from-[#E6007E]/[0.07] via-fuchsia-50/40 to-white px-5 py-3.5">
-              <div className="flex items-center gap-2.5">
-                <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#E6007E] text-white shadow-sm">
-                  <Megaphone className="h-4 w-4" />
-                </span>
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-900">
-                    {draft.id ? 'Editar anuncio' : 'Crear nuevo anuncio'}
-                  </h3>
-                  <p className="text-[11px] font-medium text-slate-500">
-                    Hoy · {todayLabel} · Se mostrará en la pantalla de Anuncio de hoy
-                  </p>
+              {/* Form Header */}
+              <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 bg-gradient-to-r from-[#E6007E]/[0.07] via-fuchsia-50/40 to-white px-5 py-3.5">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#E6007E] text-white shadow-sm">
+                    <Megaphone className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <h3 className="text-sm font-extrabold text-slate-900">
+                      {draft.id ? 'Editar anuncio' : 'Crear nuevo anuncio'}
+                    </h3>
+                    <p className="text-[11px] font-medium text-slate-500">
+                      Hoy · {todayLabel} · Se mostrará en la pantalla de Anuncio de hoy
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDraft(null)}
-                aria-label="Cerrar formulario"
-                className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {/* Form Body */}
-            <div className="space-y-4 p-5">
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-                <label className="block md:col-span-8">
-                  <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                    Título del anuncio *
-                  </span>
-                  <input
-                    type="text"
-                    required
-                    value={draft.title}
-                    onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-                    placeholder="Ej. Evaluación práctica de técnicos nuevos"
-                    className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 transition-all placeholder:text-slate-400 focus:border-[#E6007E] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E6007E]/20"
-                  />
-                </label>
-
-                <label className="block md:col-span-4">
-                  <span className="mb-1.5 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                    <Clock className="h-3 w-3 text-[#E6007E]" />
-                    <span>Etiqueta de horario</span>
-                  </span>
-                  <input
-                    type="text"
-                    value={draft.timeTag}
-                    onChange={(e) => setDraft({ ...draft, timeTag: e.target.value })}
-                    placeholder="Hoy · 10:00"
-                    className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 transition-all placeholder:text-slate-400 focus:border-[#E6007E] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E6007E]/20"
-                  />
-                </label>
-              </div>
-
-              <label className="block">
-                <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                  Descripción
-                </span>
-                <textarea
-                  rows={3}
-                  value={draft.description}
-                  onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-                  placeholder="Detalle breve y claro para el equipo..."
-                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 transition-all placeholder:text-slate-400 focus:border-[#E6007E] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E6007E]/20"
-                />
-              </label>
-
-              <label className="block">
-                <span className="mb-1.5 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                  <Users className="h-3 w-3 text-[#E6007E]" />
-                  <span>Guías responsables (separados por coma)</span>
-                </span>
-                <input
-                  type="text"
-                  value={draft.guidesText}
-                  onChange={(e) => setDraft({ ...draft, guidesText: e.target.value })}
-                  placeholder="Ej. Billy, Christian, Darwin"
-                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm font-medium text-slate-900 transition-all placeholder:text-slate-400 focus:border-[#E6007E] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E6007E]/20"
-                />
-              </label>
-            </div>
-
-            {/* Form Footer */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 bg-slate-50/80 px-5 py-3.5">
-              <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs font-bold text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={draft.active}
-                  onChange={(e) => setDraft({ ...draft, active: e.target.checked })}
-                  className="h-4 w-4 rounded accent-[#E6007E]"
-                />
-                <span>Mostrar este anuncio en la TV</span>
-              </label>
-              <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => setDraft(null)}
-                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100"
+                  aria-label="Cerrar formulario"
+                  className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700"
                 >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#E6007E] px-5 py-2 text-xs font-bold text-white shadow-sm transition-all hover:bg-[#C9006E] active:scale-95 disabled:opacity-60"
-                >
-                  <Save className="h-3.5 w-3.5" />
-                  <span>{saving ? 'Guardando…' : 'Guardar anuncio'}</span>
+                  <X className="h-4 w-4" />
                 </button>
               </div>
-            </div>
-          </form>
+
+              {/* Form Body */}
+              <div className="space-y-4 p-5">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
+                  <label className="block md:col-span-8">
+                    <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                      Título del anuncio *
+                    </span>
+                    <input
+                      type="text"
+                      required
+                      value={draft.title}
+                      onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                      placeholder="Ej. Evaluación práctica de técnicos nuevos"
+                      className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 transition-all placeholder:text-slate-400 focus:border-[#E6007E] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E6007E]/20"
+                    />
+                  </label>
+
+                  <label className="block md:col-span-4">
+                    <span className="mb-1.5 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                      <Clock className="h-3 w-3 text-[#E6007E]" />
+                      <span>Etiqueta de horario</span>
+                    </span>
+                    <input
+                      type="text"
+                      value={draft.timeTag}
+                      onChange={(e) => setDraft({ ...draft, timeTag: e.target.value })}
+                      placeholder="Hoy · 10:00"
+                      className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 transition-all placeholder:text-slate-400 focus:border-[#E6007E] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E6007E]/20"
+                    />
+                  </label>
+                </div>
+
+                <label className="block">
+                  <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                    Descripción
+                  </span>
+                  <textarea
+                    rows={3}
+                    value={draft.description}
+                    onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                    placeholder="Detalle breve y claro para el equipo..."
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 transition-all placeholder:text-slate-400 focus:border-[#E6007E] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E6007E]/20"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="mb-1.5 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                    <Users className="h-3 w-3 text-[#E6007E]" />
+                    <span>Guías responsables (separados por coma)</span>
+                  </span>
+                  <input
+                    type="text"
+                    value={draft.guidesText}
+                    onChange={(e) => setDraft({ ...draft, guidesText: e.target.value })}
+                    placeholder="Ej. Billy, Christian, Darwin"
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm font-medium text-slate-900 transition-all placeholder:text-slate-400 focus:border-[#E6007E] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E6007E]/20"
+                  />
+                </label>
+              </div>
+
+              {/* Form Footer */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 bg-slate-50/80 px-5 py-3.5">
+                <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs font-bold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={draft.active}
+                    onChange={(e) => setDraft({ ...draft, active: e.target.checked })}
+                    className="h-4 w-4 rounded accent-[#E6007E]"
+                  />
+                  <span>Mostrar este anuncio en la TV</span>
+                </label>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDraft(null)}
+                    className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#E6007E] px-5 py-2 text-xs font-bold text-white shadow-sm transition-all hover:bg-[#C9006E] active:scale-95 disabled:opacity-60"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    <span>{saving ? 'Guardando…' : 'Guardar anuncio'}</span>
+                  </button>
+                </div>
+              </div>
+            </form>
           )}
         </AdminFormModal>
 

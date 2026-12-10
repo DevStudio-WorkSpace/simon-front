@@ -57,12 +57,7 @@ function withCurrent(options: string[], current: string): string[] {
 }
 
 type FieldKey =
-  | 'clientName'
-  | 'clientCity'
-  | 'machineModel'
-  | 'time'
-  | 'technicianName'
-  | 'serviceDescription';
+  'clientName' | 'clientCity' | 'machineModel' | 'time' | 'technicianName' | 'serviceDescription';
 
 interface ServiceEditorProps {
   service: ServiceItem;
@@ -111,7 +106,11 @@ export function ServiceEditor({
     state: service.state,
     modality: service.modality,
     serviceDate:
-      service.serviceDate === undefined ? today : service.serviceDate === '' ? '' : service.serviceDate,
+      service.serviceDate === undefined
+        ? today
+        : service.serviceDate === ''
+          ? ''
+          : service.serviceDate,
   });
 
   const inputs = useRef<Partial<Record<FieldKey, HTMLInputElement | HTMLSelectElement>>>({});
@@ -176,7 +175,8 @@ export function ServiceEditor({
 
     const tech = draft.technicianName.trim();
     const baseState: ServiceState = creating ? 'programado' : draft.state;
-    const resolvedState: ServiceState = !tech && baseState === 'programado' ? 'sin_tecnico' : baseState;
+    const resolvedState: ServiceState =
+      !tech && baseState === 'programado' ? 'sin_tecnico' : baseState;
 
     setSaving(true);
     setError(null);
@@ -274,7 +274,10 @@ export function ServiceEditor({
           </div>
         ) : (
           <>
-            <fieldset aria-label="Datos del servicio" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <fieldset
+              aria-label="Datos del servicio"
+              className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+            >
               {/* Cliente * */}
               <label className="block min-w-0 text-xs font-bold text-slate-700">
                 Cliente <span className="text-[#E6007E]">*</span>

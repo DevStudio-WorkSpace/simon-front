@@ -66,16 +66,11 @@ function ArrivalStatusCell({ person }: { person: PuntualidadDiaPersona }) {
     case 'sin_registro':
     default:
       return person.motivo && person.motivo !== 'Sin registro' ? (
-        <span
-          className={`${pillBase} bg-slate-200/80 text-slate-700`}
-          title={person.motivo}
-        >
+        <span className={`${pillBase} bg-slate-200/80 text-slate-700`} title={person.motivo}>
           Justificado
         </span>
       ) : (
-        <span className={`${pillBase} bg-slate-200/60 font-bold text-slate-500`}>
-          Sin registro
-        </span>
+        <span className={`${pillBase} bg-slate-200/60 font-bold text-slate-500`}>Sin registro</span>
       );
   }
 }
@@ -282,9 +277,13 @@ export function PunctualityTodaySlideV2({ data }: { data: VistaPuntualidadDiaRes
           </div>
           <span className="hidden h-5 w-px bg-amber-300 sm:block" aria-hidden="true" />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold lg:text-sm xl:text-lg">
-            <span className="whitespace-nowrap text-amber-800">▲ {resumen.tardanzas} tardanzas</span>
+            <span className="whitespace-nowrap text-amber-800">
+              ▲ {resumen.tardanzas} tardanzas
+            </span>
             <span className="text-slate-400">·</span>
-            <span className="whitespace-nowrap text-slate-600">— {resumen.sin_registro} sin registro</span>
+            <span className="whitespace-nowrap text-slate-600">
+              — {resumen.sin_registro} sin registro
+            </span>
             <span className="text-slate-400">·</span>
             <span className="whitespace-nowrap text-red-700">{resumen.faltas} faltas</span>
           </div>

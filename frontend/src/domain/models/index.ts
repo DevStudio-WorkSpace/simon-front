@@ -145,12 +145,7 @@ export interface RankingData {
   contributors: RankingContributor[];
 }
 
-export type MonthlyGoalStatus =
-  | 'iniciado'
-  | 'en_progreso'
-  | 'finalizado'
-  | 'cancelado'
-  | 'pausado';
+export type MonthlyGoalStatus = 'iniciado' | 'en_progreso' | 'finalizado' | 'cancelado' | 'pausado';
 
 export interface MonthlyGoalItem {
   id: string;

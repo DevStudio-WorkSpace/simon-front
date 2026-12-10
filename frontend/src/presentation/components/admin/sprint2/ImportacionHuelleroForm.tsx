@@ -173,7 +173,12 @@ export function ImportacionHuelleroForm({ onNotify }: { onNotify: (msg: string) 
             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#E6007E] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#C9006E]">
               <Upload className="h-4 w-4" />
               <span>Subir CSV</span>
-              <input type="file" accept=".csv,.txt" onChange={handleFileChange} className="hidden" />
+              <input
+                type="file"
+                accept=".csv,.txt"
+                onChange={handleFileChange}
+                className="hidden"
+              />
             </label>
             <button
               type="button"
@@ -219,8 +224,8 @@ export function ImportacionHuelleroForm({ onNotify }: { onNotify: (msg: string) 
             {/* Preview first 20 rows */}
             <div className="overflow-x-auto rounded-lg border border-slate-200">
               <div className="bg-slate-50 px-3 py-1.5 text-[11px] font-bold text-slate-600">
-                Vista previa (primeras {Math.min(20, mappedRows.length)} filas de {mappedRows.length}
-                ) — {fileName}
+                Vista previa (primeras {Math.min(20, mappedRows.length)} filas de{' '}
+                {mappedRows.length}) — {fileName}
               </div>
               <table className="w-full border-collapse text-left text-xs">
                 <thead>

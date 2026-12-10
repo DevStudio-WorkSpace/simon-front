@@ -168,7 +168,9 @@ export function NovedadesAdminForm({ onNotify }: { onNotify: (msg: string) => vo
               {dataset.novedades.map((n) => (
                 <tr key={n.id} className="border-t border-slate-100">
                   <td className="px-2 py-2 font-bold text-slate-900">
-                    {n.persona_id ? (personaMap.get(n.persona_id) ?? n.persona_id) : 'Toda la empresa'}
+                    {n.persona_id
+                      ? (personaMap.get(n.persona_id) ?? n.persona_id)
+                      : 'Toda la empresa'}
                   </td>
                   <td className="px-2 py-2 capitalize font-semibold text-slate-700">
                     {n.tipo.replace(/_/g, ' ')}

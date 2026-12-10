@@ -389,19 +389,19 @@ export function PersonalAdminForm({ onNotify }: { onNotify: (msg: string) => voi
                 <span />
               )}
               <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setEditing(null)}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                className="rounded-lg bg-[#E6007E] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#C9006E]"
-              >
-                Guardar ficha
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setEditing(null)}
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#E6007E] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#C9006E]"
+                >
+                  Guardar ficha
+                </button>
               </div>
             </div>
           </form>

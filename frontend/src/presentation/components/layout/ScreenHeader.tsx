@@ -115,17 +115,18 @@ const VIEW_ORDER: SlideViewType[] = [
 ];
 
 export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, viewTipo }) => {
-  const { storeSlide, storeTotal, storeView, paused, servicesPages, pageIndex, viewsConfig } = useScreenPlayerStore(
-    useShallow((state) => ({
-      storeSlide: state.currentSlide,
-      storeTotal: state.totalSlides,
-      storeView: selectCurrentView(state),
-      paused: state.isPaused || state.isEditingServices,
-      servicesPages: state.servicesPages,
-      pageIndex: state.pageIndex,
-      viewsConfig: state.viewsConfig,
-    })),
-  );
+  const { storeSlide, storeTotal, storeView, paused, servicesPages, pageIndex, viewsConfig } =
+    useScreenPlayerStore(
+      useShallow((state) => ({
+        storeSlide: state.currentSlide,
+        storeTotal: state.totalSlides,
+        storeView: selectCurrentView(state),
+        paused: state.isPaused || state.isEditingServices,
+        servicesPages: state.servicesPages,
+        pageIndex: state.pageIndex,
+        viewsConfig: state.viewsConfig,
+      })),
+    );
   const currentView = viewTipo ? { ...storeView, tipo: viewTipo } : storeView;
 
   // Las páginas internas de "Servicios de hoy" cuentan en el indicador global (ej. 1/5 -> 1/6).

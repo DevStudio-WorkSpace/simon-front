@@ -97,8 +97,7 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
     .filter((s) => (!s.fecha || s.fecha.trim() === '') && s.estado !== 'terminado')
     .sort(
       (a, b) =>
-        (a.hora ?? '99:99').localeCompare(b.hora ?? '99:99') ||
-        orderNumberOf(a) - orderNumberOf(b),
+        (a.hora ?? '99:99').localeCompare(b.hora ?? '99:99') || orderNumberOf(a) - orderNumberOf(b),
     );
 
   const totalAgenda = futureItems.length + unscheduledItems.length;
@@ -124,8 +123,11 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
   const pageUnscheduledItems = unscheduledItems.slice(unschedSliceStart, unschedSliceEnd);
 
   // Agrupamos los futuros de la página actual por fecha
-  const groupedFuture: Array<{ fecha: string; daysAway: number; items: ProgramacionServicioItem[] }> =
-    [];
+  const groupedFuture: Array<{
+    fecha: string;
+    daysAway: number;
+    items: ProgramacionServicioItem[];
+  }> = [];
   for (const item of pageFutureItems) {
     const existing = groupedFuture.find((g) => g.fecha === item.fecha);
     if (existing) {
@@ -225,8 +227,7 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
                     const serviceLabel = item.maquina
                       ? `${item.servicio} (${item.maquina})`
                       : item.servicio;
-                    const orderCode =
-                      item.numero_orden || `#${String(item.n).padStart(4, '0')}`;
+                    const orderCode = item.numero_orden || `#${String(item.n).padStart(4, '0')}`;
 
                     return (
                       <tr
@@ -315,8 +316,7 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
                     const serviceLabel = item.maquina
                       ? `${item.servicio} (${item.maquina})`
                       : item.servicio;
-                    const orderCode =
-                      item.numero_orden || `#${String(item.n).padStart(4, '0')}`;
+                    const orderCode = item.numero_orden || `#${String(item.n).padStart(4, '0')}`;
 
                     return (
                       <tr
