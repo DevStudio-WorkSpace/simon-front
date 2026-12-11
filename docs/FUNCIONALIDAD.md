@@ -2,7 +2,7 @@
 
 Estado de lo que el sistema hace hoy. **Cada cambio de código que altere comportamiento debe actualizar este archivo** en el mismo pull request. Si algo no está verificado, márcalo como `(sin verificar)`.
 
-Última revisión: 2026-12-07.
+Última revisión: 2026-12-11.
 
 ## 1. Piezas
 
@@ -19,20 +19,23 @@ Estado de lo que el sistema hace hoy. **Cada cambio de código que altere compor
 - **Pausa:** al pausar, la TV se queda en la vista actual. Ninguna variable de entorno controla la reanudación; el código actual no reanuda sola (sin verificar).
 - **Tema:** claro u oscuro, guardado en `localStorage` (`simon-screen-theme`) y en Supabase. Con tema oscuro, `globals.css` redefine los colores blancos. Las filas alternas de servicios y puntualidad ya tienen color oscuro. El texto gris claro (`text-slate-500/600`) no está ajustado (sin verificar en la TV).
 - **Paginación:** la vista de servicios pasa páginas (1/2, 2/2) antes de cambiar de vista.
+- **Contador del encabezado:** las páginas internas de Servicios de hoy cuentan en el total. Con 5 vistas y 2 páginas de servicios, el indicador muestra 1/6.
 
 ## 3. Vistas que muestra la TV
 
 Cada vista tiene su componente en `frontend/src/presentation/components/slides/`.
 
 1. **Servicios de hoy:** lista de servicios de hoy con prioridad, hora, técnico, cliente, servicio, máquina y estado. Los urgentes van primero. Números con formato `#001`. Fila separadora **MAÑANA**. Datos en la tabla `services`. La ciudad va entre paréntesis en el nombre del cliente y se muestra en negrita; las filas de una misma ciudad quedan juntas dentro de cada grupo.
-   - **Formulario de servicio (admin):** el orden de los campos es Cliente, Ciudad, **Servicio**, **Equipo**, Técnico, Hora, Prioridad, Estado y Fecha (Modalidad al final). Cliente, Ciudad, Servicio y Equipo son obligatorios; Fecha es opcional (vacía = Por agendar). La lista de Servicio es Diag., Mant., Capac., Perfil., Repar. e **Inst.** (instalación).
+   - **Formulario de servicio (admin):** el orden de los campos es Cliente, Ciudad, **Servicio**, **Equipo**, Técnico, Hora, Prioridad, Estado y Fecha (Modalidad al final). Cliente, Ciudad, Servicio y Equipo son obligatorios; Fecha es opcional (vacía = Por agendar). La lista de Servicio es Diag., Mant., Capac., Perfil., Repar., **Inst.** (instalación) y **Activ.** (activación). El commit que la agregó dice «Act.», pero el código dice «Activ.»: confirmar cuál se quiere.
+   - **Técnico (admin):** se elige de una lista de personas activas marcadas como técnico (`equipo_tecnico`), ordenada por nombre. Vacío = Sin asignar. Ya no es texto libre.
    - **Filtro (admin → TV):** en Servicios de hoy del admin, el select "Filtrar por" elige **Fecha** (Hoy, Mañana, Esta semana, Por agendar, Todas) o **Ciudad**. Se guarda en `views_config` (vista `servicios`, campo `filtroServicios`) dentro de `screen_control`, y la TV lo aplica antes de paginar. Sin filtro guardado = Hoy, como antes. El admin no filtra su propia tabla.
    - **Próximos servicios y por agendar** (vista `UpcomingServicesSlideV2`): servicios con fecha futura (después de hoy, sin terminar), agrupados por día con una barra morada; luego los **por agendar** (sin fecha). Orden: fecha, luego hora (sin hora va al final del día), y por último el número de servicio, para que dos servicios a la misma hora no cambien de lugar al refrescar. Por agendar: hora y luego número. El número que se muestra es el `numero_orden` si existe; si no, el correlativo `#0001`.
-2. **Puntualidad de hoy:** quiénes llegaron a tiempo y cuántos llegaron tarde. Datos del módulo Sprint 2.
+2. **Puntualidad de hoy:** quiénes llegaron a tiempo y cuántos llegaron tarde. Datos del módulo Sprint 2. Los totales por equipo están en la vista del punto 6.
 3. **Puntualidad semanal y mensual:** grilla de asistencia y porcentajes. Datos del módulo Sprint 2.
    - Semanal: muestra una sola semana (9 personas por página): la que esté abierta en Asistencia → Grilla semanal. Al navegar a otra semana, la TV la sigue y la mantiene hasta que alguien pulse "Semana actual"; no vuelve sola. La TV relee esta configuración cada 10 s, sin recargar. Orden: primero Soporte técnico (llave verde, según el área de la persona) y luego el resto; dentro de cada grupo, de más a menos puntual (porcentaje a tiempo sobre días con ingreso o falta, luego más llegadas a tiempo, menos faltas y menos minutos de tardanza). Quien no tiene registros en la semana va al final de su grupo.
 4. **Anuncios:** anuncios activos de la tabla `announcements`, con fecha de inicio y fin.
-5. **Actividades, ranking y meta:** existen en `vistasPrueba.ts`. (sin verificar: cuáles están activas en la TV real.)
+5. **Ranking, meta, anuncio de hoy y actividades:** vienen desactivadas por defecto (`frontend/src/domain/models/index.ts`). Se activan en Todas las vistas del admin.
+6. **Comparación por equipo** (`puntualidad_equipos`, activa por defecto, orden 6): dos barras, **Técnicos** y **Resto del personal**, con cuántos llegaron a tiempo sobre los ingresos del día. Componente `PunctualityTeamsSlide`. Datos del módulo Sprint 2.
 
 ## 4. Admin: secciones
 
@@ -53,10 +56,17 @@ El admin también muestra un aviso cuando hay cambios guardándose o un guardado
 
 | Dato | Fuente | Copia local |
 | --- | --- | --- |
-| Servicios de la TV | Supabase `services` | `simon-local-services` (solo sin credenciales) |
+| Servicios de la TV | Supabase `services` (antes la TV pide la función `simon_vista_programacion`; si no existe, usa `services`) | `simon-local-services` (solo sin credenciales) |
 | Anuncios | Supabase `announcements` | — |
 | Control de la TV | Supabase `screen_control` | — |
+| Puntualidad de la TV y tema | Supabase `music_control`, filas ocultas `TV-SALA-01__punctuality` y `TV-SALA-01__theme` (JSON en `playlist_id`) | — |
 | Módulo Sprint 2 | Supabase `simon_*` | `simon-s2-dataset-v1` (respaldo) y `simon-s2-pending-v1` (cambios sin confirmar) |
+
+### Funciones RPC que llama la app
+
+- `simon_vista_programacion`: la TV la pide para Servicios de hoy. **No existe en simon-admin**, así que la TV usa la tabla `services`.
+- `simon_vista_puntualidad_dia`, `simon_vista_puntualidad_semana`, `simon_vista_puntualidad_mes`, `simon_importar_marcaciones` y `simon_orden`: están definidas en `SupabaseModuleRepository.ts`, pero ninguna pantalla las llama. Tampoco existen en simon-admin. Su contrato está en `docs/contrato-vistas-simon.md`.
+- `simon_vista_proximos`: aparece en `docs/supabase/BASE-DE-DATOS.md`; no hay código que la llame.
 
 ### Sincronización del módulo Sprint 2
 
@@ -81,7 +91,9 @@ El admin también muestra un aviso cuando hay cambios guardándose o un guardado
 
 ## 8. Problemas conocidos
 
-- Dos pruebas de `ScreenSlides.test.tsx` fallan desde los cambios del editor de servicios de Elliot.
+- Pruebas: 45 de 45 pasan al 2026-12-11.
+- La TV pide `simon_vista_programacion` a simon-admin, que no la tiene. Funciona con respaldo, pero el contrato con RP-TECH no está cerrado.
+- El texto del servicio «Activ.» no coincide con el commit que lo agregó («Act.»).
 - Los datos de prueba de Sprint 2 (308 marcaciones y 4 novedades) se perdieron de la base al sincronizar con una copia vieja. Sin restaurar al 2026-12-07.
 - Texto gris en tema oscuro sin ajustar.
 - Las políticas de Supabase son públicas. Falta login real.

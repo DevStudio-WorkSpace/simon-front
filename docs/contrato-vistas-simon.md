@@ -1,5 +1,7 @@
 # Contrato de las vistas SIMON (v1)
 
+> Estado al 2026-12-11: ninguna de estas funciones existe en simon-admin. La TV solo llama a `simon_vista_programacion`, con respaldo a la tabla `services`. Este contrato es el acuerdo pendiente con RP-TECH.
+
 Cada vista es una función de la base de datos (RPC en Supabase / PostgreSQL de RP-TECH) que devuelve un JSON calculado. La pantalla solo dibuja y llama a `supabase.rpc(...)` cada vez que muestra la vista (o consume el repositorio mock con el mismo contrato). Sin fecha, la función usa la de hoy en Lima (`America/Lima`). Las listas llegan ya ordenadas. Los ejemplos usan nombres ficticios.
 
 ## Valores fijos (Enums)

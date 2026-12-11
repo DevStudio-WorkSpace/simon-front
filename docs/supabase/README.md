@@ -5,7 +5,8 @@ Esta carpeta documenta la base de datos del proyecto **simon-admin** para quien 
 ## Lo que necesitas saber
 
 - `esquema.sql`: tablas, columnas, tipos y políticas actuales. Es referencia, no un script para ejecutar.
-- `migraciones/`: cambios de esquema propuestos por el equipo. Cada archivo se llama `AAAA-MM-DD_descripcion.sql`.
+- `migraciones/`: cambios de esquema propuestos por el equipo.
+- `MIGRACION-A-SUPABASE-EXTERNA.md`: qué usa la app, formas de datos, riesgos y pasos para migrar a la Supabase externa. Cada archivo se llama `AAAA-MM-DD_descripcion.sql`.
 - La app funciona **sin Supabase**: si faltan las variables de entorno, usa datos locales (ver `AGENTS.md` en la raíz).
 
 ## Trabajar sin acceso
@@ -23,6 +24,15 @@ Esta carpeta documenta la base de datos del proyecto **simon-admin** para quien 
 
 3. Abre un pull request con el código y la migración. El responsable de Supabase la revisa y la aplica.
 4. Cuando la migración esté aplicada, actualiza `esquema.sql` en el mismo pull request.
+
+## Levantar una base nueva (otro proyecto de Supabase)
+
+1. Crear el proyecto y ejecutar `esquema.sql` completo en el SQL Editor. Crea las tablas, el RLS y las políticas públicas. Ya incluye el estado `cotizar` de `services`.
+2. No volver a ejecutar las migraciones de `migraciones/` que ya estén en `esquema.sql`. La de `cotizar` es repetible, pero no hace falta.
+3. Las seis migraciones iniciales del proyecto actual (`create_announcements`, `create_services`, `create_screen_control`, `add_services_service_date`, `create_music_control`, `simon_sprint2_modelo_admin`) no están como archivos en el repo. `esquema.sql` es su reconstrucción. Antes de dar la base por equivalente, comparar tablas y columnas con el proyecto actual.
+4. Configurar `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` en `.env.local` y en Vercel.
+5. Las funciones `simon_vista_*` no son necesarias para que la TV funcione: sin ellas, la TV usa la tabla `services`. Su contrato está en `docs/contrato-vistas-simon.md`.
+6. Las filas `TV-SALA-01`, `TV-SALA-01__punctuality` y `TV-SALA-01__theme` se crean desde la app. `esquema.sql` no trae datos de ejemplo.
 
 ## Reglas
 

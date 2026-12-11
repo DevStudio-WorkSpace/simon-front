@@ -2,30 +2,32 @@
 
 Este documento explica qué datos usa SIMON, dónde viven hoy, qué pide el ajuste del Sprint 2 (5 de diciembre de 2026) y qué hay que solicitar al equipo del backend existente (RP-TECH) para conectarlo.
 
-Última revisión: 2026-12-07. Las columnas de la base actual se tomaron de Supabase; el contrato del backend se tomó del ajuste del Sprint 2.
+Última revisión: 2026-12-11. Las columnas de la base actual se tomaron de Supabase; el contrato del backend se tomó del ajuste del Sprint 2.
 
 ## 1. Estado actual
 
 Hay una sola base de SIMON que usamos nosotros: el proyecto **simon-admin**. Es una base provisional para pruebas y para el admin.
 
-| Tabla | Filas hoy | Para qué |
+| Tabla | Filas (2026-12-11) | Para qué |
 | --- | --- | --- |
-| `announcements` | 2 | Anuncios de la TV. |
-| `services` | 21 | Servicios de hoy (Sprint 1, todavía en uso por la TV). |
+| `announcements` | 3 | Anuncios de la TV. |
+| `services` | 16 | Servicios de hoy (Sprint 1, todavía en uso por la TV). |
 | `service_board` | 1 | Contador de seguimientos pendientes. |
 | `screen_control` | 1 | Estado de la TV: vista actual, pausa, orden. |
-| `music_control` | 3 | Música y, por un atajo temporal, la configuración de puntualidad. |
+| `music_control` | 3 | Música, y dos filas ocultas por atajo temporal: `TV-SALA-01__punctuality` (puntualidad) y `TV-SALA-01__theme` (tema). |
 | `simon_configuracion` | 1 | Horarios, tolerancias y metas del módulo. |
-| `simon_personas` | 15 | Personal. |
-| `simon_marcaciones` | 7 | Marcaciones de asistencia (hoy solo manuales). |
-| `simon_novedades` | 0 | Faltas, permisos, vacaciones, licencias, feriados, ingreso en cliente. |
+| `simon_personas` | 14 | Personal. |
+| `simon_marcaciones` | 93 | Marcaciones de asistencia (hoy solo manuales). |
+| `simon_novedades` | 2 | Faltas, permisos, vacaciones, licencias, feriados, ingreso en cliente. |
 | `simon_servicios_manuales` | 17 | Servicios cargados desde el admin. |
 | `simon_importaciones` | 0 | Registro de cargas del huellero. |
-| `simon_motivos_sin_registro` | 0 | Motivos cuando alguien no registró asistencia. |
+| `simon_motivos_sin_registro` | 12 | Motivos cuando alguien no registró asistencia. |
 
 Las columnas de cada tabla están en `esquema.sql`. Todas las tablas `simon_*` tienen RLS activo con políticas públicas (`anon`), porque el admin todavía no tiene login real.
 
-**Lo que no existe en simon-admin:** ninguna función en el esquema `public` (`simon_vista_programacion`, `simon_vista_puntualidad_*`, `simon_asistencia_dia`, `simon_importar_marcaciones`, `simon_orden`). Comprobado con consulta a `pg_proc`: no hay funciones.
+**Lo que no existe en simon-admin:** ninguna función en el esquema `public` (`simon_vista_programacion`, `simon_vista_puntualidad_*`, `simon_asistencia_dia`, `simon_importar_marcaciones`, `simon_orden`). Comprobado con consulta a `pg_proc`: no hay funciones (revisado 2026-12-11, sigue igual).
+
+En 2026-12-11 el código llama a estas funciones: solo `simon_vista_programacion` la llama una pantalla (la TV, con respaldo a `services`). Las demás están definidas en `frontend/src/infrastructure/repositories/SupabaseModuleRepository.ts` sin llamadas desde pantallas.
 
 **Consecuencia para la TV:** `SlideRenderer` intenta la función `simon_vista_programacion`; como no existe, cae a la tabla `services`, que es la que edita el admin. Por eso los cambios del admin y el filtro de Servicios de hoy sí llegan a la TV hoy. Cuando RP-TECH cree la función, la TV pasará a leer de ella y habrá que revisar que el filtro siga aplicándose (el filtro se aplica en el frontend sobre la lista recibida).
 

@@ -59,7 +59,7 @@ El esquema real está en [`docs/supabase/esquema.sql`](docs/supabase/esquema.sql
 - Tablas de Sprint 2: `simon_configuracion`, `simon_personas`, `simon_marcaciones`, `simon_novedades`, `simon_servicios_manuales`, `simon_importaciones`, `simon_motivos_sin_registro`.
 - RLS activo. Las políticas actuales son públicas (`anon`) porque el admin aún no tiene login. Es una deuda conocida: no la uses como modelo para datos sensibles nuevos.
 
-Si necesitas un cambio de esquema, no lo apliques tú. Escribe una migración en `docs/supabase/migraciones/AAAA-MM-DD_descripcion.sql` y pídele al responsable que la aplique. Detalles en [`docs/supabase/README.md`](docs/supabase/README.md).
+Si necesitas un cambio de esquema, no lo apliques tú. Escribe una migración en `docs/supabase/migraciones/AAAA-MM-DD_descripcion.sql` y pídele al responsable que la aplique. Detalles en [`docs/supabase/README.md`](docs/supabase/README.md). Para migrar a otra Supabase, ver [`docs/supabase/MIGRACION-A-SUPABASE-EXTERNA.md`](docs/supabase/MIGRACION-A-SUPABASE-EXTERNA.md).
 
 ## Reglas de trabajo
 
