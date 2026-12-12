@@ -350,8 +350,7 @@ export function PunctualityMonthSlideV2({ data }: { data: VistaPuntualidadMesRes
       <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#E6007E] pt-1.5 pb-0.5 font-semibold text-slate-700 text-[clamp(0.68rem,0.92vw,1.2rem)]">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>
-            <strong className="text-slate-900">Cambio:</strong> última semana vs. primera · pp =
-            puntos porcentuales
+            <strong className="text-slate-900">Cambio:</strong> última semana con datos vs. primera semana con datos · pp = puntos porcentuales
           </span>
           <span className="hidden text-[#E6007E] sm:inline">|</span>
           <span>Cada fila usa la misma escala de 0 a 100%</span>

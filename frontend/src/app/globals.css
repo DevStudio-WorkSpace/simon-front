@@ -100,8 +100,9 @@ body {
 }
 
 /* ==========================================================================
-   Tema oscuro de la pantalla principal (/ y /pantalla/*)
-   El atributo lo activa ScreenContainer; /admin queda siempre en tema claro.
+   Tema oscuro (admin + pantalla TV)
+   El atributo data-screen-theme="dark" lo activa el layout (arranque) y lo
+   sincronizan el admin y la pantalla. El toggle vive en /admin y afecta a ambos.
    ========================================================================== */
 
 html[data-screen-theme='dark'] {
@@ -123,7 +124,9 @@ html[data-screen-theme='dark'] body {
 html[data-screen-theme='dark'] .bg-white,
 html[data-screen-theme='dark'] .bg-white\/50,
 html[data-screen-theme='dark'] .bg-white\/60,
-html[data-screen-theme='dark'] .bg-white\/80 {
+html[data-screen-theme='dark'] .bg-white\/80,
+html[data-screen-theme='dark'] .bg-white\/90,
+html[data-screen-theme='dark'] .bg-white\/95 {
   background-color: #111c30;
 }
 
@@ -136,6 +139,7 @@ html[data-screen-theme='dark'] .bg-slate-50 {
 }
 
 html[data-screen-theme='dark'] .bg-slate-50\/50,
+html[data-screen-theme='dark'] .bg-slate-50\/60,
 html[data-screen-theme='dark'] .bg-slate-50\/70,
 html[data-screen-theme='dark'] .bg-slate-50\/80 {
   background-color: rgba(15, 26, 44, 0.65);
@@ -395,6 +399,16 @@ html[data-screen-theme='dark'] .text-\[\#a2342d\] {
   color: #fca5a5;
 }
 
+html[data-screen-theme='dark'] .text-indigo-600,
+html[data-screen-theme='dark'] .text-indigo-500 {
+  color: #a5b4fc;
+}
+
+html[data-screen-theme='dark'] .text-slate-100,
+html[data-screen-theme='dark'] .text-slate-200 {
+  color: #e2e8f0;
+}
+
 /* Bordes y separadores */
 html[data-screen-theme='dark'] .border-slate-100,
 html[data-screen-theme='dark'] .border-slate-200,
@@ -437,6 +451,7 @@ html[data-screen-theme='dark'] .border-purple-200\/70 {
 html[data-screen-theme='dark'] .border-red-100,
 html[data-screen-theme='dark'] .border-red-200,
 html[data-screen-theme='dark'] .border-red-200\/70,
+html[data-screen-theme='dark'] .border-red-200\/80,
 html[data-screen-theme='dark'] .border-red-300 {
   border-color: rgba(248, 113, 113, 0.4);
 }
@@ -446,10 +461,51 @@ html[data-screen-theme='dark'] .border-\[\#f7c8c2\] {
   border-color: rgba(244, 114, 182, 0.45);
 }
 
+/* Superficies oscuras (botones, nav activo, overlays) */
+html[data-screen-theme='dark'] .bg-slate-900 {
+  background-color: #24344d;
+}
+
+html[data-screen-theme='dark'] .bg-slate-900\/40 {
+  background-color: rgba(2, 6, 23, 0.6);
+}
+
+html[data-screen-theme='dark'] .bg-slate-800 {
+  background-color: #1d2d45;
+}
+
+html[data-screen-theme='dark'] .bg-slate-950 {
+  background-color: #060d18;
+}
+
+html[data-screen-theme='dark'] .bg-slate-700 {
+  background-color: #2f4363;
+}
+
 /* Interacciones */
 html[data-screen-theme='dark'] .hover\:bg-slate-100:hover,
 html[data-screen-theme='dark'] .hover\:bg-slate-200:hover {
   background-color: #22324b;
+}
+
+html[data-screen-theme='dark'] .hover\:bg-slate-700:hover {
+  background-color: #334a6d;
+}
+
+html[data-screen-theme='dark'] .hover\:bg-slate-800:hover {
+  background-color: #263a59;
+}
+
+html[data-screen-theme='dark'] .hover\:bg-white:hover {
+  background-color: #18263c;
+}
+
+html[data-screen-theme='dark'] .hover\:bg-red-50:hover {
+  background-color: rgba(220, 38, 38, 0.16);
+}
+
+html[data-screen-theme='dark'] .hover\:bg-red-100:hover {
+  background-color: rgba(220, 38, 38, 0.24);
 }
 
 html[data-screen-theme='dark'] .even\:bg-slate-50:nth-child(even) {
@@ -474,15 +530,57 @@ html[data-screen-theme='dark'] .neumorph-shadow {
   box-shadow: 0 1px 4px 0 rgba(0, 0, 0, 0.16);
 }
 
-/* Formularios del editor de servicios en la TV */
+html[data-screen-theme='dark'] .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
+html[data-screen-theme='dark'] .divide-slate-200\/80 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+/* Formularios (admin + pantalla) */
+html[data-screen-theme='dark'] input,
 html[data-screen-theme='dark'] select,
-html[data-screen-theme='dark'] input {
+html[data-screen-theme='dark'] textarea {
   color: var(--foreground);
+  background-color: #0f1a2c;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+html[data-screen-theme='dark'] input::placeholder,
+html[data-screen-theme='dark'] textarea::placeholder {
+  color: #7c8aa0;
+}
+
+html[data-screen-theme='dark'] input:disabled,
+html[data-screen-theme='dark'] select:disabled,
+html[data-screen-theme='dark'] textarea:disabled {
+  background-color: #162235;
+  color: #7c8aa0;
+}
+
+html[data-screen-theme='dark'] option {
+  background-color: #111c30;
+  color: #e6edf7;
 }
 
 html[data-screen-theme='dark'] ::selection {
   background-color: rgba(230, 0, 126, 0.4);
   color: #ffffff;
+}
+
+/* Scrollbar discreto en tema oscuro */
+html[data-screen-theme='dark'] ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+html[data-screen-theme='dark'] ::-webkit-scrollbar-track {
+  background: #0b1120;
+}
+html[data-screen-theme='dark'] ::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 999px;
+  border: 2px solid #0b1120;
+}
+html[data-screen-theme='dark'] ::-webkit-scrollbar-thumb:hover {
+  background: #475569;
 }
 
 /* El logo está pensado para fondo claro: se le deja una placa blanca en la TV. */

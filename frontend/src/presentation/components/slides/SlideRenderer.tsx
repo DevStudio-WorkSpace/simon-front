@@ -305,8 +305,13 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
     return pages;
   }, [rpcSemanas, dataset, pinnedWeek1, pinnedWeek2]);
   const mesData = useMemo(() => {
-    if (rpcMes) return rpcMes;
-    return computeVistaPuntualidadMes(dataset, pinnedMonth?.anio, pinnedMonth?.mes);
+    const local = computeVistaPuntualidadMes(dataset, pinnedMonth?.anio, pinnedMonth?.mes);
+    if (!rpcMes) return local;
+    // Si el RPC no trae porcentajes pero el dataset local sí tiene datos, mostrar los datos locales.
+    const rpcHasData = rpcMes.personas.some((p) => p.porcentajes.some((v) => v !== null));
+    const localHasData = local.personas.some((p) => p.porcentajes.some((v) => v !== null));
+    if (!rpcHasData && localHasData) return local;
+    return rpcMes;
   }, [rpcMes, dataset, pinnedMonth?.anio, pinnedMonth?.mes]);
   const rankingData = useMemo(
     () => computeRankingMes(dataset, isSupabaseConfigured ? data?.services?.items : undefined),

@@ -31,7 +31,7 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "(function(){try{var p=window.location.pathname;if((p==='/'||p.indexOf('/pantalla')===0)&&window.localStorage.getItem('simon-screen-theme')==='dark'){document.documentElement.setAttribute('data-screen-theme','dark');}}catch(e){}})();",
+              "(function(){try{if(window.localStorage.getItem('simon-screen-theme')==='dark'){document.documentElement.setAttribute('data-screen-theme','dark');}}catch(e){}})();",
           }}
         />
       </head>

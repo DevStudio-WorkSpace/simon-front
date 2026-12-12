@@ -131,6 +131,16 @@ export default function AdminPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // El tema se aplica al <html> para que globals.css lo pinte en admin y en la TV.
+  // El control vive en admin y se persiste en localStorage (simon-screen-theme).
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute('data-screen-theme', theme);
+    return () => {
+      root.removeAttribute('data-screen-theme');
+    };
+  }, [theme]);
+
   // Prevent flash while checking localStorage session
   if (!isAuthChecked) {
     return (

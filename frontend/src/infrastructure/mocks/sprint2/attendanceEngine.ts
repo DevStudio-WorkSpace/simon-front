@@ -908,7 +908,7 @@ export function computeVistaPuntualidadMes(
       }
     }
 
-    // Evolución: última semana con datos (incluyendo semana en curso) vs primera semana con datos
+    // Evolución: compara la última semana con datos vs la primera con datos (semanas transcurridas que ya tienen datos).
     const firstIdx = exactValues.findIndex((v) => v !== null);
     let lastWithDataIdx = -1;
     for (let i = semanas.length - 1; i >= 0; i--) {

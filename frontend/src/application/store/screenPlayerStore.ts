@@ -115,9 +115,10 @@ function publishControl(state: ScreenPlayerState) {
 function publishTheme(state: ScreenPlayerState) {
   if (!isSupabaseConfigured || !controlLoaded || applyingRemote || !isAdminPublisher()) return;
   lastPublishedAt = Date.now();
-  saveScreenTheme(state.screenCode, state.theme).catch((err: unknown) =>
-    console.error('No se pudo publicar el tema de pantalla', err),
-  );
+  saveScreenTheme(state.screenCode, state.theme).catch((err: unknown) => {
+    // El tema ya se aplicó localmente; si el rol no tiene permiso en RP-TECH no bloqueamos la UI.
+    console.warn('No se pudo publicar el tema de pantalla', err);
+  });
 }
 
 interface RotationClock {
