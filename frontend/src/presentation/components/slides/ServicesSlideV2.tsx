@@ -214,20 +214,30 @@ export function ServicesSlideV2({
     .filter((s) => matchesFecha(s.fecha, filtro?.fecha ?? 'hoy', today))
     .filter((s) => !filtro?.ciudad || getServiceLocation(s).location === filtro.ciudad)
     .sort((a, b) => {
+      // 1. Ya atendidos (terminados) siempre al final
       const aDone = a.estado === 'terminado' ? 1 : 0;
       const bDone = b.estado === 'terminado' ? 1 : 0;
       if (aDone !== bDone) return aDone - bDone;
+
+      // 2. Urgentes primero
       const aUrg = a.prioridad === 'urgente' ? 0 : 1;
       const bUrg = b.prioridad === 'urgente' ? 0 : 1;
       if (aUrg !== bUrg) return aUrg - bUrg;
-      // Dentro de cada grupo, las filas de la misma ubicación quedan juntas; sin ubicación al final.
-      const aCity = getServiceLocation(a).location ?? '';
-      const bCity = getServiceLocation(b).location ?? '';
-      if (aCity !== bCity) {
-        if (!aCity) return 1;
-        if (!bCity) return -1;
-        return aCity.localeCompare(bCity, 'es');
+
+      // 3. Pendientes / sin atender antes que los que ya están en atención
+      const aInProgress = a.estado === 'atendiendo' ? 1 : 0;
+      const bInProgress = b.estado === 'atendiendo' ? 1 : 0;
+      if (aInProgress !== bInProgress) return aInProgress - bInProgress;
+
+      // 4. Por hora del día (más temprana primero; sin hora después)
+      const aTime = cleanBlank(a.hora);
+      const bTime = cleanBlank(b.hora);
+      if (aTime !== bTime) {
+        if (!aTime) return 1;
+        if (!bTime) return -1;
+        return aTime.localeCompare(bTime);
       }
+
       return parseOrderNum(a) - parseOrderNum(b);
     });
 

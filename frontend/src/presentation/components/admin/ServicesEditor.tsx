@@ -22,7 +22,8 @@ import {
 import { isSupabaseConfigured } from '../../../infrastructure/supabase/client';
 import { ServiceEditor } from '../slides/ServiceEditor';
 import { newService, stateVariantMap } from '../slides/ServicesSlide';
-import { dayGroupLabel, dayGroupOf, todayKey } from '../../../lib/serviceDays';
+import { addDays, dayGroupLabel, dayGroupOf, todayKey } from '../../../lib/serviceDays';
+import { mondayOfWeek } from '../../../infrastructure/mocks/sprint2/attendanceEngine';
 
 interface ServicesEditorProps {
   onNotify: (message: string) => void;
@@ -105,11 +106,32 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
     (s) => s.viewsConfig.find((v) => v.tipo === 'servicios')?.filtroServicios,
   );
   const setServicesFilter = useScreenPlayerStore((s) => s.setServicesFilter);
-  const filterFecha = servicesFiltro?.fecha ?? 'hoy';
-  // Orden numérico por N° (#0001, #0002, #0003...)
-  const sorted = [...items].sort(
-    (a, b) => parseOrderNumber(a.orderNumber) - parseOrderNumber(b.orderNumber),
-  );
+  const filterFecha = servicesFiltro?.fecha ?? 'todas';
+
+  const matchesAdminFilter = (serviceDate: string | undefined): boolean => {
+    const d = (serviceDate ?? '').trim();
+    switch (filterFecha) {
+      case 'hoy':
+        return d === today;
+      case 'manana':
+        return d === addDays(today, 1);
+      case 'semana': {
+        const mon = mondayOfWeek(today);
+        const sun = addDays(mon, 6);
+        return Boolean(d) && d >= mon && d <= sun;
+      }
+      case 'por_agendar':
+        return !d;
+      case 'todas':
+      default:
+        return true;
+    }
+  };
+
+  // Orden numérico por N° (#0001, #0002, #0003...) sobre la lista filtrada
+  const sorted = [...items]
+    .filter((item) => matchesAdminFilter(item.serviceDate))
+    .sort((a, b) => parseOrderNumber(a.orderNumber) - parseOrderNumber(b.orderNumber));
 
   const totalPages = Math.max(1, Math.ceil(sorted.length / ADMIN_PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -256,16 +278,17 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
               <select
                 aria-label="Fecha"
                 value={filterFecha}
-                onChange={(e) =>
-                  setServicesFilter({ fecha: e.target.value as typeof filterFecha, ciudad: '' })
-                }
+                onChange={(e) => {
+                  setPage(1);
+                  setServicesFilter({ fecha: e.target.value as typeof filterFecha, ciudad: '' });
+                }}
                 className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
               >
+                <option value="todas">Todas</option>
                 <option value="hoy">Hoy</option>
                 <option value="manana">Mañana</option>
                 <option value="semana">Esta semana</option>
                 <option value="por_agendar">Por agendar</option>
-                <option value="todas">Todas</option>
               </select>
             </div>
             <button
@@ -309,7 +332,11 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
               <tbody className="divide-y divide-slate-200/80">
                 {pageItems.map((item) => {
                   const isUnscheduled = !item.serviceDate || item.serviceDate.trim() === '';
-                  const group = isUnscheduled ? 'por_agendar' : dayGroupOf(item.serviceDate, today);
+                  const exactDayKey = isUnscheduled
+                    ? 'por_agendar'
+                    : item.serviceDate === today
+                      ? 'hoy'
+                      : item.serviceDate!;
                   const stateMeta = stateVariantMap[item.state];
                   const techUnassigned = isUnassignedTech(item.technicianName);
                   return (
@@ -380,7 +407,7 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
                               Por agendar
                             </span>
                           ) : (
-                            dayGroupLabel(group, today)
+                            dayGroupLabel(exactDayKey, today)
                           )}
                         </td>
                         <td className="px-3.5 py-2.5 text-right whitespace-nowrap">

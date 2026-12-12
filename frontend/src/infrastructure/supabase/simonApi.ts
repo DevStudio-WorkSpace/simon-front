@@ -318,6 +318,18 @@ export async function replaceManualPunchRow(
     .select('id')
     .single();
   if (insErr) throw new Error(insErr.message);
+
+  // Si se carga asistencia en una fecha anterior a `desde`, ajusta `desde` para que no salga "Antes de su ingreso".
+  const { data: personRow } = await db
+    .from(T.personas)
+    .select('desde')
+    .eq('id', personaId)
+    .maybeSingle();
+  const currentDesde = (personRow as { desde?: string | null } | null)?.desde ?? null;
+  if (!currentDesde || fecha < currentDesde) {
+    await db.from(T.personas).update({ desde: fecha }).eq('id', personaId);
+  }
+
   return String((data as { id: string }).id);
 }
 

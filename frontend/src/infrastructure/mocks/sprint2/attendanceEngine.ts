@@ -364,8 +364,16 @@ export function computePersonDayAttendance(
   // El domingo sin marcación ni novedad no aplica
   if (wd === 7) return null;
 
+  // Fecha efectiva de inicio: la menor entre `persona.desde` y su primera marcación registrada.
+  let effectiveDesde = persona.desde;
+  for (const m of dataset.marcaciones) {
+    if (m.persona_id === persona.id && m.fecha && (!effectiveDesde || m.fecha < effectiveDesde)) {
+      effectiveDesde = m.fecha;
+    }
+  }
+
   // Fuera de vigencia de la persona sin registro explícito
-  if (fecha < persona.desde || (persona.hasta && fecha > persona.hasta)) {
+  if ((effectiveDesde && fecha < effectiveDesde) || (persona.hasta && fecha > persona.hasta)) {
     return {
       persona_id: persona.id,
       fecha,
