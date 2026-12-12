@@ -47,6 +47,7 @@ interface SimonDatePickerProps {
   minDate?: string; // YYYY-MM-DD: bloquea días anteriores
   allowEmpty?: boolean;
   emptyLabel?: string;
+  disabled?: boolean;
   /** 'date' muestra "08 dic 2026"; 'month' muestra "Diciembre 2026" y al elegir cualquier día toma su mes y año. */
   displayMode?: 'date' | 'month';
 }
@@ -58,14 +59,20 @@ export function SimonDatePicker({
   minDate,
   allowEmpty = false,
   emptyLabel = 'Sin fecha (Por agendar)',
+  disabled = false,
   displayMode = 'date',
 }: SimonDatePickerProps) {
   const [open, setOpen] = useState(false);
+  const [openUpward, setOpenUpward] = useState(false);
   const todayISO = limaTodayKey();
   const initial = parseISO(value || todayISO);
   const [viewYear, setViewYear] = useState(initial.y);
   const [viewMonth, setViewMonth] = useState(initial.m); // 1..12
   const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (disabled && open) setOpen(false);
+  }, [disabled, open]);
 
   useEffect(() => {
     const parsed = parseISO(value || todayISO);
@@ -116,21 +123,34 @@ export function SimonDatePicker({
     }
   };
 
+  const toggleOpen = () => {
+    if (disabled) return;
+    if (!open && containerRef.current) {
+      const rect = containerRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      setOpenUpward(spaceBelow < 340 && rect.top > 280);
+    }
+    setOpen((v) => !v);
+  };
+
   return (
     <div ref={containerRef} className="relative inline-block">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
-        className={`inline-flex items-center gap-2 rounded-xl border-2 border-[#E6007E]/70 px-3 py-1.5 text-xs font-extrabold shadow-sm transition-all hover:border-[#E6007E] focus:outline-none focus:ring-2 focus:ring-[#E6007E]/30 ${
-          isDark
-            ? 'bg-slate-900 text-slate-100 hover:bg-slate-800'
-            : 'bg-white text-slate-900 hover:bg-fuchsia-50/40'
+        disabled={disabled}
+        onClick={toggleOpen}
+        className={`inline-flex items-center gap-2 rounded-xl border-2 px-3 py-1.5 text-xs font-extrabold shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-[#E6007E]/30 ${
+          disabled
+            ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 opacity-75'
+            : isDark
+              ? 'border-[#E6007E]/70 bg-slate-900 text-slate-100 hover:border-[#E6007E] hover:bg-slate-800'
+              : 'border-[#E6007E]/70 bg-white text-slate-900 hover:border-[#E6007E] hover:bg-fuchsia-50/40'
         }`}
         aria-expanded={open}
         aria-haspopup="dialog"
       >
-        <Calendar className="h-4 w-4 text-[#E6007E]" />
-        <span className={value ? 'capitalize' : 'text-amber-700'}>
+        <Calendar className={`h-4 w-4 ${disabled ? 'text-slate-400' : 'text-[#E6007E]'}`} />
+        <span className={disabled ? 'text-slate-500' : value ? 'capitalize' : 'text-amber-700'}>
           {value
             ? displayMode === 'month'
               ? formatReadableMonth(value)
@@ -139,13 +159,13 @@ export function SimonDatePicker({
         </span>
       </button>
 
-      {open && (
+      {open && !disabled && (
         <div
           role="dialog"
           aria-label="Selector de fecha"
-          className={`absolute left-0 top-full z-50 mt-2 w-72 rounded-2xl border-2 border-[#E6007E] p-3.5 shadow-2xl ${
-            isDark ? 'bg-[#0F172A] text-slate-100' : 'bg-white text-slate-900'
-          }`}
+          className={`absolute left-0 z-50 w-72 rounded-2xl border-2 border-[#E6007E] p-3.5 shadow-2xl ${
+            openUpward ? 'bottom-full mb-2' : 'top-full mt-2'
+          } ${isDark ? 'bg-[#0F172A] text-slate-100' : 'bg-white text-slate-900'}`}
         >
           {/* Month navigation */}
           <div className="mb-3 flex items-center justify-between">

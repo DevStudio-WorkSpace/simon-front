@@ -13,9 +13,9 @@ export const metadata: Metadata = {
   title: 'SIMON — GO Service LATAM',
   description: 'Sistema Informativo y de Monitoreo de Soporte Técnico',
   icons: {
-    icon: '/go-service-latam.png',
-    shortcut: '/go-service-latam.png',
-    apple: '/go-service-latam.png',
+    icon: '/favicon.png',
+    shortcut: '/favicon.png',
+    apple: '/favicon.png',
   },
 };
 

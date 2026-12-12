@@ -12,11 +12,9 @@ import { GoalEditor } from '../../presentation/components/admin/GoalEditor';
 import { AnnouncementsEditor } from '../../presentation/components/admin/AnnouncementsEditor';
 import { ActivitiesEditor } from '../../presentation/components/admin/ActivitiesEditor';
 import { VistasPruebaPanel } from '../../presentation/components/admin/VistasPruebaPanel';
-import { isSupabaseConfigured } from '../../infrastructure/supabase/client';
 import { MarcacionesAdminForm } from '../../presentation/components/admin/sprint2/MarcacionesAdminForm';
 import { PersonalAdminForm } from '../../presentation/components/admin/sprint2/PersonalAdminForm';
 import { ImportacionHuelleroForm } from '../../presentation/components/admin/sprint2/ImportacionHuelleroForm';
-import { ServiciosManualesAdminForm } from '../../presentation/components/admin/sprint2/ServiciosManualesAdminForm';
 import { ConfiguracionAdminForm } from '../../presentation/components/admin/sprint2/ConfiguracionAdminForm';
 import { SimonSyncBanner } from '../../presentation/components/admin/sprint2/SimonSyncBanner';
 import {
@@ -104,17 +102,23 @@ export default function AdminPage() {
   const totalCycleSeconds = activeViews.reduce((acc, curr) => acc + curr.seconds, 0);
 
   useEffect(() => {
-    checkAuth();
-    useSimonModuleStore.getState().hydrate();
-    setIsAuthChecked(true);
+    let cancelled = false;
+    checkAuth().finally(() => {
+      if (!cancelled) setIsAuthChecked(true);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [checkAuth]);
 
-  // Carga datos y control de la TV desde Supabase y relee control cada 2 s.
+  // Carga datos y control de la TV desde RP-TECH solo con sesión iniciada.
   useEffect(() => {
+    if (!isAuthenticated) return;
+    useSimonModuleStore.getState().hydrate();
     void initialize('TV-SALA-01');
     const timer = setInterval(() => void syncControl(), 2000);
     return () => clearInterval(timer);
-  }, [initialize, syncControl]);
+  }, [isAuthenticated, initialize, syncControl]);
 
   // Set initial global time input once on mount from stored views
   useEffect(() => {
@@ -948,22 +952,14 @@ export default function AdminPage() {
             />
           )}
 
-          {activeTab === 'servicios' &&
-            (isSupabaseConfigured ? (
-              <ServicesEditor
-                onNotify={(message) => {
-                  setNotification(message);
-                  setTimeout(() => setNotification(null), 3000);
-                }}
-              />
-            ) : (
-              <ServiciosManualesAdminForm
-                onNotify={(message) => {
-                  setNotification(message);
-                  setTimeout(() => setNotification(null), 3000);
-                }}
-              />
-            ))}
+          {activeTab === 'servicios' && (
+            <ServicesEditor
+              onNotify={(message) => {
+                setNotification(message);
+                setTimeout(() => setNotification(null), 3000);
+              }}
+            />
+          )}
 
           {activeTab === 'meta' && (
             <GoalEditor

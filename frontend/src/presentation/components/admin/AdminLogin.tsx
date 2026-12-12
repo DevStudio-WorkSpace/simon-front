@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useAuthStore } from '../../../application/store/authStore';
+import { isSupabaseConfigured } from '../../../infrastructure/supabase/client';
 import {
   Tv,
   CalendarCheck,
@@ -12,6 +13,7 @@ import {
   Mail,
   Eye,
   EyeOff,
+  HatGlasses,
   Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -19,8 +21,8 @@ import Link from 'next/link';
 export const AdminLogin: React.FC = () => {
   const { login, isLoading, error } = useAuthStore();
 
-  const [email, setEmail] = useState('coordinacion@goservice.pe');
-  const [password, setPassword] = useState('simon2026');
+  const [email, setEmail] = useState(isSupabaseConfigured ? '' : 'coordinacion@goservice.pe');
+  const [password, setPassword] = useState(isSupabaseConfigured ? '' : 'simon2026');
   const [showPassword, setShowPassword] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -68,9 +70,15 @@ export const AdminLogin: React.FC = () => {
             />
 
             <div className="space-y-1">
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-wider text-slate-900">
-                SIMON
-              </h1>
+              <div className="flex items-center justify-center lg:justify-start gap-3">
+                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-wider text-slate-900">
+                  SIMON
+                </h1>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E6007E]/10 border border-[#E6007E]/30 text-xs font-extrabold tracking-wider text-[#E6007E] uppercase">
+                  <HatGlasses className="w-3.5 h-3.5" />
+                  ADMIN
+                </span>
+              </div>
               <p className="text-xs sm:text-sm font-bold tracking-[0.25em] text-[#E6007E] uppercase">
                 Soporte Técnico & Monitoreo
               </p>
@@ -119,7 +127,7 @@ export const AdminLogin: React.FC = () => {
 
           {/* Version Footer */}
           <div className="text-xs font-mono tracking-widest text-slate-500 pt-1">
-            VERSIÓN 1.0 · GO SERVICE LATAM 2026
+            VERSIÓN 1.2 · GO SERVICE LATAM 2026
           </div>
         </div>
 
@@ -225,19 +233,23 @@ export const AdminLogin: React.FC = () => {
               </button>
             </form>
 
-            {/* Demo Helper Button */}
-            <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
-              <button
-                type="button"
-                onClick={handleFillDemo}
-                className="flex items-center gap-1.5 text-amber-800 hover:text-amber-900 font-bold cursor-pointer transition-colors"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Autocompletar demo</span>
-              </button>
+            {/* Demo Helper Button (solo modo local sin Supabase) */}
+            {!isSupabaseConfigured && (
+              <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
+                <button
+                  type="button"
+                  onClick={handleFillDemo}
+                  className="flex items-center gap-1.5 text-amber-800 hover:text-amber-900 font-bold cursor-pointer transition-colors"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Autocompletar demo</span>
+                </button>
 
-              <span className="text-[11px] text-slate-600 font-mono">coordinacion / simon2026</span>
-            </div>
+                <span className="text-[11px] text-slate-600 font-mono">
+                  coordinacion / simon2026
+                </span>
+              </div>
+            )}
 
             {/* Support link */}
             <div className="text-center pt-2 text-xs text-slate-600">

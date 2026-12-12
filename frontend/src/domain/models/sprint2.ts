@@ -4,7 +4,7 @@
  */
 
 export type SimonServicioEstado =
-  'programado' | 'atendiendo' | 'en_espera' | 'sin_tecnico' | 'terminado';
+  'programado' | 'atendiendo' | 'en_espera' | 'sin_tecnico' | 'terminado' | 'cotizar';
 
 export type SimonAtencionModalidad = 'visita' | 'remoto' | 'local';
 export type SimonPrioridad = 'normal' | 'urgente';
@@ -36,6 +36,7 @@ export interface ProgramacionIndicadores {
   atendiendo: number;
   sin_tecnico: number;
   por_llamar: number;
+  por_cotizar?: number;
 }
 
 export interface ProgramacionServicioItem {
@@ -43,6 +44,7 @@ export interface ProgramacionServicioItem {
   origen: SimonServicioOrigen;
   numero_orden: string | null;
   cliente: string;
+  ubicacion?: string | null;
   atencion: SimonAtencionModalidad;
   servicio: string;
   maquina: string | null;

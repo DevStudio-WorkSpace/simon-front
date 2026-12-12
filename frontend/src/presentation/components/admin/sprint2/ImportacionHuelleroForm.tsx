@@ -8,6 +8,8 @@ import type {
 } from '../../../../domain/models/sprint2';
 import { useSimonModuleStore } from '../../../../application/store/simonModuleStore';
 import { limaTodayKey } from '../../../../infrastructure/mocks/sprint2/attendanceEngine';
+import { isSupabaseConfigured } from '../../../../infrastructure/supabase/client';
+import { supabaseModuleRepository } from '../../../../infrastructure/repositories/SupabaseModuleRepository';
 
 const MAPPING_STORAGE_KEY = 'simon-csv-mapping-v1';
 
@@ -56,7 +58,8 @@ function splitDateTimeCell(val: string): { fecha: string; hora: string } {
 }
 
 export function ImportacionHuelleroForm({ onNotify }: { onNotify: (msg: string) => void }) {
-  const { dataset, importMarcaciones } = useSimonModuleStore();
+  const { dataset, importMarcaciones, refreshFromRemote } = useSimonModuleStore();
+  const [isImporting, setIsImporting] = useState(false);
   const [fileName, setFileName] = useState<string>('');
   const [headers, setHeaders] = useState<string[]>([]);
   const [rawRows, setRawRows] = useState<Record<string, string>[]>([]);
@@ -140,14 +143,38 @@ export function ImportacionHuelleroForm({ onNotify }: { onNotify: (msg: string) 
     });
   }, [rawRows, mapping]);
 
-  const handleImport = () => {
-    if (!mappedRows.length) return;
+  const handleImport = async () => {
+    if (!mappedRows.length || isImporting) return;
     try {
       window.localStorage.setItem(MAPPING_STORAGE_KEY, JSON.stringify(mapping));
     } catch {
       // ignore
     }
-    const res = importMarcaciones(fileName || 'importacion.csv', mappedRows);
+    const archiveName = fileName || 'importacion.csv';
+    if (isSupabaseConfigured) {
+      setIsImporting(true);
+      try {
+        const remoteRes = await supabaseModuleRepository.importarMarcaciones(
+          archiveName,
+          mappedRows,
+        );
+        if (remoteRes) {
+          setLastResult(remoteRes);
+          refreshFromRemote();
+          onNotify(
+            `Importación lista en RP-TECH: ${remoteRes.insertadas} insertadas, ${remoteRes.repetidas} repetidas, ${remoteRes.personas_nuevas} nuevas por revisar`,
+          );
+          return;
+        }
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Error al importar marcaciones';
+        onNotify(`Error al importar en RP-TECH: ${msg}`);
+        return;
+      } finally {
+        setIsImporting(false);
+      }
+    }
+    const res = importMarcaciones(archiveName, mappedRows);
     setLastResult(res);
     onNotify(
       `Importación lista: ${res.insertadas} insertadas, ${res.repetidas} repetidas, ${res.personas_nuevas} nuevas por revisar`,

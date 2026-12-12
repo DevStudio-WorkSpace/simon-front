@@ -8,6 +8,9 @@ import type {
   SimonAtencionModalidad,
   SimonServicioEstado,
   VistaProgramacionResponse,
+  VistaPuntualidadDiaResponse,
+  VistaPuntualidadMesResponse,
+  VistaPuntualidadSemanaResponse,
 } from '../../../domain/models/sprint2';
 import {
   selectCurrentView,
@@ -135,6 +138,15 @@ interface SlideRendererProps {
   viewTipo?: SlideViewType;
 }
 
+function subtractDaysISO(iso: string, days: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d - days));
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
 export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
   const { data, currentView, screenCode } = useScreenPlayerStore(
     useShallow((state) => ({
@@ -146,49 +158,156 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
   const tipo = viewTipo ?? currentView?.tipo;
   const { dataset, hydrated, hydrate } = useSimonModuleStore();
   const [rpcProgramacion, setRpcProgramacion] = useState<VistaProgramacionResponse | null>(null);
+  const [rpcProgramacionOffline, setRpcProgramacionOffline] = useState(false);
+  const [rpcProgramacionError, setRpcProgramacionError] = useState<string | null>(null);
+  const [rpcDia, setRpcDia] = useState<VistaPuntualidadDiaResponse | null>(null);
+  const [rpcSemanas, setRpcSemanas] = useState<VistaPuntualidadSemanaResponse[] | null>(null);
+  const [rpcMes, setRpcMes] = useState<VistaPuntualidadMesResponse | null>(null);
 
   useEffect(() => {
     if (!hydrated) hydrate();
   }, [hydrated, hydrate]);
 
-  // Para "Servicios de hoy" y "Próximos servicios" consulta Supabase RPC si está disponible.
+  const pinnedWeek1 =
+    dataset.configuracion.semanas_puntualidad_tv?.primera || mondayOfWeek(limaTodayKey());
+  const pinnedWeek2 =
+    dataset.configuracion.semanas_puntualidad_tv?.segunda || subtractDaysISO(pinnedWeek1, 7);
+  const pinnedMonth = dataset.configuracion.mes_puntualidad_tv;
+
+  // Para "Servicios de hoy" y "Próximos servicios" consulta RP-TECH RPC `simon_vista_programacion`.
+  // Contrato v1.2: si RP-TECH falla, conserva los últimos datos y marca sin conexión (nunca datos de ejemplo).
   useEffect(() => {
     if (!isSupabaseConfigured || (tipo !== 'servicios' && tipo !== 'proximos_servicios')) return;
     let cancelled = false;
-    supabaseModuleRepository
-      .getVistaProgramacion(screenCode)
-      .then((res) => {
-        if (!cancelled && res) setRpcProgramacion(res);
+    const fetchProgramacion = () => {
+      supabaseModuleRepository
+        .getVistaProgramacion(screenCode)
+        .then((res) => {
+          if (!cancelled && res) {
+            setRpcProgramacion(res);
+            setRpcProgramacionOffline(false);
+            setRpcProgramacionError(null);
+          }
+        })
+        .catch((err: unknown) => {
+          const msg = err instanceof Error ? err.message : String(err);
+          console.error('[RP-TECH] simon_vista_programacion error:', msg);
+          if (!cancelled) {
+            setRpcProgramacionOffline(true);
+            setRpcProgramacionError(msg);
+          }
+        });
+    };
+    fetchProgramacion();
+    const timer = window.setInterval(fetchProgramacion, 15_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [tipo, screenCode]);
+
+  // Para "Puntualidad de hoy" y "Puntualidad por equipo" consulta RP-TECH RPC `simon_vista_puntualidad_dia`.
+  useEffect(() => {
+    if (!isSupabaseConfigured || (tipo !== 'puntualidad' && tipo !== 'puntualidad_equipos')) return;
+    let cancelled = false;
+    const fetchDia = () => {
+      supabaseModuleRepository
+        .getVistaPuntualidadDia(screenCode)
+        .then((res) => {
+          if (!cancelled && res) setRpcDia(res);
+        })
+        .catch((err: unknown) => {
+          console.error('[RP-TECH] simon_vista_puntualidad_dia error:', err);
+          if (!cancelled) setRpcDia(null);
+        });
+    };
+    fetchDia();
+    const timer = window.setInterval(fetchDia, 15_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [tipo, screenCode]);
+
+  // Para "Puntualidad semanal" consulta RP-TECH RPC `simon_vista_puntualidad_semana` (2 semanas paginadas).
+  useEffect(() => {
+    if (!isSupabaseConfigured || tipo !== 'puntualidad_semana') return;
+    let cancelled = false;
+    const Mondays = pinnedWeek2 && pinnedWeek2 !== pinnedWeek1 ? [pinnedWeek1, pinnedWeek2] : [pinnedWeek1];
+    Promise.all(
+      Mondays.map((lunes) =>
+        supabaseModuleRepository.getVistaPuntualidadSemana(screenCode, lunes).catch(() => null),
+      ),
+    )
+      .then((results) => {
+        if (cancelled) return;
+        const valid = results.filter((item): item is VistaPuntualidadSemanaResponse => Boolean(item));
+        setRpcSemanas(valid.length > 0 ? valid : null);
       })
       .catch(() => {
-        // Si la funciÃ³n RPC simon_vista_programacion aÃºn no existe, usa la tabla services de Supabase.
-        if (!cancelled) setRpcProgramacion(null);
+        if (!cancelled) setRpcSemanas(null);
       });
     return () => {
       cancelled = true;
     };
-  }, [tipo, screenCode]);
+  }, [tipo, screenCode, pinnedWeek1, pinnedWeek2]);
 
-  const programacionData = useMemo(() => {
+  // Para "Puntualidad mensual" consulta RP-TECH RPC `simon_vista_puntualidad_mes`.
+  useEffect(() => {
+    if (!isSupabaseConfigured || tipo !== 'puntualidad_mes') return;
+    let cancelled = false;
+    supabaseModuleRepository
+      .getVistaPuntualidadMes(undefined, pinnedMonth?.anio, pinnedMonth?.mes)
+      .then((res) => {
+        if (!cancelled && res) setRpcMes(res);
+      })
+      .catch(() => {
+        if (!cancelled) setRpcMes(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tipo, pinnedMonth?.anio, pinnedMonth?.mes]);
+
+  const programacionData = useMemo<VistaProgramacionResponse>(() => {
     if (rpcProgramacion) return rpcProgramacion;
-    if (isSupabaseConfigured && data?.services) {
-      return mapLegacyServicesToProgramacion(data.services, limaTodayKey());
+    if (isSupabaseConfigured) {
+      return {
+        fecha: limaTodayKey(),
+        fuente: 'rptech',
+        indicadores: {
+          servicios_hoy: 0,
+          urgentes: 0,
+          atendiendo: 0,
+          sin_tecnico: 0,
+          por_llamar: 0,
+          por_cotizar: 0,
+        },
+        servicios: [],
+      };
     }
-    return computeVistaProgramacion(dataset);
+    return data?.services
+      ? mapLegacyServicesToProgramacion(data.services, limaTodayKey())
+      : computeVistaProgramacion(dataset);
   }, [rpcProgramacion, data?.services, dataset]);
 
-  const programacionEsEjemplo = !rpcProgramacion && !(isSupabaseConfigured && data?.services);
-  const diaData = useMemo(() => computeVistaPuntualidadDia(dataset), [dataset]);
-  // Una sola semana: la que el admin tiene abierta en la grilla semanal (o la actual).
+  const programacionEsEjemplo = !isSupabaseConfigured && !rpcProgramacion && !data?.services;
+  const diaData = useMemo(
+    () => rpcDia ?? computeVistaPuntualidadDia(dataset),
+    [rpcDia, dataset],
+  );
   const semanaPages = useMemo(() => {
-    const monday =
-      dataset.configuracion.semanas_puntualidad_tv?.primera || mondayOfWeek(limaTodayKey());
-    return [computeVistaPuntualidadSemana(dataset, monday)];
-  }, [dataset]);
+    if (rpcSemanas && rpcSemanas.length > 0) return rpcSemanas;
+    const pages = [computeVistaPuntualidadSemana(dataset, pinnedWeek1)];
+    if (pinnedWeek2 && pinnedWeek2 !== pinnedWeek1) {
+      pages.push(computeVistaPuntualidadSemana(dataset, pinnedWeek2));
+    }
+    return pages;
+  }, [rpcSemanas, dataset, pinnedWeek1, pinnedWeek2]);
   const mesData = useMemo(() => {
-    const pinned = dataset.configuracion.mes_puntualidad_tv;
-    return computeVistaPuntualidadMes(dataset, pinned?.anio, pinned?.mes);
-  }, [dataset]);
+    if (rpcMes) return rpcMes;
+    return computeVistaPuntualidadMes(dataset, pinnedMonth?.anio, pinnedMonth?.mes);
+  }, [rpcMes, dataset, pinnedMonth?.anio, pinnedMonth?.mes]);
   const rankingData = useMemo(
     () => computeRankingMes(dataset, isSupabaseConfigured ? data?.services?.items : undefined),
     [dataset, data?.services?.items],
@@ -198,7 +317,14 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
 
   switch (tipo) {
     case 'servicios':
-      return <ServicesSlideV2 data={programacionData} esEjemplo={programacionEsEjemplo} />;
+      return (
+        <ServicesSlideV2
+          data={programacionData}
+          esEjemplo={programacionEsEjemplo}
+          sinConexion={rpcProgramacionOffline}
+          sinConexionDetalle={rpcProgramacionError}
+        />
+      );
     case 'proximos_servicios':
       return <UpcomingServicesSlideV2 data={programacionData} />;
     case 'puntualidad':
@@ -220,6 +346,13 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
     case 'actividades':
       return <ActivitiesSlide data={data.activities} />;
     default:
-      return <ServicesSlideV2 data={programacionData} esEjemplo={programacionEsEjemplo} />;
+      return (
+        <ServicesSlideV2
+          data={programacionData}
+          esEjemplo={programacionEsEjemplo}
+          sinConexion={rpcProgramacionOffline}
+          sinConexionDetalle={rpcProgramacionError}
+        />
+      );
   }
 };

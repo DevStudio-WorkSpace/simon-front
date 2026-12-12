@@ -13,6 +13,11 @@ import { todayKey } from '../../../lib/serviceDays';
 import { formatTimeInput24h } from '../../../infrastructure/mocks/sprint2/attendanceEngine';
 import { SimonDatePicker } from '../admin/sprint2/SimonDatePicker';
 import { useSimonModuleStore } from '../../../application/store/simonModuleStore';
+import { isSupabaseConfigured } from '../../../infrastructure/supabase/client';
+import {
+  fetchRptechCatalogs,
+  searchRptechClients,
+} from '../../../infrastructure/supabase/rptechScreenApi';
 
 function splitClientAndCity(raw: string): { client: string; city: string } {
   const trimmed = raw.trim();
@@ -21,12 +26,6 @@ function splitClientAndCity(raw: string): { client: string; city: string } {
     return { client: match[1].trim(), city: match[2].trim() };
   }
   return { client: trimmed, city: '' };
-}
-
-function joinClientAndCity(client: string, city: string): string {
-  const c = client.trim();
-  const ct = city.trim();
-  return ct ? `${c} (${ct})` : c;
 }
 
 const priorityOptions: Record<ServicePriority, string> = {
@@ -58,7 +57,7 @@ function withCurrent(options: string[], current: string): string[] {
 }
 
 type FieldKey =
-  'clientName' | 'clientCity' | 'machineModel' | 'time' | 'technicianName' | 'serviceDescription';
+  'clientName' | 'machineModel' | 'time' | 'technicianName' | 'serviceDescription';
 
 interface ServiceEditorProps {
   service: ServiceItem;
@@ -101,7 +100,6 @@ export function ServiceEditor({
     time: service.time ?? '',
     technicianName: initialTech,
     clientName: parsedClient.client,
-    clientCity: parsedClient.city,
     serviceDescription: initialServiceDesc,
     machineModel: initialEquipment,
     state: service.state,
@@ -113,6 +111,49 @@ export function ServiceEditor({
           ? ''
           : service.serviceDate,
   });
+
+  const [serviceOptions, setServiceOptions] = useState<string[]>(SERVICIO_OPTIONS);
+  const [equipmentOptions, setEquipmentOptions] = useState<string[]>(EQUIPO_OPTIONS);
+  const [clientSuggestions, setClientSuggestions] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    fetchRptechCatalogs()
+      .then((catalogs) => {
+        if (cancelled) return;
+        if (catalogs.tiposServicio.length > 0) {
+          setServiceOptions(catalogs.tiposServicio.map((t) => t.nombre));
+        }
+        if (catalogs.lineasMaquina.length > 0) {
+          setEquipmentOptions(catalogs.lineasMaquina.map((l) => l.nombre));
+        }
+      })
+      .catch(() => {
+        // Mantiene opciones por defecto si falla la carga de catálogos.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      searchRptechClients(draft.clientName)
+        .then((rows) => {
+          if (!cancelled) setClientSuggestions(rows.map((r) => r.nombre));
+        })
+        .catch(() => {
+          if (!cancelled) setClientSuggestions([]);
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [draft.clientName]);
 
   const inputs = useRef<Partial<Record<FieldKey, HTMLInputElement | HTMLSelectElement>>>({});
 
@@ -167,12 +208,10 @@ export function ServiceEditor({
   async function save() {
     if (saving) return;
     const client = draft.clientName.trim();
-    const city = draft.clientCity.trim();
     const equipment = draft.machineModel.trim();
     const servicio = draft.serviceDescription.trim();
 
     if (!client) return reject('clientName', 'El campo Cliente es obligatorio.');
-    if (!city) return reject('clientCity', 'El campo Ciudad es obligatorio.');
     if (!servicio) return reject('serviceDescription', 'El campo Servicio es obligatorio.');
     if (!equipment) return reject('machineModel', 'El campo Equipo es obligatorio.');
 
@@ -197,7 +236,7 @@ export function ServiceEditor({
         priority: draft.priority,
         time: normalizedTime,
         technicianName: tech || 'Sin asignar',
-        clientName: joinClientAndCity(client, city),
+        clientName: client,
         modality: draft.modality,
         serviceDate: draft.serviceDate,
         serviceDescription: servicio,
@@ -248,7 +287,7 @@ export function ServiceEditor({
             </h2>
             {creating && (
               <p className="text-xs font-semibold text-blue-800">
-                Campos obligatorios: Cliente, Ciudad, Servicio y Equipo (*)
+                Campos obligatorios: Cliente, Servicio y Equipo (*)
               </p>
             )}
           </div>
@@ -290,7 +329,7 @@ export function ServiceEditor({
               className="grid grid-cols-1 gap-3 sm:grid-cols-2"
             >
               {/* Cliente * */}
-              <label className="block min-w-0 text-xs font-bold text-slate-700">
+              <label className="block min-w-0 text-xs font-bold text-slate-700 sm:col-span-2">
                 Cliente <span className="text-[#E6007E]">*</span>
                 <input
                   ref={(el) => {
@@ -298,8 +337,9 @@ export function ServiceEditor({
                   }}
                   type="text"
                   name="clientName"
+                  list="rptech-service-clients"
                   placeholder="Ej. Dávila"
-                  maxLength={45}
+                  maxLength={120}
                   value={draft.clientName}
                   onChange={(e) => {
                     setDraft((c) => ({ ...c, clientName: e.target.value }));
@@ -307,26 +347,11 @@ export function ServiceEditor({
                   }}
                   className={`mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold ${focusStyle}`}
                 />
-              </label>
-
-              {/* Ciudad * */}
-              <label className="block min-w-0 text-xs font-bold text-slate-700">
-                Ciudad <span className="text-[#E6007E]">*</span>
-                <input
-                  ref={(el) => {
-                    if (el) inputs.current.clientCity = el;
-                  }}
-                  type="text"
-                  name="clientCity"
-                  placeholder="Ej. Lima, Ica, Huancayo"
-                  maxLength={35}
-                  value={draft.clientCity}
-                  onChange={(e) => {
-                    setDraft((c) => ({ ...c, clientCity: e.target.value }));
-                    if (error?.field === 'clientCity') setError(null);
-                  }}
-                  className={`mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold ${focusStyle}`}
-                />
+                <datalist id="rptech-service-clients">
+                  {clientSuggestions.map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
               </label>
 
               {/* Servicio * (obligatorio) */}
@@ -345,7 +370,7 @@ export function ServiceEditor({
                   className={`mt-1 block w-full cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium ${focusStyle}`}
                 >
                   <option value="">Seleccionar servicio</option>
-                  {withCurrent(SERVICIO_OPTIONS, draft.serviceDescription).map((opt) => (
+                  {withCurrent(serviceOptions, draft.serviceDescription).map((opt) => (
                     <option key={opt} value={opt}>
                       {opt}
                     </option>
@@ -369,7 +394,7 @@ export function ServiceEditor({
                   className={`mt-1 block w-full cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold ${focusStyle}`}
                 >
                   <option value="">Seleccionar equipo</option>
-                  {withCurrent(EQUIPO_OPTIONS, draft.machineModel).map((opt) => (
+                  {withCurrent(equipmentOptions, draft.machineModel).map((opt) => (
                     <option key={opt} value={opt}>
                       {opt}
                     </option>
@@ -481,15 +506,30 @@ export function ServiceEditor({
                 </select>
               </label>
 
-              {/* Fecha (Calendario >= hoy + opción Por agendar) */}
+              {/* Fecha (Calendario >= hoy + checkbox Sin fecha / Por agendar) */}
               <div className="block min-w-0 text-xs font-bold text-slate-700">
-                <span className="mb-1 block">
-                  Fecha <span className="font-normal text-slate-400">(opcional = Por agendar)</span>
-                </span>
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <span>Fecha</span>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+                    <input
+                      type="checkbox"
+                      checked={!draft.serviceDate}
+                      onChange={(e) =>
+                        setDraft((c) => ({
+                          ...c,
+                          serviceDate: e.target.checked ? '' : today,
+                        }))
+                      }
+                      className="h-3.5 w-3.5 accent-[#E6007E]"
+                    />
+                    <span>Sin fecha (Por agendar)</span>
+                  </label>
+                </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <SimonDatePicker
                     value={draft.serviceDate}
                     minDate={today}
+                    disabled={!draft.serviceDate}
                     allowEmpty={true}
                     emptyLabel="Por agendar (sin fecha)"
                     onChange={(nextISO) => setDraft((c) => ({ ...c, serviceDate: nextISO }))}

@@ -2,7 +2,6 @@
 
 import React, { Fragment, useCallback, useEffect, useState } from 'react';
 import { useScreenPlayerStore } from '../../../application/store/screenPlayerStore';
-import { splitClientCity } from '../../../infrastructure/mocks/sprint2/attendanceEngine';
 import {
   AlertTriangle,
   ChevronLeft,
@@ -37,7 +36,7 @@ const stateBadgeClasses: Record<string, string> = {
   success: 'bg-emerald-50 text-emerald-700 border-emerald-200',
 };
 
-const ADMIN_PAGE_SIZE = 12;
+const ADMIN_PAGE_SIZE = 15;
 
 function parseOrderNumber(order: string): number {
   const m = order.match(/(\d+)/);
@@ -107,11 +106,6 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
   );
   const setServicesFilter = useScreenPlayerStore((s) => s.setServicesFilter);
   const filterFecha = servicesFiltro?.fecha ?? 'hoy';
-  const filterCiudad = servicesFiltro?.ciudad ?? '';
-  const [filterBy, setFilterBy] = useState<'fecha' | 'ciudad'>(filterCiudad ? 'ciudad' : 'fecha');
-  const cityOptions = Array.from(
-    new Set(items.map((item) => splitClientCity(item.clientName).city).filter(Boolean)),
-  ).sort((a, b) => a.localeCompare(b, 'es'));
   // Orden numérico por N° (#0001, #0002, #0003...)
   const sorted = [...items].sort(
     (a, b) => parseOrderNumber(a.orderNumber) - parseOrderNumber(b.orderNumber),
@@ -258,54 +252,21 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
             <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-slate-500">Filtrar por fecha:</span>
               <select
-                aria-label="Filtrar por"
-                value={filterBy}
-                onChange={(e) => {
-                  const next = e.target.value as typeof filterBy;
-                  setFilterBy(next);
-                  // Por fecha: sin ciudad. Por ciudad: esa ciudad en todas las fechas.
-                  setServicesFilter(
-                    next === 'fecha'
-                      ? { fecha: 'hoy', ciudad: '' }
-                      : { fecha: 'todas', ciudad: '' },
-                  );
-                }}
+                aria-label="Fecha"
+                value={filterFecha}
+                onChange={(e) =>
+                  setServicesFilter({ fecha: e.target.value as typeof filterFecha, ciudad: '' })
+                }
                 className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
               >
-                <option value="fecha">Filtrar por: Fecha</option>
-                <option value="ciudad">Filtrar por: Ciudad</option>
+                <option value="hoy">Hoy</option>
+                <option value="manana">Mañana</option>
+                <option value="semana">Esta semana</option>
+                <option value="por_agendar">Por agendar</option>
+                <option value="todas">Todas</option>
               </select>
-              {filterBy === 'fecha' ? (
-                <select
-                  aria-label="Fecha"
-                  value={filterFecha}
-                  onChange={(e) =>
-                    setServicesFilter({ fecha: e.target.value as typeof filterFecha, ciudad: '' })
-                  }
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
-                >
-                  <option value="hoy">Hoy</option>
-                  <option value="manana">Mañana</option>
-                  <option value="semana">Esta semana</option>
-                  <option value="por_agendar">Por agendar</option>
-                  <option value="todas">Todas</option>
-                </select>
-              ) : (
-                <select
-                  aria-label="Ciudad"
-                  value={filterCiudad}
-                  onChange={(e) => setServicesFilter({ fecha: 'todas', ciudad: e.target.value })}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
-                >
-                  <option value="">Todas</option>
-                  {cityOptions.map((city) => (
-                    <option key={city} value={city}>
-                      {city}
-                    </option>
-                  ))}
-                </select>
-              )}
             </div>
             <button
               type="button"
@@ -442,7 +403,7 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
           </div>
         )}
 
-        {/* Paginación de 12 en 12 en /admin */}
+        {/* Paginación de 15 en 15 en /admin */}
         {!loading && sorted.length > ADMIN_PAGE_SIZE && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 text-xs">
             <span className="font-semibold text-slate-500 tabular-nums">

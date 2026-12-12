@@ -25,8 +25,24 @@ import {
   parseTimeToSeconds,
   runImportacionMarcaciones,
 } from '../../infrastructure/mocks/sprint2/attendanceEngine';
-import { buildInitialSprint2Dataset } from '../../infrastructure/mocks/sprint2/fixtures';
-import { loadSimonDataset, saveSimonDataset } from '../../infrastructure/supabase/simonApi';
+import {
+  buildInitialSprint2Dataset,
+  DEFAULT_SIMON_CONFIG,
+} from '../../infrastructure/mocks/sprint2/fixtures';
+import {
+  deleteDayNovedadesRow,
+  deleteNovedadRow,
+  deletePersonaRow,
+  deleteServicioManualRow,
+  insertNovedadRow,
+  loadSimonDataset,
+  replaceManualPunchRow,
+  saveConfiguracionRow,
+  saveSimonDataset,
+  upsertNotaDiaRow,
+  upsertPersonaRow,
+  upsertServicioManualRow,
+} from '../../infrastructure/supabase/simonApi';
 import { isSupabaseConfigured } from '../../infrastructure/supabase/client';
 
 export const SIMON_S2_STORAGE_KEY = 'simon-s2-dataset-v1';
@@ -177,11 +193,21 @@ function removeDayFromPersonNovedades(
   return next;
 }
 
-const initialDataset = buildInitialSprint2Dataset();
+const emptyDataset: SimonModuleDataset = {
+  configuracion: { ...DEFAULT_SIMON_CONFIG },
+  personas: [],
+  marcaciones: [],
+  novedades: [],
+  servicios: [],
+  importaciones: [],
+  motivos_sin_registro: {},
+};
+
+const initialDataset = isSupabaseConfigured ? emptyDataset : buildInitialSprint2Dataset();
 
 export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
   // Los guardados van en cola: cada uno espera al anterior, para que dos cambios seguidos
-  // no lleguen en desorden. Siempre se sube el snapshot más reciente.
+  // no lleguen en desorden.
   let remoteSaveChain: Promise<void> = Promise.resolve();
   let latestQueued: SimonModuleDataset | null = null;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -197,7 +223,6 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
       try {
         await saveSimonDataset(target);
         if (latestQueued === target) {
-          // Solo se borra el pendiente si nada más se cambió mientras se guardaba.
           latestQueued = null;
           writePending(null);
           set({ syncStatus: 'ok', syncError: null });
@@ -214,10 +239,36 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
     });
   };
 
-  const commit = (next: SimonModuleDataset) => {
-    persistDataset(next);
+  /** Ejecuta una mutación fila por fila en RP-TECH y opcionalmente recarga IDs reales. */
+  const runRowMutation = (action: () => Promise<void>, refreshAfter = false) => {
+    if (!isSupabaseConfigured) return;
+    set({ syncStatus: 'saving', syncError: null });
+    remoteSaveChain = remoteSaveChain.then(async () => {
+      try {
+        await action();
+        set({ syncStatus: 'ok', syncError: null });
+        if (refreshAfter) {
+          const remote = await loadSimonDataset();
+          if (remote) {
+            set({ dataset: remote, lastUpdatedAt: new Date().toISOString() });
+          }
+        }
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.error('[rptech] error guardando fila:', message);
+        set({ syncStatus: 'error', syncError: message });
+      }
+    });
+  };
+
+  const commitLocal = (next: SimonModuleDataset) => {
+    if (!isSupabaseConfigured) persistDataset(next);
     set({ dataset: next, lastUpdatedAt: new Date().toISOString() });
-    // Supabase es la fuente compartida entre admin y TV; la copia local solo sirve de respaldo.
+  };
+
+  const commit = (next: SimonModuleDataset) => {
+    commitLocal(next);
+    if (!isSupabaseConfigured) return;
     queueRemoteSave(next);
   };
 
@@ -230,7 +281,21 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
 
     hydrate: () => {
       if (typeof window === 'undefined') return;
-      // Un cambio no confirmado manda sobre Supabase: se reintenta su guardado y no se pierde.
+      if (isSupabaseConfigured) {
+        set({ hydrated: true });
+        loadSimonDataset()
+          .then((remote) => {
+            if (!remote) return;
+            set({ dataset: remote, lastUpdatedAt: new Date().toISOString(), syncError: null });
+          })
+          .catch((err: unknown) => {
+            const msg = err instanceof Error ? err.message : String(err);
+            console.warn('[rptech] no se pudo leer tablas del módulo:', msg);
+            set({ syncError: msg });
+          });
+        return;
+      }
+
       const pending = readPending();
       if (pending) {
         set({ dataset: pending, hydrated: true, lastUpdatedAt: new Date().toISOString() });
@@ -245,28 +310,15 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
         persistDataset(fresh);
         set({ dataset: fresh, hydrated: true, lastUpdatedAt: new Date().toISOString() });
       }
-
-      // Si Supabase ya tiene el módulo cargado, esa versión manda sobre la copia local.
-      loadSimonDataset()
-        .then((remote) => {
-          if (!remote) return;
-          if (readPending()) return; // llegó un cambio mientras cargaba
-          persistDataset(remote);
-          set({ dataset: remote, lastUpdatedAt: new Date().toISOString() });
-        })
-        .catch((err: unknown) => {
-          console.warn('[simon] no se pudo leer Supabase, se usa la copia local', err);
-        });
     },
 
     refreshFromRemote: () => {
-      if (typeof window === 'undefined' || readPending()) return;
+      if (typeof window === 'undefined' || !isSupabaseConfigured) return;
       loadSimonDataset()
         .then((remote) => {
-          if (!remote || readPending()) return;
+          if (!remote) return;
           if (JSON.stringify(remote) === JSON.stringify(get().dataset)) return;
-          persistDataset(remote);
-          set({ dataset: remote, lastUpdatedAt: new Date().toISOString() });
+          set({ dataset: remote, lastUpdatedAt: new Date().toISOString(), syncError: null });
         })
         .catch(() => {
           // Sin conexión se sigue mostrando lo último que llegó; se reintenta en el próximo ciclo.
@@ -297,7 +349,7 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
           ([key]) => !key.startsWith(`${id}|`),
         ),
       );
-      commit({
+      commitLocal({
         ...dataset,
         personas: dataset.personas.filter((p) => p.id !== id),
         marcaciones: dataset.marcaciones.filter((m) => m.persona_id !== id),
@@ -309,6 +361,7 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
         })),
         motivos_sin_registro: motivos,
       });
+      runRowMutation(() => deletePersonaRow(id));
     },
 
     upsertPersona: (persona: SimonPersona) => {
@@ -317,44 +370,71 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
       const personas = exists
         ? dataset.personas.map((p) => (p.id === persona.id ? persona : p))
         : [...dataset.personas, persona];
-      commit({ ...dataset, personas });
+      commitLocal({ ...dataset, personas });
+      runRowMutation(async () => {
+        await upsertPersonaRow(persona, dataset.configuracion.hora_entrada);
+      }, !exists);
     },
 
     confirmPersona: (id: string) => {
       const { dataset } = get();
+      const target = dataset.personas.find((p) => p.id === id);
+      const updated = target ? { ...target, estado: 'activa' as const } : null;
       const personas = dataset.personas.map((p) =>
         p.id === id ? { ...p, estado: 'activa' as const } : p,
       );
-      commit({ ...dataset, personas });
+      commitLocal({ ...dataset, personas });
+      if (updated) {
+        runRowMutation(async () => {
+          await upsertPersonaRow(updated, dataset.configuracion.hora_entrada);
+        });
+      }
     },
 
     discardPersona: (id: string) => {
       const { dataset } = get();
+      const target = dataset.personas.find((p) => p.id === id);
+      const updated = target ? { ...target, estado: 'inactiva' as const } : null;
       const personas = dataset.personas.map((p) =>
         p.id === id ? { ...p, estado: 'inactiva' as const } : p,
       );
-      commit({ ...dataset, personas });
+      commitLocal({ ...dataset, personas });
+      if (updated) {
+        runRowMutation(async () => {
+          await upsertPersonaRow(updated, dataset.configuracion.hora_entrada);
+        });
+      }
     },
 
     setManualPunch: (personaId: string, fecha: string, horaHHMM: string | null) => {
       const { dataset } = get();
+      // Nunca borra marcaciones de huellero/sinot localmente ni en RP-TECH.
       const filtered = dataset.marcaciones.filter(
-        (m) => !(m.persona_id === personaId && m.fecha === fecha),
+        (m) => !(m.persona_id === personaId && m.fecha === fecha && m.origen === 'manual'),
       );
       const nextNovedades = removeDayFromPersonNovedades(dataset.novedades, personaId, fecha);
       if (!horaHHMM || !horaHHMM.trim()) {
-        commit({ ...dataset, marcaciones: filtered, novedades: nextNovedades });
+        commitLocal({ ...dataset, marcaciones: filtered, novedades: nextNovedades });
+        runRowMutation(async () => {
+          await replaceManualPunchRow(personaId, fecha, null);
+          await deleteDayNovedadesRow(personaId, fecha);
+        });
         return;
       }
+      const normHora = normalizeHHMMSS(horaHHMM.trim());
       const nextPunch = {
         id: `mar-man-${personaId}-${fecha}-${Date.now()}`,
         persona_id: personaId,
         fecha,
-        hora: normalizeHHMMSS(horaHHMM.trim()),
+        hora: normHora,
         origen: 'manual' as const,
         importacion_id: null,
       };
-      commit({ ...dataset, marcaciones: [...filtered, nextPunch], novedades: nextNovedades });
+      commitLocal({ ...dataset, marcaciones: [...filtered, nextPunch], novedades: nextNovedades });
+      runRowMutation(async () => {
+        await replaceManualPunchRow(personaId, fecha, normHora);
+        await deleteDayNovedadesRow(personaId, fecha);
+      }, true);
     },
 
     cycleQuickAttendanceCheck: (personaId: string, fecha: string) => {
@@ -367,20 +447,18 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
       const entrada = persona.hora_entrada || dataset.configuracion.hora_entrada;
       const tolerancia = persona.tolerancia_hasta || dataset.configuracion.tolerancia_hasta;
 
-      // Eliminamos marcaciones y novedades personales previas de ese día para que el admin pueda editar cualquier celda
-      const withoutDay = dataset.marcaciones.filter(
-        (m) => !(m.persona_id === personaId && m.fecha === fecha),
+      const withoutManualDay = dataset.marcaciones.filter(
+        (m) => !(m.persona_id === personaId && m.fecha === fecha && m.origen === 'manual'),
       );
       const nextNovedades = removeDayFromPersonNovedades(dataset.novedades, personaId, fecha);
 
       if (estado === 'a_tiempo') {
-        // 2do clic: Amarillo (tardanza: 1 min después de tolerancia, ej. 08:51 -> +6 min)
         const tardyHora = addOneMinuteHHMMSS(tolerancia);
-        commit({
+        commitLocal({
           ...dataset,
           novedades: nextNovedades,
           marcaciones: [
-            ...withoutDay,
+            ...withoutManualDay,
             {
               id: `mar-chk-${personaId}-${fecha}-${Date.now()}`,
               persona_id: personaId,
@@ -391,25 +469,36 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
             },
           ],
         });
+        runRowMutation(async () => {
+          await replaceManualPunchRow(personaId, fecha, tardyHora);
+          await deleteDayNovedadesRow(personaId, fecha);
+        });
       } else if (estado === 'tardanza') {
-        // 3er clic: Blanco (sin registro)
-        commit({ ...dataset, novedades: nextNovedades, marcaciones: withoutDay });
+        commitLocal({ ...dataset, novedades: nextNovedades, marcaciones: withoutManualDay });
+        runRowMutation(async () => {
+          await replaceManualPunchRow(personaId, fecha, null);
+          await deleteDayNovedadesRow(personaId, fecha);
+        });
       } else {
-        // 1er clic: Verde (a tiempo)
-        commit({
+        const normEntrada = normalizeHHMMSS(entrada);
+        commitLocal({
           ...dataset,
           novedades: nextNovedades,
           marcaciones: [
-            ...withoutDay,
+            ...withoutManualDay,
             {
               id: `mar-chk-${personaId}-${fecha}-${Date.now()}`,
               persona_id: personaId,
               fecha,
-              hora: normalizeHHMMSS(entrada),
+              hora: normEntrada,
               origen: 'manual',
               importacion_id: null,
             },
           ],
+        });
+        runRowMutation(async () => {
+          await replaceManualPunchRow(personaId, fecha, normEntrada);
+          await deleteDayNovedadesRow(personaId, fecha);
         });
       }
     },
@@ -420,8 +509,8 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
       if (!persona) return null;
 
       const entrada = persona.hora_entrada || dataset.configuracion.hora_entrada;
-      const withoutDay = dataset.marcaciones.filter(
-        (m) => !(m.persona_id === personaId && m.fecha === fecha),
+      const withoutManualDay = dataset.marcaciones.filter(
+        (m) => !(m.persona_id === personaId && m.fecha === fecha && m.origen === 'manual'),
       );
       const nextNovedades = removeDayFromPersonNovedades(dataset.novedades, personaId, fecha);
       const nextMotivos = { ...(dataset.motivos_sin_registro ?? {}) };
@@ -430,12 +519,12 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
       if (status === 'a_tiempo') {
         delete nextMotivos[key];
         const hora = normalizeHHMMSS(entrada);
-        commit({
+        commitLocal({
           ...dataset,
           novedades: nextNovedades,
           motivos_sin_registro: nextMotivos,
           marcaciones: [
-            ...withoutDay,
+            ...withoutManualDay,
             {
               id: `mar-sel-${personaId}-${fecha}-${Date.now()}`,
               persona_id: personaId,
@@ -446,18 +535,23 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
             },
           ],
         });
+        runRowMutation(async () => {
+          await replaceManualPunchRow(personaId, fecha, hora);
+          await deleteDayNovedadesRow(personaId, fecha);
+          await upsertNotaDiaRow(personaId, fecha, '');
+        });
         return hora.slice(0, 5);
       }
 
       if (status === 'tardanza') {
         delete nextMotivos[key];
         const nowTime = limaNowHHMMSS();
-        commit({
+        commitLocal({
           ...dataset,
           novedades: nextNovedades,
           motivos_sin_registro: nextMotivos,
           marcaciones: [
-            ...withoutDay,
+            ...withoutManualDay,
             {
               id: `mar-sel-${personaId}-${fecha}-${Date.now()}`,
               persona_id: personaId,
@@ -468,37 +562,52 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
             },
           ],
         });
+        runRowMutation(async () => {
+          await replaceManualPunchRow(personaId, fecha, nowTime);
+          await deleteDayNovedadesRow(personaId, fecha);
+          await upsertNotaDiaRow(personaId, fecha, '');
+        });
         return nowTime.slice(0, 5);
       }
 
       if (status === 'falta') {
         delete nextMotivos[key];
-        commit({
+        const nuevaFalta: Omit<SimonNovedad, 'id'> = {
+          persona_id: personaId,
+          tipo: 'falta',
+          desde: fecha,
+          hasta: fecha,
+          hora_llegada: null,
+          hora_limite: null,
+        };
+        commitLocal({
           ...dataset,
-          marcaciones: withoutDay,
+          marcaciones: withoutManualDay,
           motivos_sin_registro: nextMotivos,
           novedades: [
-            {
-              id: `nov-falta-${personaId}-${fecha}-${Date.now()}`,
-              persona_id: personaId,
-              tipo: 'falta',
-              desde: fecha,
-              hasta: fecha,
-              hora_llegada: null,
-              hora_limite: null,
-            },
+            { ...nuevaFalta, id: `nov-falta-${personaId}-${fecha}-${Date.now()}` },
             ...nextNovedades,
           ],
         });
+        runRowMutation(async () => {
+          await replaceManualPunchRow(personaId, fecha, null);
+          await deleteDayNovedadesRow(personaId, fecha);
+          await upsertNotaDiaRow(personaId, fecha, '');
+          await insertNovedadRow(nuevaFalta);
+        }, true);
         return null;
       }
 
-      // 'justificado': limpia marcaciones y faltas, deja estado en blanco listo para motivo
-      commit({
+      // 'justificado': limpia marcaciones manuales y faltas, deja estado en blanco listo para motivo
+      commitLocal({
         ...dataset,
-        marcaciones: withoutDay,
+        marcaciones: withoutManualDay,
         novedades: nextNovedades,
         motivos_sin_registro: nextMotivos,
+      });
+      runRowMutation(async () => {
+        await replaceManualPunchRow(personaId, fecha, null);
+        await deleteDayNovedadesRow(personaId, fecha);
       });
       return null;
     },
@@ -514,7 +623,11 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
       } else {
         delete nextMotivos[key];
       }
-      commit({ ...dataset, novedades: nextNovedades, motivos_sin_registro: nextMotivos });
+      commitLocal({ ...dataset, novedades: nextNovedades, motivos_sin_registro: nextMotivos });
+      runRowMutation(async () => {
+        await deleteDayNovedadesRow(personaId, fecha);
+        await upsertNotaDiaRow(personaId, fecha, cleaned);
+      });
     },
 
     addNovedad: (novedad: Omit<SimonNovedad, 'id'>) => {
@@ -523,12 +636,16 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
         ...novedad,
         id: `nov-${Date.now()}`,
       };
-      commit({ ...dataset, novedades: [next, ...dataset.novedades] });
+      commitLocal({ ...dataset, novedades: [next, ...dataset.novedades] });
+      runRowMutation(async () => {
+        await insertNovedadRow(novedad);
+      }, true);
     },
 
     deleteNovedad: (id: string) => {
       const { dataset } = get();
-      commit({ ...dataset, novedades: dataset.novedades.filter((n) => n.id !== id) });
+      commitLocal({ ...dataset, novedades: dataset.novedades.filter((n) => n.id !== id) });
+      runRowMutation(() => deleteNovedadRow(id));
     },
 
     importMarcaciones: (archivo: string, filas: ImportacionFilaInput[]) => {
@@ -544,20 +661,26 @@ export const useSimonModuleStore = create<SimonModuleState>((set, get) => {
       const servicios = exists
         ? dataset.servicios.map((s) => (s.id === servicio.id ? servicio : s))
         : [...dataset.servicios, servicio];
-      commit({ ...dataset, servicios });
+      commitLocal({ ...dataset, servicios });
+      runRowMutation(async () => {
+        await upsertServicioManualRow(servicio);
+      }, !exists);
     },
 
     deleteServicio: (id: string) => {
       const { dataset } = get();
-      commit({ ...dataset, servicios: dataset.servicios.filter((s) => s.id !== id) });
+      commitLocal({ ...dataset, servicios: dataset.servicios.filter((s) => s.id !== id) });
+      runRowMutation(() => deleteServicioManualRow(id));
     },
 
     updateConfiguracion: (partial: Partial<SimonConfiguracion>) => {
       const { dataset } = get();
-      commit({
+      const nextCfg = { ...dataset.configuracion, ...partial };
+      commitLocal({
         ...dataset,
-        configuracion: { ...dataset.configuracion, ...partial },
+        configuracion: nextCfg,
       });
+      runRowMutation(() => saveConfiguracionRow(nextCfg));
     },
   };
 });

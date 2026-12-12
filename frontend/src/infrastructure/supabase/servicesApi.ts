@@ -5,16 +5,14 @@ import type {
   ServiceState,
   ServicesData,
 } from '../../domain/models';
+import type { SimonAtencionModalidad, SimonServicioManual } from '../../domain/models/sprint2';
 import { mockServices, mockServicesMetrics } from '../mocks/services.mock';
 import { getSupabase, isSupabaseConfigured } from './client';
+import { deleteServicioManualRow, upsertServicioManualRow } from './simonApi';
 import { dayGroupOf, todayKey } from '../../lib/serviceDays';
 
-const TABLE = 'services';
-const BOARD_TABLE = 'service_board';
 const LOCAL_SERVICES_KEY = 'simon-local-services';
 const LOCAL_FOLLOWUP_KEY = 'simon-local-services-followup';
-// Sentinel ISO date used only if Supabase's `services.service_date` column still has a NOT NULL constraint.
-const UNSCHEDULED_DATE_SENTINEL = '9999-12-31';
 
 let memoryServices: ServiceItem[] | null = null;
 let memoryFollowup: number | null = null;
@@ -70,124 +68,162 @@ function writeLocalFollowup(count: number): void {
   }
 }
 
-interface ServiceRow {
-  id: string;
-  order_number: string;
-  priority: ServicePriority;
-  time: string;
-  technician_name: string;
-  client_name: string;
-  modality: ServiceModality;
-  service_description: string;
-  machine_model: string;
-  state: ServiceState;
-  wait_reason: string | null;
-  service_date: string | null;
-  closed: boolean;
-  cancelled: boolean;
+type Row = Record<string, unknown>;
+
+function firstRel<T extends Row>(val: unknown): T | null {
+  if (!val) return null;
+  if (Array.isArray(val)) return (val[0] as T | undefined) ?? null;
+  return val as T;
 }
 
-function toModel(row: ServiceRow): ServiceItem {
-  return {
-    id: row.id,
-    orderNumber: row.order_number,
-    priority: row.priority,
-    time: row.time,
-    technicianName: row.technician_name,
-    clientName: row.client_name,
-    modality: row.modality,
-    serviceDescription: row.service_description,
-    machineModel: row.machine_model,
-    state: row.state,
-    waitReason: row.wait_reason ?? undefined,
-    serviceDate:
-      !row.service_date || row.service_date === UNSCHEDULED_DATE_SENTINEL ? '' : row.service_date,
-    closed: row.closed,
-    cancelled: row.cancelled,
-  };
+function modalityFromRptech(
+  mod: { nombre?: string | null; remota?: boolean | null } | null,
+): ServiceModality {
+  if (!mod) return 'visita';
+  if (mod.remota) return 'remoto';
+  const norm = (mod.nombre ?? '').toLowerCase();
+  if (norm.includes('remot')) return 'remoto';
+  if (norm.includes('taller') || norm.includes('local') || norm.includes('oficina')) return 'taller';
+  return 'visita';
 }
 
-function toRow(item: ServiceItem): ServiceRow {
-  return {
-    id: item.id,
-    order_number: item.orderNumber,
-    priority: item.priority,
-    time: item.time,
-    technician_name: item.technicianName,
-    client_name: item.clientName,
-    modality: item.modality,
-    service_description: item.serviceDescription,
-    machine_model: item.machineModel,
-    state: item.state,
-    wait_reason: item.waitReason ?? null,
-    service_date: item.serviceDate === undefined ? todayKey() : item.serviceDate || null,
-    closed: item.closed,
-    cancelled: item.cancelled,
-  };
+function stateFromRptech(estado: string, hasTech: boolean): ServiceState {
+  if (estado === 'en_espera') return 'espera_repuesto';
+  if (estado === 'atendiendo') return 'atendiendo';
+  if (estado === 'terminado') return 'terminado';
+  if (!hasTech) return 'sin_tecnico';
+  return 'programado';
 }
 
-/** Todos los servicios de la base (incluye cerrados/anulados, para el admin). */
+function stateToRptech(state: ServiceState): SimonServicioManual['estado'] {
+  if (state === 'atendiendo') return 'atendiendo';
+  if (state === 'espera_repuesto') return 'en_espera';
+  if (state === 'terminado') return 'terminado';
+  return 'programado';
+}
+
+function modalityToRptech(modality: ServiceModality): SimonAtencionModalidad {
+  if (modality === 'remoto') return 'remoto';
+  if (modality === 'taller') return 'local';
+  return 'visita';
+}
+
+/** Lista los servicios manuales desde `simon_servicios_manuales` de RP-TECH. */
 export async function listServices(): Promise<ServiceItem[]> {
   if (!isSupabaseConfigured) {
     return readLocalServices().sort((a, b) => a.orderNumber.localeCompare(b.orderNumber));
   }
-  const { data, error } = await getSupabase().from(TABLE).select('*').order('order_number');
-  if (error) throw new Error(error.message);
-  return (data as ServiceRow[]).map(toModel);
+
+  const db = getSupabase();
+  const [srvRes, peopleRes] = await Promise.all([
+    db
+      .from('simon_servicios_manuales')
+      .select(
+        'id, fecha, hora, cliente_id, cliente_texto, tipo_servicio_id, linea_id, modalidad_id, tecnico_id, prioridad, estado, motivo_espera_id, posventa_pendiente, creado_en, clientes(razon_social), tipos_servicio(nombre), lineas_maquina(nombre), modalidades(nombre, remota), motivos_espera(nombre)',
+      )
+      .order('creado_en', { ascending: true }),
+    db.from('asistencia_personas').select('id, nombre_mostrar, nombre_corto'),
+  ]);
+
+  if (srvRes.error) throw new Error(srvRes.error.message);
+
+  const techById = new Map<string, string>();
+  for (const p of (peopleRes.data ?? []) as Array<{
+    id: string;
+    nombre_mostrar: string;
+    nombre_corto: string | null;
+  }>) {
+    techById.set(p.id, p.nombre_mostrar || p.nombre_corto || '');
+  }
+
+  return ((srvRes.data ?? []) as Row[]).map((r, idx) => {
+    const cli = firstRel<{ razon_social?: string }>(r.clientes);
+    const tipo = firstRel<{ nombre?: string }>(r.tipos_servicio);
+    const linea = firstRel<{ nombre?: string }>(r.lineas_maquina);
+    const mod = firstRel<{ nombre?: string; remota?: boolean }>(r.modalidades);
+    const motivo = firstRel<{ nombre?: string }>(r.motivos_espera);
+    const techId = r.tecnico_id as string | null;
+    const techName = techId ? (techById.get(techId) ?? '') : '';
+
+    return {
+      id: String(r.id),
+      orderNumber: `#${String(idx + 1).padStart(4, '0')}`,
+      priority: (r.prioridad === 'urgente' ? 'urgente' : 'programado') as ServicePriority,
+      time: r.hora ? String(r.hora).slice(0, 5) : '',
+      technicianName: techName || 'Sin asignar',
+      clientName: String(cli?.razon_social ?? r.cliente_texto ?? ''),
+      modality: modalityFromRptech(mod),
+      serviceDescription: String(tipo?.nombre ?? ''),
+      machineModel: String(linea?.nombre ?? ''),
+      state: stateFromRptech(String(r.estado ?? 'programado'), Boolean(techName)),
+      waitReason: motivo?.nombre ?? undefined,
+      serviceDate: String(r.fecha ?? todayKey()),
+      closed: false,
+      cancelled: false,
+    };
+  });
 }
 
 export async function getPendingFollowup(): Promise<number> {
   if (!isSupabaseConfigured) return readLocalFollowup();
-  const { data, error } = await getSupabase()
-    .from(BOARD_TABLE)
-    .select('pending_followup_count')
-    .eq('id', 1)
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  return data?.pending_followup_count ?? 0;
+  return 0;
 }
 
 export async function savePendingFollowup(count: number): Promise<void> {
   if (!isSupabaseConfigured) {
     writeLocalFollowup(count);
-    return;
   }
-  const { error } = await getSupabase()
-    .from(BOARD_TABLE)
-    .upsert({ id: 1, pending_followup_count: count });
-  if (error) throw new Error(error.message);
 }
 
 export async function saveService(item: ServiceItem): Promise<void> {
   if (!isSupabaseConfigured) {
     const current = readLocalServices();
-    const normalized: ServiceItem = {
-      ...item,
-      serviceDate: item.serviceDate === undefined ? todayKey() : item.serviceDate,
-    };
-    const exists = current.some((entry) => entry.id === normalized.id);
+    const exists = current.some((entry) => entry.id === item.id);
     const next = exists
-      ? current.map((entry) => (entry.id === normalized.id ? normalized : entry))
-      : [...current, normalized];
+      ? current.map((entry) => (entry.id === item.id ? item : entry))
+      : [...current, item];
     writeLocalServices(next);
     return;
   }
-  const row = toRow(item);
-  const { error } = await getSupabase().from(TABLE).upsert(row);
-  if (error) {
-    // If `service_date` is still NOT NULL in Postgres, persist unscheduled services using the sentinel date.
-    const isNullDateConstraint =
-      row.service_date === null &&
-      (error.code === '23502' || error.message.toLowerCase().includes('service_date'));
-    if (isNullDateConstraint) {
-      const retry = await getSupabase()
-        .from(TABLE)
-        .upsert({ ...row, service_date: UNSCHEDULED_DATE_SENTINEL });
-      if (!retry.error) return;
-      throw new Error(retry.error.message);
-    }
-    throw new Error(error.message);
+
+  const db = getSupabase();
+  let tecnicoId: string | null = null;
+  const cleanTech = item.technicianName.trim();
+  if (cleanTech && cleanTech.toLowerCase() !== 'sin asignar' && cleanTech.toLowerCase() !== 'no asignado') {
+    const { data: people } = await db
+      .from('asistencia_personas')
+      .select('id, nombre_mostrar, nombre_corto');
+    const norm = cleanTech.toLowerCase();
+    const match = (
+      (people ?? []) as Array<{ id: string; nombre_mostrar: string; nombre_corto: string | null }>
+    ).find(
+      (p) =>
+        p.nombre_mostrar.trim().toLowerCase() === norm ||
+        (p.nombre_corto ?? '').trim().toLowerCase() === norm,
+    );
+    tecnicoId = match?.id ?? null;
   }
+
+  const manual: SimonServicioManual = {
+    id: item.id,
+    origen: 'manual',
+    numero_orden: item.orderNumber || null,
+    fecha: item.serviceDate?.trim() || todayKey(),
+    hora: item.time?.trim() || null,
+    cliente_id: null,
+    cliente_texto: item.clientName.trim(),
+    atencion: modalityToRptech(item.modality),
+    tipo_servicio: item.serviceDescription.trim(),
+    maquina: item.machineModel.trim() || null,
+    tecnico_id: tecnicoId,
+    acompanante_id: null,
+    prioridad: item.priority === 'urgente' ? 'urgente' : 'normal',
+    estado: stateToRptech(item.state),
+    motivo_espera: item.waitReason ?? null,
+    posventa_pendiente: item.state === 'terminado',
+  };
+
+  await upsertServicioManualRow(manual);
 }
 
 export async function deleteService(id: string): Promise<void> {
@@ -195,24 +231,28 @@ export async function deleteService(id: string): Promise<void> {
     writeLocalServices(readLocalServices().filter((entry) => entry.id !== id));
     return;
   }
-  const { error } = await getSupabase().from(TABLE).delete().eq('id', id);
-  if (error) throw new Error(error.message);
+  await deleteServicioManualRow(id);
 }
 
-/** Arma el contrato ServicesData que consume la vista 1; las métricas salen de los servicios vigentes. */
 export async function fetchServicesData(): Promise<ServicesData> {
-  const [all, pendingFollowupCount] = await Promise.all([listServices(), getPendingFollowup()]);
-  const today = all.filter(
-    (item) => !item.closed && !item.cancelled && dayGroupOf(item.serviceDate, todayKey()) === 'hoy',
-  );
+  const [items, pendingFollowupCount] = await Promise.all([listServices(), getPendingFollowup()]);
+  const today = todayKey();
+  const visible = items.filter((item) => !item.closed && !item.cancelled);
+  const todayItems = visible.filter((item) => dayGroupOf(item.serviceDate, today) === 'hoy');
+
   return {
     metrics: {
-      totalToday: today.length,
-      urgentCount: today.filter((item) => item.priority === 'urgente').length,
-      inProgressCount: today.filter((item) => item.state === 'atendiendo').length,
-      unassignedCount: today.filter((item) => item.state === 'sin_tecnico').length,
+      totalToday: todayItems.length,
+      urgentCount: todayItems.filter((item) => item.priority === 'urgente').length,
+      inProgressCount: todayItems.filter((item) => item.state === 'atendiendo').length,
+      unassignedCount: todayItems.filter(
+        (item) =>
+          item.state === 'sin_tecnico' ||
+          !item.technicianName ||
+          item.technicianName.trim().toLowerCase() === 'sin asignar',
+      ).length,
       pendingFollowupCount,
     },
-    items: all,
+    items: visible,
   };
 }

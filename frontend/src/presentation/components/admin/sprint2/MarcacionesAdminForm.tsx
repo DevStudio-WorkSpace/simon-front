@@ -16,7 +16,6 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useSimonModuleStore } from '../../../../application/store/simonModuleStore';
-import { useScreenPlayerStore } from '../../../../application/store/screenPlayerStore';
 import {
   addDaysISO,
   computePersonDayAttendance,
@@ -225,8 +224,6 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
     setSinRegistroMotivo,
     updateConfiguracion,
   } = useSimonModuleStore();
-  const screenTheme = useScreenPlayerStore((s) => s.theme);
-  const isDark = screenTheme === 'dark';
   const todayISO = limaTodayKey();
   const [todayYear, todayMonth] = todayISO.split('-').map(Number);
 
@@ -254,15 +251,29 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
     pinnedTvMonth.mes === previewMonth;
 
   const currentMondayISO = mondayOfWeek(todayISO);
-  // La semana que se ve en la grilla es la que proyecta la TV: se guarda en la configuración
-  // para que la pantalla (y otros admins) la sigan. Sin semana guardada = semana actual.
-  const selectedMonday = dataset.configuracion.semanas_puntualidad_tv?.primera || currentMondayISO;
-  const isCurrentWeek = selectedMonday === currentMondayISO;
-  const goToWeek = (monday: string) => {
+  const defaultSecondaryMondayISO = addDaysISO(currentMondayISO, -7);
+  const primaryMonday =
+    dataset.configuracion.semanas_puntualidad_tv?.primera || currentMondayISO;
+  const secondaryMonday =
+    dataset.configuracion.semanas_puntualidad_tv?.segunda || defaultSecondaryMondayISO;
+  const isAutoWeeks =
+    primaryMonday === currentMondayISO && secondaryMonday === defaultSecondaryMondayISO;
+
+  // Semana que se edita en la grilla local (arranca en la semana principal).
+  const [selectedMonday, setSelectedMonday] = useState<string>(primaryMonday);
+
+  const setTvWeeks = (nextPrimera: string, nextSegunda: string) => {
+    const isDefault =
+      nextPrimera === currentMondayISO && nextSegunda === defaultSecondaryMondayISO;
     updateConfiguracion({
-      semanas_puntualidad_tv:
-        monday === currentMondayISO ? null : { primera: monday, segunda: null },
+      semanas_puntualidad_tv: isDefault
+        ? null
+        : { primera: nextPrimera, segunda: nextSegunda },
     });
+  };
+
+  const goToWeek = (monday: string) => {
+    setSelectedMonday(monday);
   };
 
   const shiftPreviewMonth = (delta: number) => {
@@ -463,7 +474,6 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
               <span className="text-xs font-bold text-slate-700">Fecha:</span>
               <SimonDatePicker
                 value={selectedDate}
-                isDark={isDark}
                 onChange={(nextISO) => {
                   setSelectedDate(nextISO);
                   setDraftTimes({});
@@ -733,23 +743,69 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
             </div>
           </div>
 
-          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-[11px] font-bold text-slate-700">
-            <Tv className="h-3.5 w-3.5 text-[#E6007E]" />
-            <span>
-              En TV:{' '}
-              <strong className="text-slate-950">
-                {formatWeekRangeLabel(selectedMonday, addDaysISO(selectedMonday, 5))}
-              </strong>
-            </span>
-            {isCurrentWeek ? (
-              <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
-                Automático
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 font-extrabold text-slate-800">
+                <Tv className="h-4 w-4 text-[#E6007E]" />
+                Semanas en TV
               </span>
-            ) : (
-              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                Semana fijada: la TV la mantiene hasta volver a Semana actual
-              </span>
-            )}
+              {isAutoWeeks ? (
+                <span className="rounded-md bg-slate-200/80 px-2 py-0.5 text-[11px] font-bold text-slate-600">
+                  Por defecto (actual + pasada)
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedMonday(currentMondayISO);
+                    setTvWeeks(currentMondayISO, defaultSecondaryMondayISO);
+                    onNotify('Semanas en TV restablecidas a actual y pasada');
+                  }}
+                  className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
+                >
+                  Restablecer automático
+                </button>
+              )}
+            </div>
+
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-bold text-slate-600">Principal:</span>
+                <SimonDatePicker
+                  value={primaryMonday}
+                  onChange={(nextISO) => {
+                    const mon = mondayOfWeek(nextISO);
+                    setSelectedMonday(mon);
+                    setTvWeeks(mon, secondaryMonday);
+                    onNotify(
+                      `Semana principal en TV: ${formatWeekRangeLabel(mon, addDaysISO(mon, 5))}`,
+                    );
+                  }}
+                />
+                <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-extrabold text-emerald-900">
+                  {formatWeekRangeLabel(primaryMonday, addDaysISO(primaryMonday, 5))}
+                </span>
+              </div>
+
+              <span className="hidden text-slate-300 sm:inline">|</span>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-bold text-slate-600">Secundaria:</span>
+                <SimonDatePicker
+                  value={secondaryMonday}
+                  onChange={(nextISO) => {
+                    const mon = mondayOfWeek(nextISO);
+                    setTvWeeks(primaryMonday, mon);
+                    onNotify(
+                      `Semana secundaria en TV: ${formatWeekRangeLabel(mon, addDaysISO(mon, 5))}`,
+                    );
+                  }}
+                />
+                <span className="rounded-md bg-slate-200/80 px-2 py-0.5 text-[11px] font-extrabold text-slate-800">
+                  {formatWeekRangeLabel(secondaryMonday, addDaysISO(secondaryMonday, 5))}
+                </span>
+              </div>
+            </div>
           </div>
 
           <div className="overflow-x-auto">
@@ -854,7 +910,6 @@ export function MarcacionesAdminForm({ onNotify }: { onNotify: (msg: string) => 
               <SimonDatePicker
                 value={`${previewYear}-${String(previewMonth).padStart(2, '0')}-01`}
                 displayMode="month"
-                isDark={isDark}
                 onChange={(nextISO) => {
                   const [y, m] = nextISO.split('-').map(Number);
                   if (y && m) {

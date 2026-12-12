@@ -1,50 +1,22 @@
 import type { AnnouncementData } from '../../domain/models';
 import { getSupabase, isSupabaseConfigured } from './client';
 
-const TABLE = 'announcements';
-const LOCAL_ANNOUNCEMENTS_KEY = 'simon-local-announcements';
+/** Tabla oficial en RP-TECH (docs/guia-front-v1.md). */
+const TABLE = 'simon_anuncios';
+const LOCAL_KEY = 'simon-local-announcements';
 
-let memoryAnnouncements: AnnouncementData[] | null = null;
-
-function readLocalAnnouncements(): AnnouncementData[] {
-  if (typeof window !== 'undefined') {
-    try {
-      const raw = window.localStorage.getItem(LOCAL_ANNOUNCEMENTS_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as unknown;
-        if (Array.isArray(parsed)) return parsed as AnnouncementData[];
-      }
-    } catch {
-      // Fallback a memoria si localStorage no está disponible.
-    }
-  }
-  return memoryAnnouncements ?? [];
-}
-
-function writeLocalAnnouncements(items: AnnouncementData[]): void {
-  memoryAnnouncements = items;
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(LOCAL_ANNOUNCEMENTS_KEY, JSON.stringify(items));
-  } catch {
-    // Sin localStorage sigue funcionando en memoria.
-  }
-}
-
-interface AnnouncementRow {
+interface RptechAnuncioRow {
   id: string;
-  time_tag: string;
-  title: string;
-  description: string;
-  responsible_guides: string[] | null;
-  remaining_seconds: number | null;
-  starts_at: string | null;
-  ends_at: string | null;
-  active: boolean;
-  position: number;
+  etiqueta: string | null;
+  titulo: string;
+  descripcion: string | null;
+  responsables: string[] | null;
+  desde: string | null;
+  hasta: string | null;
+  activo: boolean;
+  orden: number;
 }
 
-/** Datos que el admin envía al guardar. Sin `id` crea un registro nuevo. */
 export interface AnnouncementDraft {
   id?: string;
   timeTag: string;
@@ -52,78 +24,155 @@ export interface AnnouncementDraft {
   description: string;
   responsibleGuides: string[];
   active: boolean;
-  /** Solo se envía al crear; en edición se conserva la posición existente. */
   position?: number;
+  startsAt?: string;
+  endsAt?: string;
 }
 
-function toModel(row: AnnouncementRow): AnnouncementData {
+function readLocal(): AnnouncementData[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(LOCAL_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as AnnouncementData[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocal(items: AnnouncementData[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(LOCAL_KEY, JSON.stringify(items));
+  } catch {
+    // Sin espacio o modo privado
+  }
+}
+
+function fromRow(row: RptechAnuncioRow): AnnouncementData {
   return {
     id: row.id,
-    timeTag: row.time_tag,
-    title: row.title,
-    description: row.description,
-    responsibleGuides: row.responsible_guides ?? [],
-    remainingSeconds: row.remaining_seconds ?? undefined,
-    startsAt: row.starts_at ?? '',
-    endsAt: row.ends_at ?? '',
-    active: row.active,
+    timeTag: row.etiqueta ?? '',
+    title: row.titulo,
+    description: row.descripcion ?? '',
+    responsibleGuides: Array.isArray(row.responsables) ? row.responsables : [],
+    remainingSeconds: 0,
+    startsAt: row.desde ?? '',
+    endsAt: row.hasta ?? '',
+    active: Boolean(row.activo),
   };
 }
 
-function toRow(draft: AnnouncementDraft) {
+function toPayload(draft: AnnouncementDraft) {
   return {
-    ...(draft.id ? { id: draft.id } : {}),
-    time_tag: draft.timeTag,
-    title: draft.title,
-    description: draft.description,
-    responsible_guides: draft.responsibleGuides,
-    active: draft.active,
-    ...(draft.position !== undefined ? { position: draft.position } : {}),
+    etiqueta: draft.timeTag.trim() || null,
+    titulo: draft.title.trim(),
+    descripcion: draft.description.trim() || null,
+    responsables: draft.responsibleGuides,
+    activo: draft.active,
+    ...(draft.startsAt ? { desde: draft.startsAt } : {}),
+    ...(draft.endsAt ? { hasta: draft.endsAt } : {}),
+    ...(draft.position !== undefined ? { orden: draft.position } : {}),
   };
 }
 
-/** Lista todos los anuncios (activos e inactivos), en el orden que definió el admin. */
+/** Filtra los anuncios vigentes según desde/hasta en la hora actual. */
+export function filterActiveAnnouncements(items: AnnouncementData[]): AnnouncementData[] {
+  const now = Date.now();
+  return items.filter((item) => {
+    if (!item.active) return false;
+    if (item.startsAt) {
+      const startMs = Date.parse(item.startsAt);
+      if (!Number.isNaN(startMs) && now < startMs) return false;
+    }
+    if (item.endsAt) {
+      const endMs = Date.parse(item.endsAt);
+      if (!Number.isNaN(endMs) && now > endMs) return false;
+    }
+    return true;
+  });
+}
+
+/** Lista todos los anuncios desde RP-TECH (`simon_anuncios`), ordenados por `orden`. */
 export async function listAnnouncements(): Promise<AnnouncementData[]> {
-  if (!isSupabaseConfigured) return readLocalAnnouncements();
+  if (!isSupabaseConfigured) return readLocal();
+
   const { data, error } = await getSupabase()
     .from(TABLE)
-    .select('*')
-    .order('position', { ascending: true })
-    .order('created_at', { ascending: true });
+    .select('id, etiqueta, titulo, descripcion, responsables, desde, hasta, activo, orden')
+    .order('orden', { ascending: true });
+
   if (error) throw new Error(error.message);
-  return (data as AnnouncementRow[]).map(toModel);
+  return ((data ?? []) as RptechAnuncioRow[]).map(fromRow);
 }
 
-export async function saveAnnouncement(draft: AnnouncementDraft): Promise<void> {
+/** Crea o actualiza un anuncio fila por fila en `simon_anuncios` (la base genera el uuid). */
+export async function saveAnnouncement(draft: AnnouncementDraft): Promise<AnnouncementData> {
   if (!isSupabaseConfigured) {
-    const current = readLocalAnnouncements();
-    const id = draft.id || `local-ann-${Date.now()}`;
-    const nextItem: AnnouncementData = {
-      id,
-      timeTag: draft.timeTag,
-      title: draft.title,
-      description: draft.description,
+    const items = readLocal();
+    const saved: AnnouncementData = {
+      id: draft.id ?? `ann-${Date.now()}`,
+      timeTag: draft.timeTag.trim(),
+      title: draft.title.trim(),
+      description: draft.description.trim(),
       responsibleGuides: draft.responsibleGuides,
-      startsAt: '',
-      endsAt: '',
+      remainingSeconds: 0,
+      startsAt: draft.startsAt ?? '',
+      endsAt: draft.endsAt ?? '',
       active: draft.active,
     };
-    const exists = current.some((item) => item.id === id);
-    const next = exists
-      ? current.map((item) => (item.id === id ? nextItem : item))
-      : [...current, nextItem];
-    writeLocalAnnouncements(next);
+    const next = draft.id
+      ? items.map((item) => (item.id === draft.id ? saved : item))
+      : [...items, saved];
+    writeLocal(next);
+    return saved;
+  }
+
+  const db = getSupabase();
+  if (draft.id) {
+    const { data, error } = await db
+      .from(TABLE)
+      .update(toPayload(draft))
+      .eq('id', draft.id)
+      .select('id, etiqueta, titulo, descripcion, responsables, desde, hasta, activo, orden')
+      .single();
+    if (error) throw new Error(error.message);
+    return fromRow(data as RptechAnuncioRow);
+  }
+
+  const { data, error } = await db
+    .from(TABLE)
+    .insert(toPayload(draft))
+    .select('id, etiqueta, titulo, descripcion, responsables, desde, hasta, activo, orden')
+    .single();
+  if (error) throw new Error(error.message);
+  return fromRow(data as RptechAnuncioRow);
+}
+
+/** Elimina un anuncio por id en `simon_anuncios`. */
+export async function deleteAnnouncement(id: string): Promise<void> {
+  if (!isSupabaseConfigured) {
+    writeLocal(readLocal().filter((item) => item.id !== id));
     return;
   }
-  const { error } = await getSupabase().from(TABLE).upsert(toRow(draft));
+
+  const { error } = await getSupabase().from(TABLE).delete().eq('id', id);
   if (error) throw new Error(error.message);
 }
 
-export async function deleteAnnouncement(id: string): Promise<void> {
-  if (!isSupabaseConfigured) {
-    writeLocalAnnouncements(readLocalAnnouncements().filter((item) => item.id !== id));
-    return;
-  }
-  const { error } = await getSupabase().from(TABLE).delete().eq('id', id);
-  if (error) throw new Error(error.message);
+/** Suscripción Realtime a cambios en `simon_anuncios`. */
+export function subscribeAnnouncements(onChange: () => void): () => void {
+  if (!isSupabaseConfigured) return () => {};
+  const db = getSupabase();
+  const channel = db
+    .channel('simon-anuncios-rt')
+    .on('postgres_changes', { event: '*', schema: 'public', table: TABLE }, () => {
+      onChange();
+    })
+    .subscribe();
+
+  return () => {
+    void db.removeChannel(channel);
+  };
 }

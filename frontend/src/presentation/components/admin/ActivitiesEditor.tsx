@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
@@ -33,6 +33,13 @@ import { useScreenPlayerStore } from '../../../application/store/screenPlayerSto
 import { useAuthStore } from '../../../application/store/authStore';
 import { mockActivities } from '../../../infrastructure/mocks/activities.mock';
 import { readStoredActivities, recalculateActivities } from '../../../lib/activitiesStorage';
+import { isSupabaseConfigured } from '../../../infrastructure/supabase/client';
+import {
+  addActivityLogRemote,
+  deleteActivityRemote,
+  listActivitiesRemote,
+  upsertActivityRemote,
+} from '../../../infrastructure/supabase/rptechScreenApi';
 
 interface ActivitiesEditorProps {
   onNotify: (message: string) => void;
@@ -121,6 +128,24 @@ export function ActivitiesEditor({ onNotify }: ActivitiesEditorProps) {
 
   const authorName = user?.name || 'Coordinación';
 
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    listActivitiesRemote()
+      .then((remote) => {
+        if (!cancelled && remote) {
+          setActivitiesData(remote);
+          updateActivities(remote);
+        }
+      })
+      .catch(() => {
+        // Mantiene estado local si la lectura remota falla.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [updateActivities]);
+
   const commit = (
     nextActivities: InternalActivityItem[],
     logEntry: ActivityLogEntry | null,
@@ -182,6 +207,11 @@ export function ActivitiesEditor({ onNotify }: ActivitiesEditorProps) {
         createdAt: new Date().toISOString(),
       };
       commit(nextList, log, 'Actividad actualizada en la TV y bitácora');
+      if (isSupabaseConfigured) {
+        upsertActivityRemote(updatedItem)
+          .then((realId) => addActivityLogRemote(realId, log))
+          .catch((err: unknown) => console.error('No se pudo actualizar actividad en RP-TECH', err));
+      }
     } else {
       const id = `act-${Date.now()}`;
       const created: InternalActivityItem = {
@@ -206,6 +236,18 @@ export function ActivitiesEditor({ onNotify }: ActivitiesEditorProps) {
         log,
         'Actividad agregada y registrada en bitácora',
       );
+      if (isSupabaseConfigured) {
+        upsertActivityRemote(created)
+          .then(async (realId) => {
+            await addActivityLogRemote(realId, log);
+            const refreshed = await listActivitiesRemote();
+            if (refreshed) {
+              setActivitiesData(refreshed);
+              updateActivities(refreshed);
+            }
+          })
+          .catch((err: unknown) => console.error('No se pudo crear actividad en RP-TECH', err));
+      }
       setPage(0);
     }
 
@@ -228,11 +270,21 @@ export function ActivitiesEditor({ onNotify }: ActivitiesEditorProps) {
       createdAt: new Date().toISOString(),
     };
     commit(nextList, log, `"${item.activityTitle}" marcada como validada`);
+    if (isSupabaseConfigured) {
+      upsertActivityRemote({ ...item, state: 'validada' })
+        .then((realId) => addActivityLogRemote(realId, log))
+        .catch((err: unknown) => console.error('No se pudo validar actividad en RP-TECH', err));
+    }
   };
 
   const handleDelete = (id: string) => {
     const nextList = activitiesData.activities.filter((entry) => entry.id !== id);
     commit(nextList, null, 'Actividad eliminada');
+    if (isSupabaseConfigured) {
+      deleteActivityRemote(id).catch((err: unknown) =>
+        console.error('No se pudo eliminar actividad en RP-TECH', err),
+      );
+    }
     setConfirmDeleteId(null);
   };
 

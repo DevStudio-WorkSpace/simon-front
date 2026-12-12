@@ -5,9 +5,11 @@ import {
   CheckCircle2,
   Edit3,
   Plus,
+  Save,
   Search,
   Trash2,
   UserCheck,
+  Users,
   Wrench,
   X,
   XCircle,
@@ -16,6 +18,7 @@ import type { SimonArea, SimonPersona } from '../../../../domain/models/sprint2'
 import { useSimonModuleStore } from '../../../../application/store/simonModuleStore';
 import { limaTodayKey } from '../../../../infrastructure/mocks/sprint2/attendanceEngine';
 import { SimonDatePicker } from './SimonDatePicker';
+import { AdminFormModal } from '../AdminFormModal';
 
 const AREAS: Array<{ value: SimonArea; label: string }> = [
   { value: 'soporte_tecnico', label: 'Soporte técnico' },
@@ -161,121 +164,137 @@ export function PersonalAdminForm({ onNotify }: { onNotify: (msg: string) => voi
         </button>
       </div>
 
-      {/* Table + Side Panel */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div
-          className={`rounded-xl border border-slate-200 bg-white p-4 ${editing ? 'lg:col-span-7' : 'lg:col-span-12'}`}
-        >
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-extrabold uppercase text-slate-600">
-                  <th className="px-2 py-2">Código</th>
-                  <th className="px-2 py-2">Nombre mostrar</th>
-                  <th className="px-2 py-2">Corto</th>
-                  <th className="px-2 py-2">Área</th>
-                  <th className="px-2 py-2">Estado</th>
-                  <th className="px-2 py-2 text-right">Acción</th>
+      {/* Table (siempre ancho completo) */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-extrabold uppercase text-slate-600">
+                <th className="px-2 py-2">Código</th>
+                <th className="px-2 py-2">Nombre mostrar</th>
+                <th className="px-2 py-2">Corto</th>
+                <th className="px-2 py-2">Área</th>
+                <th className="px-2 py-2">Estado</th>
+                <th className="px-2 py-2 text-right">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredPeople.map((p) => (
+                <tr key={p.id} className="border-t border-slate-100 hover:bg-slate-50/70">
+                  <td className="px-2 py-2 font-mono font-bold text-slate-600">
+                    {p.codigo_huellero ?? '—'}
+                  </td>
+                  <td className="px-2 py-2 font-bold text-slate-900">
+                    <div className="flex items-center gap-1.5">
+                      <span>{p.nombre_mostrar}</span>
+                      {p.equipo_tecnico && <Wrench className="h-3.5 w-3.5 text-emerald-600" />}
+                    </div>
+                  </td>
+                  <td className="px-2 py-2 text-slate-700">{p.nombre_corto}</td>
+                  <td className="px-2 py-2 capitalize text-slate-600">
+                    {p.area.replace('_', ' ')}
+                  </td>
+                  <td className="px-2 py-2">
+                    <span
+                      className={`rounded px-2 py-0.5 text-[11px] font-bold ${
+                        p.estado === 'activa'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {p.estado}
+                    </span>
+                  </td>
+                  <td className="px-2 py-2 text-right">
+                    <button
+                      type="button"
+                      onClick={() => setEditing(p)}
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 font-bold text-slate-700 hover:bg-slate-100"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" /> Editar
+                    </button>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {filteredPeople.map((p) => (
-                  <tr key={p.id} className="border-t border-slate-100 hover:bg-slate-50/70">
-                    <td className="px-2 py-2 font-mono font-bold text-slate-600">
-                      {p.codigo_huellero ?? '—'}
-                    </td>
-                    <td className="px-2 py-2 font-bold text-slate-900">
-                      <div className="flex items-center gap-1.5">
-                        <span>{p.nombre_mostrar}</span>
-                        {p.equipo_tecnico && <Wrench className="h-3.5 w-3.5 text-emerald-600" />}
-                      </div>
-                    </td>
-                    <td className="px-2 py-2 text-slate-700">{p.nombre_corto}</td>
-                    <td className="px-2 py-2 capitalize text-slate-600">
-                      {p.area.replace('_', ' ')}
-                    </td>
-                    <td className="px-2 py-2">
-                      <span
-                        className={`rounded px-2 py-0.5 text-[11px] font-bold ${
-                          p.estado === 'activa'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-slate-200 text-slate-600'
-                        }`}
-                      >
-                        {p.estado}
-                      </span>
-                    </td>
-                    <td className="px-2 py-2 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setEditing(p)}
-                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 font-bold text-slate-700 hover:bg-slate-100"
-                      >
-                        <Edit3 className="h-3.5 w-3.5" /> Editar
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         </div>
+      </div>
 
+      {/* Modal para crear / editar persona */}
+      <AdminFormModal open={Boolean(editing)} onClose={() => setEditing(null)}>
         {editing && (
-          <form
-            onSubmit={handleSave}
-            className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 lg:col-span-5"
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <h3 className="text-sm font-extrabold text-slate-900">Ficha de Personal</h3>
+          <form onSubmit={handleSave} className="divide-y divide-slate-100">
+            <div className="flex items-center justify-between gap-3 px-6 py-4">
+              <div className="flex items-center gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#E6007E]/10 text-[#E6007E]">
+                  <Users className="h-5 w-5" />
+                </span>
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900">
+                    {dataset.personas.some((p) => p.id === editing.id)
+                      ? 'Editar personal'
+                      : 'Nueva persona'}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Completa la ficha del colaborador para asistencia y servicios.
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => setEditing(null)}
-                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                aria-label="Cerrar"
+                className="rounded-xl p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="col-span-2">
-                <label className="mb-1 block font-bold text-slate-600">Nombre a mostrar</label>
+            <div className="grid grid-cols-1 gap-4 px-6 py-5 text-xs sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block font-bold text-slate-700">
+                  Nombre a mostrar <span className="text-[#E6007E]">*</span>
+                </label>
                 <input
                   type="text"
                   required
+                  placeholder="Ej. Carlos Hidalgo"
                   value={editing.nombre_mostrar}
                   onChange={(e) => setEditing({ ...editing, nombre_mostrar: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-semibold"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 outline-none transition focus:border-[#E6007E] focus:ring-2 focus:ring-[#E6007E]/20"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block font-bold text-slate-600">Nombre corto</label>
+                <label className="mb-1.5 block font-bold text-slate-700">Nombre corto</label>
                 <input
                   type="text"
+                  placeholder="Ej. Carlos"
                   value={editing.nombre_corto}
                   onChange={(e) => setEditing({ ...editing, nombre_corto: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-semibold"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 outline-none transition focus:border-[#E6007E] focus:ring-2 focus:ring-[#E6007E]/20"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block font-bold text-slate-600">Código huellero</label>
+                <label className="mb-1.5 block font-bold text-slate-700">Código huellero</label>
                 <input
                   type="text"
-                  maxLength={8}
+                  maxLength={20}
+                  placeholder="Ej. 101"
                   value={editing.codigo_huellero ?? ''}
                   onChange={(e) => setEditing({ ...editing, codigo_huellero: e.target.value })}
-                  className="w-24 rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono font-bold"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm font-bold text-slate-900 outline-none transition focus:border-[#E6007E] focus:ring-2 focus:ring-[#E6007E]/20"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block font-bold text-slate-600">Área</label>
+                <label className="mb-1.5 block font-bold text-slate-700">Área</label>
                 <select
                   value={editing.area}
                   onChange={(e) => setEditing({ ...editing, area: e.target.value as SimonArea })}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none transition focus:border-[#E6007E] focus:ring-2 focus:ring-[#E6007E]/20"
                 >
                   {AREAS.map((a) => (
                     <option key={a.value} value={a.value}>
@@ -286,7 +305,7 @@ export function PersonalAdminForm({ onNotify }: { onNotify: (msg: string) => voi
               </div>
 
               <div>
-                <label className="mb-1 block font-bold text-slate-600">Estado</label>
+                <label className="mb-1.5 block font-bold text-slate-700">Estado</label>
                 <select
                   value={editing.estado}
                   onChange={(e) =>
@@ -295,7 +314,7 @@ export function PersonalAdminForm({ onNotify }: { onNotify: (msg: string) => voi
                       estado: e.target.value as SimonPersona['estado'],
                     })
                   }
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none transition focus:border-[#E6007E] focus:ring-2 focus:ring-[#E6007E]/20"
                 >
                   <option value="activa">Activa</option>
                   <option value="por_revisar">Por revisar</option>
@@ -303,7 +322,7 @@ export function PersonalAdminForm({ onNotify }: { onNotify: (msg: string) => voi
                 </select>
               </div>
 
-              <div className="col-span-2 flex items-center gap-2 pt-1">
+              <div className="sm:col-span-2 flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
                 <input
                   id="equipo-tecnico-chk"
                   type="checkbox"
@@ -311,13 +330,13 @@ export function PersonalAdminForm({ onNotify }: { onNotify: (msg: string) => voi
                   onChange={(e) => setEditing({ ...editing, equipo_tecnico: e.target.checked })}
                   className="h-4 w-4 accent-[#E6007E]"
                 />
-                <label htmlFor="equipo-tecnico-chk" className="font-bold text-slate-800">
+                <label htmlFor="equipo-tecnico-chk" className="font-bold text-slate-800 cursor-pointer">
                   Pertenece al equipo técnico (muestra ícono de llave)
                 </label>
               </div>
 
               <div>
-                <label className="mb-1 block font-bold text-slate-600">
+                <label className="mb-1.5 block font-bold text-slate-700">
                   Entrada propia (opcional)
                 </label>
                 <input
@@ -326,13 +345,13 @@ export function PersonalAdminForm({ onNotify }: { onNotify: (msg: string) => voi
                   maxLength={5}
                   value={editing.hora_entrada ?? ''}
                   onChange={(e) => setEditing({ ...editing, hora_entrada: e.target.value || null })}
-                  className="w-20 rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono font-bold"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm font-bold text-slate-900 outline-none transition focus:border-[#E6007E] focus:ring-2 focus:ring-[#E6007E]/20"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block font-bold text-slate-600">
-                  Tolerancia propia (opc.)
+                <label className="mb-1.5 block font-bold text-slate-700">
+                  Tolerancia propia (opcional)
                 </label>
                 <input
                   type="text"
@@ -342,12 +361,12 @@ export function PersonalAdminForm({ onNotify }: { onNotify: (msg: string) => voi
                   onChange={(e) =>
                     setEditing({ ...editing, tolerancia_hasta: e.target.value || null })
                   }
-                  className="w-20 rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono font-bold"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm font-bold text-slate-900 outline-none transition focus:border-[#E6007E] focus:ring-2 focus:ring-[#E6007E]/20"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block font-bold text-slate-600">Fecha ingreso</label>
+                <label className="mb-1.5 block font-bold text-slate-700">Fecha ingreso</label>
                 <SimonDatePicker
                   value={editing.desde}
                   onChange={(nextISO) => setEditing({ ...editing, desde: nextISO })}
@@ -355,7 +374,7 @@ export function PersonalAdminForm({ onNotify }: { onNotify: (msg: string) => voi
               </div>
 
               <div>
-                <label className="mb-1 block font-bold text-slate-600">Fecha cese (opc.)</label>
+                <label className="mb-1.5 block font-bold text-slate-700">Fecha cese (opcional)</label>
                 <SimonDatePicker
                   value={editing.hasta ?? ''}
                   allowEmpty
@@ -365,7 +384,7 @@ export function PersonalAdminForm({ onNotify }: { onNotify: (msg: string) => voi
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2 pt-2">
+            <div className="flex items-center justify-between gap-3 bg-slate-50/80 px-6 py-4 rounded-b-2xl">
               {dataset.personas.some((p) => p.id === editing.id) ? (
                 <button
                   type="button"
@@ -381,32 +400,32 @@ export function PersonalAdminForm({ onNotify }: { onNotify: (msg: string) => voi
                       onNotify(`Personal borrado: ${persona.nombre_mostrar}`);
                     }
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-bold text-red-700 transition-colors hover:bg-red-50"
                 >
-                  <Trash2 className="h-3.5 w-3.5" /> Borrar
+                  <Trash2 className="h-3.5 w-3.5" /> Eliminar
                 </button>
               ) : (
                 <span />
               )}
-              <div className="flex gap-2">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setEditing(null)}
-                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700"
+                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#E6007E] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#C9006E]"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#E6007E] px-5 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#C9006E]"
                 >
-                  Guardar ficha
+                  <Save className="h-3.5 w-3.5" /> Guardar ficha
                 </button>
               </div>
             </div>
           </form>
         )}
-      </div>
+      </AdminFormModal>
     </div>
   );
 }

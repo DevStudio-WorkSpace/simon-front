@@ -1,10 +1,17 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Globe, RotateCcw, Save, Sliders } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Globe, Monitor, RotateCcw, Save, Sliders } from 'lucide-react';
 import type { SimonFuenteServicios } from '../../../../domain/models/sprint2';
 import { useSimonModuleStore } from '../../../../application/store/simonModuleStore';
 import { DEFAULT_PREVIEW_URL } from '../../../../infrastructure/mocks/sprint2/fixtures';
+import { isSupabaseConfigured } from '../../../../infrastructure/supabase/client';
+import {
+  getLinkedScreenUser,
+  linkScreenUser,
+  listScreenUsers,
+  type ScreenRoleUserOption,
+} from '../../../../infrastructure/supabase/rptechScreenApi';
 
 const WEEKDAYS = [
   { num: 1, label: 'Lun' },
@@ -21,6 +28,45 @@ export function ConfiguracionAdminForm({ onNotify }: { onNotify: (msg: string) =
     ...dataset.configuracion,
     url_vista_previa: dataset.configuracion.url_vista_previa ?? DEFAULT_PREVIEW_URL,
   });
+  const [screenUsers, setScreenUsers] = useState<ScreenRoleUserOption[]>([]);
+  const [selectedScreenUser, setSelectedScreenUser] = useState<string>('');
+  const [savingScreenUser, setSavingScreenUser] = useState(false);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    Promise.all([
+      listScreenUsers().catch(() => [] as ScreenRoleUserOption[]),
+      getLinkedScreenUser('TV-SALA-01').catch(() => null),
+    ]).then(([users, linkedId]) => {
+      if (cancelled) return;
+      setScreenUsers(users);
+      setSelectedScreenUser(linkedId ?? '');
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleLinkScreenUser = async () => {
+    if (!selectedScreenUser || savingScreenUser) return;
+    setSavingScreenUser(true);
+    try {
+      const updated = await linkScreenUser('TV-SALA-01', selectedScreenUser);
+      if (!updated) {
+        onNotify(
+          'No tienes permisos de gerencia para cambiar el usuario vinculado a TV-SALA-01.',
+        );
+        return;
+      }
+      onNotify('Usuario de pantalla vinculado a TV-SALA-01.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'No se pudo vincular el usuario.';
+      onNotify(`Error al vincular usuario de TV: ${msg}`);
+    } finally {
+      setSavingScreenUser(false);
+    }
+  };
 
   const handleApplyPreviewUrl = () => {
     const cleaned = (form.url_vista_previa ?? '').trim() || DEFAULT_PREVIEW_URL;
@@ -56,24 +102,25 @@ export function ConfiguracionAdminForm({ onNotify }: { onNotify: (msg: string) =
           </h2>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            // El dataset vive compartido en Supabase: reiniciar lo reemplaza para la TV y para todos los admins.
-            if (
-              !window.confirm(
-                '¿Restaurar los datos de ejemplo? Reemplaza el personal, marcaciones, novedades y servicios que están guardados en Supabase para todos. No se puede deshacer.',
-              )
-            ) {
-              return;
-            }
-            resetDataset();
-            onNotify('Datos de ejemplo restaurados al estado inicial');
-          }}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
-        >
-          <RotateCcw className="h-3.5 w-3.5" /> Restaurar datos de ejemplo
-        </button>
+        {!isSupabaseConfigured && (
+          <button
+            type="button"
+            onClick={() => {
+              if (
+                !window.confirm(
+                  '¿Restaurar los datos de ejemplo? Reemplaza el personal, marcaciones, novedades y servicios locales. No se puede deshacer.',
+                )
+              ) {
+                return;
+              }
+              resetDataset();
+              onNotify('Datos de ejemplo restaurados al estado inicial');
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+          >
+            <RotateCcw className="h-3.5 w-3.5" /> Restaurar datos de ejemplo
+          </button>
+        )}
       </div>
 
       {/* Horarios y límites */}
@@ -173,6 +220,50 @@ export function ConfiguracionAdminForm({ onNotify }: { onNotify: (msg: string) =
           })}
         </div>
       </div>
+
+      {/* Usuario de la TV (RP-TECH: simon_pantallas.usuario_id) */}
+      {isSupabaseConfigured && (
+        <div className="max-w-2xl rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-2">
+          <label
+            htmlFor="tv-user-select"
+            className="flex items-center gap-1.5 font-bold text-slate-700"
+          >
+            <Monitor className="h-3.5 w-3.5 text-[#E6007E]" />
+            <span>Usuario de la TV (TV-SALA-01)</span>
+          </label>
+          <p className="text-[11px] text-slate-500">
+            Selecciona qué cuenta con rol <span className="font-mono font-semibold">pantalla</span>{' '}
+            de RP-TECH está autorizada para mostrar la TV. Solo gerencia puede aplicar este cambio.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              id="tv-user-select"
+              value={selectedScreenUser}
+              onChange={(e) => setSelectedScreenUser(e.target.value)}
+              className="min-w-[240px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-900"
+            >
+              <option value="">
+                {screenUsers.length > 0
+                  ? 'Seleccionar usuario con rol pantalla...'
+                  : 'Sin usuarios con rol pantalla disponibles'}
+              </option>
+              {screenUsers.map((u) => (
+                <option key={u.perfilId} value={u.perfilId}>
+                  {u.nombreCompleto}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={handleLinkScreenUser}
+              disabled={!selectedScreenUser || savingScreenUser}
+              className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-slate-700 disabled:opacity-50"
+            >
+              {savingScreenUser ? 'Vinculando...' : 'Vincular usuario'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Enlace de vista previa (iframe de Vistas de prueba) */}
       <div className="max-w-2xl text-xs">

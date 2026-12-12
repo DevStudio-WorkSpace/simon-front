@@ -86,9 +86,18 @@ let lastPublishedAt = 0;
 const REMOTE_GUARD_MS = 4000;
 // Nada se publica hasta cargar el estado remoto, para no pisar la configuración guardada.
 let controlLoaded = false;
+// Último snapshot recibido de RP-TECH: si el servidor no cambió, el sondeo NO debe pisar
+// la navegación local (flechas ←/→ o rotación automática de la TV).
+let lastAppliedRemote: ScreenControlState | null = null;
+
+function isAdminPublisher(): boolean {
+  if (!isSupabaseConfigured) return true;
+  if (typeof window === 'undefined') return false;
+  return window.location.pathname.startsWith('/admin');
+}
 
 function publishControl(state: ScreenPlayerState) {
-  if (!controlLoaded || applyingRemote) return;
+  if (!controlLoaded || applyingRemote || !isAdminPublisher()) return;
   lastPublishedAt = Date.now();
   const payload: ScreenControlState = {
     isPaused: state.isPaused,
@@ -103,10 +112,8 @@ function publishControl(state: ScreenPlayerState) {
   );
 }
 
-// El tema viaja por una fila oculta de music_control para que la TV lo reciba
-// con su sondeo de control aunque screen_control no tenga la columna theme.
 function publishTheme(state: ScreenPlayerState) {
-  if (!isSupabaseConfigured || !controlLoaded || applyingRemote) return;
+  if (!isSupabaseConfigured || !controlLoaded || applyingRemote || !isAdminPublisher()) return;
   lastPublishedAt = Date.now();
   saveScreenTheme(state.screenCode, state.theme).catch((err: unknown) =>
     console.error('No se pudo publicar el tema de pantalla', err),
@@ -190,7 +197,11 @@ interface ScreenPlayerState {
 }
 
 export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
-  const initialViews = DEFAULT_VIEWS_CONFIG;
+  const initialViews = isSupabaseConfigured
+    ? DEFAULT_VIEWS_CONFIG.map((view) =>
+        view.tipo === 'ranking' ? { ...view, active: false } : view,
+      )
+    : DEFAULT_VIEWS_CONFIG;
   const initialActive = getActiveViews(initialViews);
 
   function updatePlayback(patch: Partial<ScreenPlayerState>, restart = false) {
@@ -280,18 +291,40 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
 
   // Aplica el estado de control remoto sin volver a publicarlo.
   function applyRemoteControl(remote: ScreenControlState) {
+    const prevRemote = lastAppliedRemote;
+    const remoteUnchanged =
+      prevRemote !== null &&
+      prevRemote.isPaused === remote.isPaused &&
+      prevRemote.currentViewId === remote.currentViewId &&
+      prevRemote.theme === remote.theme &&
+      JSON.stringify(prevRemote.viewsConfig) === JSON.stringify(remote.viewsConfig);
+    if (remoteUnchanged) return;
+
+    lastAppliedRemote = remote;
+
     const state = get();
-    const viewsConfig = mergeMissingDefaultViews(remote.viewsConfig);
+    // En RP-TECH la tabla `simon_pantalla_vistas` es la fuente de verdad de las vistas que rotan.
+    const viewsConfig =
+      isSupabaseConfigured && remote.viewsConfig.length > 0
+        ? [...remote.viewsConfig].sort((a, b) => a.order - b.order)
+        : mergeMissingDefaultViews(remote.viewsConfig);
     const active = getActiveViews(viewsConfig);
-    const index = Math.max(
-      0,
-      active.findIndex((view) => view.id === remote.currentViewId),
-    );
+
+    // Solo saltar a `remote.currentViewId` si es la carga inicial o si el admin cambió la vista en el servidor.
+    const serverChangedView =
+      remote.currentViewId !== null &&
+      (prevRemote === null || prevRemote.currentViewId !== remote.currentViewId);
+    const targetIndex = serverChangedView
+      ? Math.max(
+          0,
+          active.findIndex((view) => view.id === remote.currentViewId),
+        )
+      : Math.min(state.currentViewIndex, Math.max(0, active.length - 1));
+
     const theme = remote.theme ?? state.theme;
-    const mergedNewViews = viewsConfig !== remote.viewsConfig;
     const unchanged =
       remote.isPaused === state.isPaused &&
-      index === state.currentViewIndex &&
+      targetIndex === state.currentViewIndex &&
       theme === state.theme &&
       JSON.stringify(viewsConfig) === JSON.stringify(state.viewsConfig);
     if (unchanged) return;
@@ -304,27 +337,14 @@ export const useScreenPlayerStore = create<ScreenPlayerState>((set, get) => {
           viewsConfig,
           totalSlides: active.length || 1,
           isPaused: remote.isPaused,
-          currentViewIndex: index,
-          currentSlide: index + 1,
+          currentViewIndex: targetIndex,
+          currentSlide: targetIndex + 1,
           theme,
         },
-        index !== state.currentViewIndex,
+        targetIndex !== state.currentViewIndex,
       );
     } finally {
       applyingRemote = false;
-    }
-    // Si agregamos vistas nuevas por defecto, persistimos la config fusionada.
-    if (mergedNewViews && isSupabaseConfigured) {
-      lastPublishedAt = Date.now();
-      const current = get();
-      saveScreenControl(current.screenCode, {
-        isPaused: current.isPaused,
-        currentViewId: selectCurrentView(current).id,
-        viewsConfig: current.viewsConfig,
-        theme: current.theme,
-      }).catch((err: unknown) =>
-        console.error('No se pudo publicar la configuración fusionada de pantalla', err),
-      );
     }
   }
 

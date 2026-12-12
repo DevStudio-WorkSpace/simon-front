@@ -1,8 +1,7 @@
 import { getSupabase } from './client';
+import { getScreenLiveState } from './rptechScreenApi';
 
-const TABLE = 'music_control';
-
-/** Estado de la música de fondo, administrado solo desde /admin. */
+/** Estado de la música de fondo, administrado desde /admin vía `simon_ajustar_pantalla`. */
 export interface MusicState {
   /** ID de la playlist de YouTube (vacío = sin música). */
   playlistId: string;
@@ -11,51 +10,37 @@ export interface MusicState {
   skipRequestedAt: string | null;
 }
 
-interface MusicRow {
-  playlist_id: string;
-  is_playing: boolean;
-  skip_requested_at: string | null;
-}
-
-export async function getMusicState(screenCode: string): Promise<MusicState | null> {
-  const { data, error } = await getSupabase()
-    .from(TABLE)
-    .select('playlist_id, is_playing, skip_requested_at')
-    .eq('screen_code', screenCode)
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!data) return null;
-  const row = data as MusicRow;
+export async function getMusicState(_screenCode: string): Promise<MusicState | null> {
+  const live = await getScreenLiveState();
+  if (!live) return null;
   return {
-    playlistId: row.playlist_id,
-    isPlaying: row.is_playing,
-    skipRequestedAt: row.skip_requested_at,
+    playlistId: live.musica_lista ?? '',
+    isPlaying: Boolean(live.musica_sonando),
+    skipRequestedAt: live.musica_saltar_en ?? null,
   };
 }
 
 export async function saveMusicPlaylist(screenCode: string, playlistId: string): Promise<void> {
-  const { error } = await getSupabase().from(TABLE).upsert({
-    screen_code: screenCode,
-    playlist_id: playlistId,
-    updated_at: new Date().toISOString(),
+  const { error } = await getSupabase().rpc('simon_ajustar_pantalla', {
+    p_pantalla: screenCode,
+    p_ajustes: { musica_lista: playlistId || null },
   });
   if (error) throw new Error(error.message);
 }
 
 export async function saveMusicPlaying(screenCode: string, isPlaying: boolean): Promise<void> {
-  const { error } = await getSupabase().from(TABLE).upsert({
-    screen_code: screenCode,
-    is_playing: isPlaying,
-    updated_at: new Date().toISOString(),
+  const { error } = await getSupabase().rpc('simon_ajustar_pantalla', {
+    p_pantalla: screenCode,
+    p_ajustes: { musica_sonando: isPlaying },
   });
   if (error) throw new Error(error.message);
 }
 
 export async function requestMusicSkip(screenCode: string): Promise<void> {
-  const now = new Date().toISOString();
-  const { error } = await getSupabase()
-    .from(TABLE)
-    .upsert({ screen_code: screenCode, skip_requested_at: now, updated_at: now });
+  const { error } = await getSupabase().rpc('simon_ajustar_pantalla', {
+    p_pantalla: screenCode,
+    p_ajustes: { saltar: true },
+  });
   if (error) throw new Error(error.message);
 }
 

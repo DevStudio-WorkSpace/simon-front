@@ -11,12 +11,12 @@ import {
 
 export default function PantallaPage() {
   const params = useParams();
-  const _screenCode = (params?.codigo as string) || 'TV-SALA-01';
+  const screenCode = (params?.codigo as string) || 'TV-SALA-01';
   const currentView = useScreenPlayerStore(selectCurrentView);
   const title = currentView?.title || 'SIMON';
 
   return (
-    <ScreenContainer title={title}>
+    <ScreenContainer title={title} screenCode={screenCode}>
       <SlideRenderer />
     </ScreenContainer>
   );

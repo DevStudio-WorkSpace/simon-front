@@ -1,5 +1,5 @@
 import type { PunctualityData, PunctualityPeriodData } from '../../domain/models';
-import { getSupabase } from './client';
+import { getSupabase, isSupabaseConfigured } from './client';
 
 const TABLE = 'music_control';
 const SUFFIX = '__punctuality';
@@ -39,6 +39,8 @@ function parsePayload(raw: string | null | undefined): PunctualityPayload | null
 export async function getPunctualityPayload(
   screenCode: string,
 ): Promise<PunctualityPayload | null> {
+  // En RP-TECH ya no se usa la fila oculta `music_control` (contrato v1.2).
+  if (isSupabaseConfigured) return null;
   const { data, error } = await getSupabase()
     .from(TABLE)
     .select('playlist_id')
@@ -55,6 +57,7 @@ export async function savePunctualityPayload(
   screenCode: string,
   payload: PunctualityPayload,
 ): Promise<void> {
+  if (isSupabaseConfigured) return;
   const { error } = await getSupabase()
     .from(TABLE)
     .upsert({

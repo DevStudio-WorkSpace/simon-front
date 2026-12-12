@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
   Check,
@@ -33,6 +33,11 @@ import {
 } from '../../../lib/goalStorage';
 import { SimonDatePicker } from './sprint2/SimonDatePicker';
 import { AdminFormModal } from './AdminFormModal';
+import { isSupabaseConfigured } from '../../../infrastructure/supabase/client';
+import {
+  getMonthlyGoalRemote,
+  saveMonthlyGoalRemote,
+} from '../../../infrastructure/supabase/rptechScreenApi';
 
 interface GoalEditorProps {
   onNotify: (message: string) => void;
@@ -95,6 +100,24 @@ export function GoalEditor({ onNotify }: GoalEditorProps) {
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    getMonthlyGoalRemote()
+      .then((remote) => {
+        if (!cancelled && remote) {
+          setItems(resolveGoalItems(remote));
+          updateGoal(remote);
+        }
+      })
+      .catch(() => {
+        // Mantiene estado local si la lectura remota falla.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [updateGoal]);
+
   const commitItems = (nextItems: MonthlyGoalItem[], notice: string) => {
     setItems(nextItems);
     const primary = nextItems.find((item) => item.visible) ?? nextItems[0];
@@ -105,6 +128,16 @@ export function GoalEditor({ onNotify }: GoalEditorProps) {
       currentPeriod.year,
     );
     updateGoal(nextGoal);
+    if (isSupabaseConfigured) {
+      const monthNumber = new Date().getMonth() + 1;
+      saveMonthlyGoalRemote(
+        currentPeriod.year,
+        monthNumber,
+        nextGoal.progressPercentage,
+      ).catch((err: unknown) => {
+        console.error('No se pudo guardar la meta del mes en RP-TECH', err);
+      });
+    }
     onNotify(notice);
   };
 

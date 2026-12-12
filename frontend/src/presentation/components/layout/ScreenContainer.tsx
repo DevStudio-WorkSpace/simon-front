@@ -1,17 +1,28 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import {
   getRotationElapsed,
   useScreenPlayerStore,
 } from '../../../application/store/screenPlayerStore';
+import { useAuthStore } from '../../../application/store/authStore';
 import { useRemoteControlKeyboard } from '../../../application/hooks/useRemoteControlKeyboard';
 import { formatSimonDateTime } from '../../../application/hooks/useCurrentDateTime';
 import { ScreenHeader } from './ScreenHeader';
+import { ScreenLogin } from './ScreenLogin';
 import { BackgroundPlaylist } from './BackgroundPlaylist';
 import { useSimonModuleStore } from '../../../application/store/simonModuleStore';
 import { isSupabaseConfigured } from '../../../infrastructure/supabase/client';
+import { subscribeAnnouncements } from '../../../infrastructure/supabase/announcementsApi';
+import {
+  getMonthlyGoalRemote,
+  getScreenLiveState,
+  listActivitiesRemote,
+  listTickerRemote,
+  subscribeScreenLiveState,
+  subscribeTickerRemote,
+} from '../../../infrastructure/supabase/rptechScreenApi';
 
 // Asistencia pesa más que el control de pantalla (que se sondea cada 2 s); 10 s basta.
 const SIMON_REFRESH_MS = 10_000;
@@ -19,9 +30,38 @@ const SIMON_REFRESH_MS = 10_000;
 interface ScreenContainerProps {
   children: React.ReactNode;
   title: string;
+  screenCode?: string;
 }
 
-export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, title }) => {
+export const ScreenContainer: React.FC<ScreenContainerProps> = ({
+  children,
+  title,
+  screenCode = 'TV-SALA-01',
+}) => {
+  const { isAuthenticated, checkAuth } = useAuthStore(
+    useShallow((state) => ({
+      isAuthenticated: state.isAuthenticated,
+      checkAuth: state.checkAuth,
+    })),
+  );
+  const [authChecked, setAuthChecked] = useState(!isSupabaseConfigured);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) {
+      setAuthChecked(true);
+      return;
+    }
+    let cancelled = false;
+    checkAuth().finally(() => {
+      if (!cancelled) setAuthChecked(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [checkAuth]);
+
+  const canRunScreen = !isSupabaseConfigured || (authChecked && isAuthenticated);
+
   const {
     initialize,
     tick,
@@ -32,6 +72,9 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
     refreshAnnouncements,
     refreshPunctuality,
     syncControl,
+    updateGoal,
+    updateActivities,
+    updateTickerItems,
   } = useScreenPlayerStore(
     useShallow((state) => ({
       initialize: state.initialize,
@@ -43,6 +86,9 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
       refreshAnnouncements: state.refreshAnnouncements,
       refreshPunctuality: state.refreshPunctuality,
       syncControl: state.syncControl,
+      updateGoal: state.updateGoal,
+      updateActivities: state.updateActivities,
+      updateTickerItems: state.updateTickerItems,
     })),
   );
 
@@ -52,19 +98,86 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
   const theme = useScreenPlayerStore((state) => state.theme);
 
   useEffect(() => {
+    if (!canRunScreen) return;
     useSimonModuleStore.getState().hydrate();
-  }, []);
+  }, [canRunScreen]);
 
   // La TV está siempre abierta: relee asistencia y su configuración para que
   // los cambios del admin (p. ej. mostrar u ocultar la semana anterior) lleguen sin recargar.
   useEffect(() => {
-    if (!isSupabaseConfigured) return;
+    if (!isSupabaseConfigured || !canRunScreen) return;
     const timer = window.setInterval(
       () => useSimonModuleStore.getState().refreshFromRemote(),
       SIMON_REFRESH_MS,
     );
     return () => window.clearInterval(timer);
-  }, []);
+  }, [canRunScreen]);
+
+  // Realtime de RP-TECH: estado en vivo de pantalla, anuncios y cinta.
+  useEffect(() => {
+    if (!isSupabaseConfigured || !canRunScreen) return;
+    let disposed = false;
+    let unsubLiveState: (() => void) | null = null;
+
+    const syncAuxTables = async () => {
+      try {
+        const [goal, activities, ticker] = await Promise.all([
+          getMonthlyGoalRemote().catch(() => null),
+          listActivitiesRemote().catch(() => null),
+          listTickerRemote().catch(() => null),
+        ]);
+        if (disposed) return;
+        if (goal) updateGoal(goal);
+        if (activities) updateActivities(activities);
+        if (ticker) updateTickerItems(ticker);
+      } catch {
+        // Mantiene los últimos datos disponibles si falla un sondeo.
+      }
+    };
+
+    void syncAuxTables();
+    const auxTimer = window.setInterval(() => void syncAuxTables(), 30_000);
+
+    getScreenLiveState()
+      .then((estado) => {
+        if (disposed || !estado?.pantalla_id) return;
+        unsubLiveState = subscribeScreenLiveState(estado.pantalla_id, () => {
+          void syncControl(false);
+        });
+      })
+      .catch(() => {
+        // Si Realtime no logra suscribirse, el sondeo de control sigue activo.
+      });
+
+    const unsubAnnouncements = subscribeAnnouncements(() => {
+      void refreshAnnouncements();
+    });
+
+    const unsubTicker = subscribeTickerRemote(() => {
+      listTickerRemote()
+        .then((items) => {
+          if (!disposed) updateTickerItems(items);
+        })
+        .catch(() => {
+          // Mantiene los últimos items en pantalla si falla la relectura.
+        });
+    });
+
+    return () => {
+      disposed = true;
+      window.clearInterval(auxTimer);
+      unsubLiveState?.();
+      unsubAnnouncements();
+      unsubTicker();
+    };
+  }, [
+    canRunScreen,
+    syncControl,
+    refreshAnnouncements,
+    updateGoal,
+    updateActivities,
+    updateTickerItems,
+  ]);
 
   // El tema se aplica al <html> para que globals.css pinte toda la pantalla.
   // Se sincroniza con el store, que recibe los cambios del admin por Supabase,
@@ -78,7 +191,8 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
   }, [theme]);
 
   useEffect(() => {
-    initialize('TV-SALA-01');
+    if (!canRunScreen) return;
+    initialize(screenCode);
 
     let rotationTimer: ReturnType<typeof setTimeout> | undefined;
     const scheduleRotation = () => {
@@ -103,8 +217,8 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
     let stopped = false;
     let pollTimer: ReturnType<typeof setTimeout>;
 
-    if (process.env.NEXT_PUBLIC_DATA_SOURCE !== 'api') {
-      // Servicios vienen de Supabase: relectura cada 3 s para ver cambios del admin.
+    if (!isSupabaseConfigured && process.env.NEXT_PUBLIC_DATA_SOURCE !== 'api') {
+      // Modo local: relectura de servicios mock cada 3 s.
       const poll = async () => {
         await refreshDemoServices();
         if (!stopped) pollTimer = setTimeout(poll, 3000);
@@ -112,29 +226,30 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
       pollTimer = setTimeout(poll, 3000);
     }
 
-    // Anuncios vienen de Supabase: la TV los relee cada 5 s para ver cambios del admin.
-    // Control remoto (pausa, vista, orden): la TV lo relee cada 2 s para reflejar el admin.
+    // Control remoto (pausa, vista, orden): además de Realtime, sondeo de respaldo cada 5 s.
     let controlTimer: ReturnType<typeof setTimeout> | undefined;
     const pollControl = async () => {
       await syncControl();
-      if (!stopped) controlTimer = setTimeout(pollControl, 2000);
+      if (!stopped) controlTimer = setTimeout(pollControl, isSupabaseConfigured ? 5000 : 2000);
     };
     void syncControl(true);
-    controlTimer = setTimeout(pollControl, 2000);
+    controlTimer = setTimeout(pollControl, isSupabaseConfigured ? 5000 : 2000);
 
     let announcementTimer: ReturnType<typeof setTimeout> | undefined;
     const pollAnnouncements = async () => {
       await refreshAnnouncements();
-      if (!stopped) announcementTimer = setTimeout(pollAnnouncements, 5000);
+      if (!stopped) announcementTimer = setTimeout(pollAnnouncements, 15000);
     };
-    announcementTimer = setTimeout(pollAnnouncements, 5000);
+    announcementTimer = setTimeout(pollAnnouncements, 15000);
 
     let punctualityTimer: ReturnType<typeof setTimeout> | undefined;
-    const pollPunctuality = async () => {
-      await refreshPunctuality();
-      if (!stopped) punctualityTimer = setTimeout(pollPunctuality, 5000);
-    };
-    punctualityTimer = setTimeout(pollPunctuality, 5000);
+    if (!isSupabaseConfigured) {
+      const pollPunctuality = async () => {
+        await refreshPunctuality();
+        if (!stopped) punctualityTimer = setTimeout(pollPunctuality, 5000);
+      };
+      punctualityTimer = setTimeout(pollPunctuality, 5000);
+    }
 
     return () => {
       stopped = true;
@@ -146,6 +261,8 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
       clearTimeout(controlTimer);
     };
   }, [
+    canRunScreen,
+    screenCode,
     initialize,
     tick,
     refreshDemoServices,
@@ -153,6 +270,19 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({ children, titl
     refreshPunctuality,
     syncControl,
   ]);
+
+  if (isSupabaseConfigured && !authChecked) {
+    return (
+      <div className="h-screen w-screen flex flex-col items-center justify-center bg-slate-950 text-white">
+        <div className="w-12 h-12 border-4 border-[#e6007e] border-t-transparent rounded-full animate-spin mb-4" />
+        <h2 className="text-xl font-bold">Verificando sesión de pantalla...</h2>
+      </div>
+    );
+  }
+
+  if (isSupabaseConfigured && !isAuthenticated) {
+    return <ScreenLogin screenCode={screenCode} />;
+  }
 
   return (
     <>

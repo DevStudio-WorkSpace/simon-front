@@ -66,6 +66,19 @@ function nowIso(): string {
 }
 
 function defaultLoadServices(): Promise<ServicesData> {
+  // En RP-TECH la tabla legacy `public.services` no existe; los servicios se leen por RPC `simon_vista_programacion`.
+  if (isSupabaseConfigured) {
+    return Promise.resolve({
+      metrics: {
+        totalToday: 0,
+        urgentCount: 0,
+        inProgressCount: 0,
+        unassignedCount: 0,
+        pendingFollowupCount: 0,
+      },
+      items: [],
+    });
+  }
   return fetchServicesData();
 }
 

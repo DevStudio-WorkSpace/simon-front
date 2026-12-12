@@ -1,86 +1,80 @@
 import type { SlideViewConfig } from '../../domain/models';
-import { normalizeScreenTheme, type ScreenTheme } from '../../lib/screenTheme';
+import type { ScreenTheme } from '../../lib/screenTheme';
 import { getSupabase } from './client';
-import { getFallbackScreenTheme } from './screenThemeApi';
+import {
+  FRONT_TO_RPTECH_VIEW,
+  getScreenLiveState,
+  getScreenViewsRemote,
+  isScreenPausedNow,
+  mapRptechTheme,
+  RPTECH_TO_FRONT_VIEW,
+  saveScreenViewsRemote,
+} from './rptechScreenApi';
 
-const TABLE = 'screen_control';
-
-/** Estado de control compartido entre el admin y la TV. Una fila por pantalla. */
+/** Estado de control compartido entre el admin y la TV en RP-TECH. */
 export interface ScreenControlState {
   isPaused: boolean;
   currentViewId: number | null;
   viewsConfig: SlideViewConfig[];
-  /** Tema visual de la pantalla principal. */
   theme?: ScreenTheme;
 }
 
-interface ScreenControlRow {
-  is_paused: boolean;
-  current_view_id: number | null;
-  views_config: SlideViewConfig[];
-  theme?: string | null;
-}
+export async function getScreenControl(_screenCode: string): Promise<ScreenControlState | null> {
+  const [live, views] = await Promise.all([getScreenLiveState(), getScreenViewsRemote()]);
+  if (!live && !views) return null;
 
-// Proyectos sin la migración de tema: recordamos que la columna no existe para
-// no intentar escribirla en cada cambio.
-let themeColumnSupported: boolean | null = null;
+  const viewsConfig = views ?? [];
+  const currentTipo = live?.vista_actual ? RPTECH_TO_FRONT_VIEW[live.vista_actual] : undefined;
+  const matchedView = currentTipo ? viewsConfig.find((v) => v.tipo === currentTipo) : undefined;
 
-export async function getScreenControl(screenCode: string): Promise<ScreenControlState | null> {
-  const [rowResult, fallbackTheme] = await Promise.all([
-    getSupabase().from(TABLE).select('*').eq('screen_code', screenCode).maybeSingle(),
-    getFallbackScreenTheme(screenCode),
-  ]);
-  const { data, error } = rowResult;
-  if (error) throw new Error(error.message);
-  if (!data) return null;
-  const row = data as ScreenControlRow;
-  if (Object.prototype.hasOwnProperty.call(row, 'theme')) themeColumnSupported = true;
   return {
-    isPaused: row.is_paused,
-    currentViewId: row.current_view_id,
-    viewsConfig: row.views_config,
-    theme: normalizeScreenTheme(row.theme) ?? fallbackTheme ?? undefined,
+    isPaused: live ? isScreenPausedNow(live.en_pausa, live.pausa_hasta) : false,
+    currentViewId: matchedView?.id ?? null,
+    viewsConfig,
+    theme: live?.tema ? mapRptechTheme(live.tema) : undefined,
   };
-}
-
-function isMissingThemeColumn(error: { message?: string }): boolean {
-  const message = error.message?.toLowerCase() ?? '';
-  return (
-    message.includes('theme') && (message.includes('column') || message.includes('schema cache'))
-  );
 }
 
 export async function saveScreenControl(
   screenCode: string,
   state: ScreenControlState,
 ): Promise<void> {
-  const supabase = getSupabase();
-  const baseRow = {
-    screen_code: screenCode,
-    is_paused: state.isPaused,
-    current_view_id: state.currentViewId,
-    views_config: state.viewsConfig,
-    updated_at: new Date().toISOString(),
-  };
-  const includeTheme = Boolean(state.theme) && themeColumnSupported !== false;
+  const db = getSupabase();
 
-  const { error } = await supabase.from(TABLE).upsert({
-    ...baseRow,
-    ...(includeTheme ? { theme: state.theme } : {}),
+  // 1. Pausa o play vía rpc('simon_orden')
+  await db.rpc('simon_orden', {
+    p_pantalla: screenCode,
+    p_accion: state.isPaused ? 'pausa' : 'play',
+    p_vista: null,
   });
-  if (!error) {
-    if (includeTheme) themeColumnSupported = true;
-    return;
+
+  // 2. Vista actual si fue seleccionada
+  if (state.currentViewId !== null) {
+    const view = state.viewsConfig.find((v) => v.id === state.currentViewId);
+    const rptechVista = view ? FRONT_TO_RPTECH_VIEW[view.tipo] : undefined;
+    if (rptechVista) {
+      await db.rpc('simon_orden', {
+        p_pantalla: screenCode,
+        p_accion: 'ir_a',
+        p_vista: rptechVista,
+      });
+    }
   }
 
-  // Proyectos sin la migración de tema: guardamos el control igual. El tema se
-  // publica por separado en una fila oculta de `music_control`.
-  if (includeTheme && isMissingThemeColumn(error)) {
-    themeColumnSupported = false;
-    const retry = await supabase.from(TABLE).upsert(baseRow);
-    if (retry.error) throw new Error(retry.error.message);
-    return;
+  // 3. Tema vía rpc('simon_ajustar_pantalla')
+  if (state.theme) {
+    await db.rpc('simon_ajustar_pantalla', {
+      p_pantalla: screenCode,
+      p_ajustes: { tema: state.theme === 'dark' ? 'oscuro' : 'claro' },
+    });
   }
 
-  throw new Error(error.message);
+  // 4. Orden / tiempos / activas en simon_pantalla_vistas (solo gerente; ignorar si coordinador sin permiso)
+  if (state.viewsConfig.length > 0) {
+    try {
+      await saveScreenViewsRemote(state.viewsConfig);
+    } catch {
+      // Un coordinador puede pausar o cambiar vista aunque no tenga permiso de editar simon_pantalla_vistas.
+    }
+  }
 }

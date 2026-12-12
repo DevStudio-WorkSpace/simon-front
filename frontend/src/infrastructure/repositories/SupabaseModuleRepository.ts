@@ -34,11 +34,21 @@ export interface ISimonModuleRepository {
     accion: 'anterior' | 'siguiente' | 'pausa' | 'play' | 'ir_a',
     vista?: SimonVistaCodigo,
   ): Promise<OrdenPantallaResponse | null>;
+  /** Ajusta tema o música de una pantalla en vivo vía RP-TECH (Realtime). */
+  ajustarPantalla(
+    pantalla: string,
+    ajustes: {
+      tema?: 'claro' | 'oscuro';
+      musica_lista?: string | null;
+      musica_sonando?: boolean;
+      saltar?: boolean;
+    },
+  ): Promise<void>;
 }
 
 /**
- * Adaptador RPC de Supabase para el módulo SIMON en RP-TECH (Contrato v1).
- * Se activa cuando NEXT_PUBLIC_DATA_SOURCE=supabase y Supabase está configurado.
+ * Adaptador RPC de Supabase para el módulo SIMON en RP-TECH (Contrato v1.1).
+ * Referencia: docs/guia-front-v1.md
  */
 export class SupabaseModuleRepository implements ISimonModuleRepository {
   private getClient() {
@@ -89,14 +99,14 @@ export class SupabaseModuleRepository implements ISimonModuleRepository {
   }
 
   async getVistaPuntualidadMes(
-    pantalla: string,
+    _pantalla?: string,
     anio?: number,
     mes?: number,
   ): Promise<VistaPuntualidadMesResponse | null> {
     const client = this.getClient();
     if (!client) return null;
+    // Contrato RP-TECH v1.1: simon_vista_puntualidad_mes NO recibe p_pantalla.
     const { data, error } = await client.rpc('simon_vista_puntualidad_mes', {
-      p_pantalla: pantalla,
       ...(anio ? { p_anio: anio } : {}),
       ...(mes ? { p_mes: mes } : {}),
     });
@@ -110,7 +120,8 @@ export class SupabaseModuleRepository implements ISimonModuleRepository {
   ): Promise<ImportacionMarcacionesResponse | null> {
     const client = this.getClient();
     if (!client) return null;
-    const { data, error } = await client.rpc('simon_importar_marcaciones', {
+    // Contrato RP-TECH v1.1: la función se llama asistencia_importar_marcaciones.
+    const { data, error } = await client.rpc('asistencia_importar_marcaciones', {
       p_archivo: archivo,
       p_filas: filas,
     });
@@ -132,6 +143,24 @@ export class SupabaseModuleRepository implements ISimonModuleRepository {
     });
     if (error) throw new Error(error.message);
     return (data as OrdenPantallaResponse) ?? null;
+  }
+
+  async ajustarPantalla(
+    pantalla: string,
+    ajustes: {
+      tema?: 'claro' | 'oscuro';
+      musica_lista?: string | null;
+      musica_sonando?: boolean;
+      saltar?: boolean;
+    },
+  ): Promise<void> {
+    const client = this.getClient();
+    if (!client) return;
+    const { error } = await client.rpc('simon_ajustar_pantalla', {
+      p_pantalla: pantalla,
+      p_ajustes: ajustes,
+    });
+    if (error) throw new Error(error.message);
   }
 }
 

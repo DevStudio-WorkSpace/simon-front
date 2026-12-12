@@ -134,7 +134,23 @@ function StatePill({ estado, motivo }: { estado: SimonServicioEstado; motivo: st
           Finalizado
         </span>
       );
+    case 'cotizar':
+      return (
+        <span className={`${PILL_BASE} bg-indigo-100 text-indigo-800`}>
+          <Clock className={iconCls} aria-hidden />
+          Por cotizar
+        </span>
+      );
   }
+}
+
+function getServiceLocation(item: ProgramacionServicioItem): { client: string; location: string | null } {
+  const directLocation = cleanBlank(item.ubicacion);
+  if (directLocation) {
+    return { client: item.cliente, location: directLocation };
+  }
+  const split = splitClientCity(item.cliente);
+  return { client: split.client, location: split.city || null };
 }
 
 function KpiCard({
@@ -171,10 +187,16 @@ function KpiCard({
 export function ServicesSlideV2({
   data,
   esEjemplo = false,
+  sinConexion = false,
+  sinConexionDetalle = null,
 }: {
   data: VistaProgramacionResponse;
   /** Muestra "Datos de ejemplo" en el pie cuando los datos no vienen de Supabase. */
   esEjemplo?: boolean;
+  /** Muestra aviso de sin conexión cuando falla la consulta a RP-TECH. */
+  sinConexion?: boolean;
+  /** Detalle del error devuelto por RP-TECH (p. ej. 42501 o pantalla no vinculada). */
+  sinConexionDetalle?: string | null;
 }) {
   const pageIndex = useScreenPlayerStore((s) => s.pageIndex);
   const setServicesPages = useScreenPlayerStore((s) => s.setServicesPages);
@@ -190,7 +212,7 @@ export function ServicesSlideV2({
   );
   const todayServices = data.servicios
     .filter((s) => matchesFecha(s.fecha, filtro?.fecha ?? 'hoy', today))
-    .filter((s) => !filtro?.ciudad || splitClientCity(s.cliente).city === filtro.ciudad)
+    .filter((s) => !filtro?.ciudad || getServiceLocation(s).location === filtro.ciudad)
     .sort((a, b) => {
       const aDone = a.estado === 'terminado' ? 1 : 0;
       const bDone = b.estado === 'terminado' ? 1 : 0;
@@ -198,9 +220,9 @@ export function ServicesSlideV2({
       const aUrg = a.prioridad === 'urgente' ? 0 : 1;
       const bUrg = b.prioridad === 'urgente' ? 0 : 1;
       if (aUrg !== bUrg) return aUrg - bUrg;
-      // Dentro de cada grupo, las filas de la misma ciudad quedan juntas; sin ciudad al final.
-      const aCity = splitClientCity(a.cliente).city;
-      const bCity = splitClientCity(b.cliente).city;
+      // Dentro de cada grupo, las filas de la misma ubicación quedan juntas; sin ubicación al final.
+      const aCity = getServiceLocation(a).location ?? '';
+      const bCity = getServiceLocation(b).location ?? '';
       if (aCity !== bCity) {
         if (!aCity) return 1;
         if (!bCity) return -1;
@@ -302,11 +324,11 @@ export function ServicesSlideV2({
                       <div className="flex min-w-0 items-center gap-2 xl:gap-2.5">
                         <ModalityIcon atencion={item.atencion} />
                         <span className="truncate font-medium text-slate-800">
-                          {cleanClientName(splitClientCity(item.cliente).client)}
-                          {splitClientCity(item.cliente).city && (
+                          {cleanClientName(getServiceLocation(item).client)}
+                          {getServiceLocation(item).location && (
                             <span className="font-extrabold text-slate-950">
                               {' '}
-                              ({splitClientCity(item.cliente).city})
+                              ({getServiceLocation(item).location})
                             </span>
                           )}
                         </span>
@@ -378,7 +400,21 @@ export function ServicesSlideV2({
           </span>
         </div>
 
-        {esEjemplo && <span className="italic text-slate-700">Datos de ejemplo</span>}
+        {sinConexion && (
+          <span
+            className="rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 font-bold text-amber-800"
+            title={sinConexionDetalle ?? undefined}
+          >
+            Sin conexión con RP-TECH{sinConexionDetalle ? `: ${sinConexionDetalle}` : ''}
+          </span>
+        )}
+        {!sinConexion && esEjemplo && <span className="italic text-slate-700">Datos de ejemplo</span>}
+        {(data.indicadores.por_cotizar ?? 0) > 0 && (
+          <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-bold text-indigo-800">
+            {data.indicadores.por_cotizar}{' '}
+            {plural(data.indicadores.por_cotizar ?? 0, 'por cotizar', 'por cotizar')}
+          </span>
+        )}
 
         <span className="inline-flex shrink-0 items-center gap-2 rounded-md border border-slate-300 bg-slate-50 px-2 py-0.5 font-bold text-slate-800">
           Filtro: {FILTRO_FECHA_LABEL[filtro?.fecha ?? 'hoy']}
