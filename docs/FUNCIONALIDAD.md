@@ -128,3 +128,20 @@ Probado en el navegador contra `localhost:3002` con sesión iniciada en RP-TECH 
 - Con la misma cuenta, el admin muestra la vista de Servicios de hoy vacía ("No hay servicios"), Personal y Asistencia sin filas. Las tablas se leen directamente (`simon_servicios_manuales`, `asistencia_personas`). Causa sin confirmar (permisos o datos).
 - El admin muestra la cuenta con rol "coordinacion", no "pantalla".
 - Solo lectura. No se guardó nada.
+
+### Admin en producción: cada sección (2026-12-14, cuenta `pantalla1@rptech.com`, solo lectura)
+
+| Sección | Qué se ve | Observación |
+| --- | --- | --- |
+| Todas las vistas (Control de TV) | TV-SALA-01: 2 vistas activas (Servicios de hoy, Próximos), música sonando, tema, secuencia de 8 vistas (6 ocultas) | Coincide con lo que muestra la TV. |
+| Servicios de hoy | Resumen en 0 y "No hay servicios. Creá el primero." | La TV muestra 3 servicios con la misma cuenta. **No coincide.** |
+| Asistencia | Registro de marcaciones con tabla vacía | Sin personal cargado. |
+| Personal | Tabla sin filas | Sin personal cargado. |
+| Huellero | Subir CSV y botón **"Cargar CSV de prueba"** | El botón de prueba escribe en RP-TECH. No se pulsó. |
+| Meta del mes | 1 meta, diciembre 2026, en progreso, 68 % | Visible en TV. |
+| Anuncio de hoy | 3 anuncios activos, 0 ocultos | En la TV aparecen dentro de la rotación (vista de Anuncios, oculta por defecto). |
+| Actividades internas | Sin actividades, bitácora 0 registros | |
+| Vistas de prueba | Iframe de la página principal con botones Recargar y Abrir aparte | Es solo una vista previa. |
+| Configuración | Horario (08:45 / 08:50 / 12:00 / 09:30), fuente "Ambas", días laborables, texto de meta, nombres cortos | **"Usuario de la TV" dice "Sin usuarios con rol pantalla disponibles"**; solo gerencia puede vincularlo. |
+
+Causa probable del admin vacío (no confirmada): el menú de la cuenta muestra el rol **coordinacion**, no **pantalla**. Con ese rol, RP-TECH puede devolver vacío las tablas de servicios y personal, y la lista de usuarios de pantalla. La TV usa una función del servidor, y por eso sí muestra servicios. RP-TECH debe confirmar los metadatos de la cuenta y las políticas de lectura.
