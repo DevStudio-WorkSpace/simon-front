@@ -58,7 +58,7 @@ La base de SIMON es **RP-TECH** (Supabase). El front se conecta con `NEXT_PUBLIC
 - Qué tablas y funciones usa el front: [`docs/tablas-rptech-para-simon.md`](docs/tablas-rptech-para-simon.md) y [`docs/contrato-vistas-simon.md`](docs/contrato-vistas-simon.md) (v1.2 en el repo de RP-TECH).
 - Plan de conexión y qué está pendiente: [`docs/simon-front-correcciones.md`](docs/simon-front-correcciones.md).
 - **No crear tablas ni migraciones desde el front.** Si falta algo, se le pide a RP-TECH.
-- La base antigua de simon-admin (`docs/supabase/esquema.sql`, `BASE-DE-DATOS.md`, `MIGRACION-A-SUPABASE-EXTERNA.md`) es histórica.
+- La base antigua de simon-admin ya no está documentada en el repo; su historial está en git.
 
 ## Reglas de trabajo
 

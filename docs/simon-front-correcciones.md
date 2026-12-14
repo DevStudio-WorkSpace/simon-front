@@ -9,7 +9,7 @@ La guía completa sigue siendo `docs/simon/guia-front-v11.md` del repo `rp-tech-
 
 ## 0. Lo más importante: no migren sus tablas
 
-`docs/supabase/MIGRACION-A-SUPABASE-EXTERNA.md` supone que la base de RP-TECH va a "tener todo lo que hoy tiene simon-admin". Su fase B dice que se ejecute `esquema.sql` completo en la base nueva. **No lo hagan:**
+La guía de migración que existía en el repo (ya eliminada; queda en el historial de git) suponía que la base de RP-TECH va a "tener todo lo que hoy tiene simon-admin". Su fase B dice que se ejecute `esquema.sql` completo en la base nueva. **No lo hagan:**
 
 - **Choca con tablas que ya existen.** RP-TECH ya tiene `simon_configuracion` y `simon_servicios_manuales`, con otra estructura. El personal está en `asistencia_personas`, no en `simon_personas`. Las marcaciones están en `asistencia_marcaciones`.
 - **Dejaría expuesto al personal.** Su esquema abre todas las tablas a la clave publicable, para leer y escribir. Dentro de RP-TECH, cualquiera con esa clave podría leer o cambiar personal, marcaciones y servicios.
@@ -126,7 +126,7 @@ Su `docs/contrato-vistas-simon.md` está desactualizado. Reemplácenlo por el de
 ## 5. Lo que se borra del repo
 
 - El cliente de simon-admin y todo uso de `announcements`, `services`, `service_board`, `screen_control`, `music_control` y sus tablas `simon_*`.
-- `docs/supabase/esquema.sql`, `docs/supabase/migraciones/` y la guía `MIGRACION-A-SUPABASE-EXTERNA.md`, o reescribirla según este documento.
+- Los archivos de simon-admin (`esquema.sql`, migraciones y guías de `docs/supabase/`) se eliminaron del repo; quedan en el historial de git.
 - `localStorage` como fuente de datos: cinta, meta, actividades, tema y dataset. Puede quedar solo para preferencias del navegador.
 
 ---
