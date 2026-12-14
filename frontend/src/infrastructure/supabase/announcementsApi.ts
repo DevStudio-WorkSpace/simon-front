@@ -103,7 +103,10 @@ export async function listAnnouncements(): Promise<AnnouncementData[]> {
     .select('id, etiqueta, titulo, descripcion, responsables, desde, hasta, activo, orden')
     .order('orden', { ascending: true });
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    if (error.code === '42501') return [];
+    throw new Error(error.message);
+  }
   return ((data ?? []) as RptechAnuncioRow[]).map(fromRow);
 }
 

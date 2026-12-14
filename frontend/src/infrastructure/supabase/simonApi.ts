@@ -134,6 +134,20 @@ export async function loadSimonDataset(): Promise<SimonModuleDataset | null> {
       typeof sCfg.mes_tv_anio === 'number' && typeof sCfg.mes_tv_mes === 'number'
         ? { anio: sCfg.mes_tv_anio, mes: sCfg.mes_tv_mes }
         : null,
+    semanas_puntualidad_tv:
+      typeof sCfg.semana_tv_primera === 'string' && sCfg.semana_tv_primera
+        ? {
+            primera: sCfg.semana_tv_primera,
+            segunda:
+              typeof sCfg.semana_tv_segunda === 'string' && sCfg.semana_tv_segunda
+                ? sCfg.semana_tv_segunda
+                : null,
+          }
+        : null,
+    url_vista_previa:
+      typeof sCfg.url_vista_previa === 'string' && sCfg.url_vista_previa.trim()
+        ? sCfg.url_vista_previa.trim()
+        : undefined,
   };
 
   const mappedPersonas: SimonPersona[] = personasRows.map((r) => {
@@ -393,15 +407,19 @@ export async function deleteDayNovedadesRow(personaId: string, fecha: string): P
   if (error) throw new Error(error.message);
 }
 
-export async function upsertServicioManualRow(servicio: SimonServicioManual): Promise<string> {
+export async function upsertServicioManualRow(
+  servicio: SimonServicioManual,
+  ciudadNombre?: string | null,
+): Promise<string> {
   if (!isSupabaseConfigured) return servicio.id;
   const db = getSupabase();
 
-  const [modRes, tipoRes, lineaRes, motivoRes] = await Promise.all([
+  const [modRes, tipoRes, lineaRes, motivoRes, ciudadRes] = await Promise.all([
     db.from('modalidades').select('id, nombre, remota').eq('activo', true),
     db.from('tipos_servicio').select('id, nombre').eq('activo', true),
     db.from('lineas_maquina').select('id, nombre').eq('activo', true),
     db.from('motivos_espera').select('id, nombre').eq('activo', true),
+    db.from('ciudades').select('id, nombre').eq('activo', true),
   ]);
 
   const mods = (modRes.data ?? []) as Array<{ id: string; nombre: string; remota: boolean }>;
@@ -420,6 +438,11 @@ export async function upsertServicioManualRow(servicio: SimonServicioManual): Pr
           (m) => norm(m.nombre) === norm(servicio.motivo_espera),
         )
       : undefined;
+  const matchedCiudad = ciudadNombre
+    ? ((ciudadRes.data ?? []) as Array<{ id: string; nombre: string }>).find(
+        (c) => norm(c.nombre) === norm(ciudadNombre),
+      )
+    : undefined;
 
   const clienteId = isUuid(servicio.cliente_id) ? servicio.cliente_id : null;
   const rawClienteTexto = servicio.cliente_texto.trim().slice(0, 120);
@@ -436,10 +459,11 @@ export async function upsertServicioManualRow(servicio: SimonServicioManual): Pr
       : null;
 
   const payload = {
-    fecha: servicio.fecha || limaTodayKey(),
+    fecha: servicio.fecha?.trim() || null,
     hora: servicio.hora ? `${servicio.hora}:00`.slice(0, 8) : null,
     cliente_id: clienteId,
     cliente_texto: clienteTexto,
+    ciudad_id: matchedCiudad?.id ?? null,
     tipo_servicio_id: matchedTipo?.id ?? null,
     linea_id: matchedLinea?.id ?? null,
     modalidad_id: matchedMod?.id ?? null,
@@ -481,6 +505,9 @@ export async function saveConfiguracionRow(cfg: SimonConfiguracion): Promise<voi
       minutos_pausa: Math.max(1, Math.min(240, cfg.minutos_pausa || 10)),
       mes_tv_anio: cfg.mes_puntualidad_tv?.anio ?? null,
       mes_tv_mes: cfg.mes_puntualidad_tv?.mes ?? null,
+      semana_tv_primera: cfg.semanas_puntualidad_tv?.primera ?? null,
+      semana_tv_segunda: cfg.semanas_puntualidad_tv?.segunda ?? null,
+      url_vista_previa: cfg.url_vista_previa?.trim() || null,
     })
     .not('fuente_servicios', 'is', null);
   if (simonErr) throw new Error(simonErr.message);

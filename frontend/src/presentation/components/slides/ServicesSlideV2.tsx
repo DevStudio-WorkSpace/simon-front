@@ -58,7 +58,7 @@ function cleanBlank(value: string | null | undefined): string | null {
 function matchesFecha(fecha: string, filtro: FiltroFechaServicios, today: string): boolean {
   switch (filtro) {
     case 'hoy':
-      return Boolean(fecha) && fecha <= today;
+      return fecha === today;
     case 'manana':
       return fecha === addDaysISO(today, 1);
     case 'semana': {

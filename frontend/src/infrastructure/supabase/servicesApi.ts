@@ -10,6 +10,7 @@ import { mockServices, mockServicesMetrics } from '../mocks/services.mock';
 import { getSupabase, isSupabaseConfigured } from './client';
 import { deleteServicioManualRow, upsertServicioManualRow } from './simonApi';
 import { dayGroupOf, todayKey } from '../../lib/serviceDays';
+import { splitClientCity } from '../mocks/sprint2/attendanceEngine';
 
 const LOCAL_SERVICES_KEY = 'simon-local-services';
 const LOCAL_FOLLOWUP_KEY = 'simon-local-services-followup';
@@ -119,7 +120,7 @@ export async function listServices(): Promise<ServiceItem[]> {
     db
       .from('simon_servicios_manuales')
       .select(
-        'id, fecha, hora, cliente_id, cliente_texto, tipo_servicio_id, linea_id, modalidad_id, tecnico_id, prioridad, estado, motivo_espera_id, posventa_pendiente, creado_en, clientes(razon_social), tipos_servicio(nombre), lineas_maquina(nombre), modalidades(nombre, remota), motivos_espera(nombre)',
+        'id, fecha, hora, cliente_id, cliente_texto, ciudad_id, tipo_servicio_id, linea_id, modalidad_id, tecnico_id, prioridad, estado, motivo_espera_id, posventa_pendiente, creado_en, clientes(razon_social), ciudades(nombre), tipos_servicio(nombre), lineas_maquina(nombre), modalidades(nombre, remota), motivos_espera(nombre)',
       )
       .order('creado_en', { ascending: true }),
     db.from('asistencia_personas').select('id, nombre_mostrar, nombre_corto'),
@@ -138,12 +139,16 @@ export async function listServices(): Promise<ServiceItem[]> {
 
   return ((srvRes.data ?? []) as Row[]).map((r, idx) => {
     const cli = firstRel<{ razon_social?: string }>(r.clientes);
+    const ciudad = firstRel<{ nombre?: string }>(r.ciudades);
     const tipo = firstRel<{ nombre?: string }>(r.tipos_servicio);
     const linea = firstRel<{ nombre?: string }>(r.lineas_maquina);
     const mod = firstRel<{ nombre?: string; remota?: boolean }>(r.modalidades);
     const motivo = firstRel<{ nombre?: string }>(r.motivos_espera);
     const techId = r.tecnico_id as string | null;
     const techName = techId ? (techById.get(techId) ?? '') : '';
+    const baseClient = String(cli?.razon_social ?? r.cliente_texto ?? '').trim();
+    const ciudadName = ciudad?.nombre?.trim() || '';
+    const displayClient = ciudadName ? `${baseClient} (${ciudadName})` : baseClient;
 
     return {
       id: String(r.id),
@@ -151,13 +156,13 @@ export async function listServices(): Promise<ServiceItem[]> {
       priority: (r.prioridad === 'urgente' ? 'urgente' : 'programado') as ServicePriority,
       time: r.hora ? String(r.hora).slice(0, 5) : '',
       technicianName: techName || 'Sin asignar',
-      clientName: String(cli?.razon_social ?? r.cliente_texto ?? ''),
+      clientName: displayClient,
       modality: modalityFromRptech(mod),
       serviceDescription: String(tipo?.nombre ?? ''),
       machineModel: String(linea?.nombre ?? ''),
       state: stateFromRptech(String(r.estado ?? 'programado'), Boolean(techName)),
       waitReason: motivo?.nombre ?? undefined,
-      serviceDate: String(r.fecha ?? todayKey()),
+      serviceDate: r.fecha ? String(r.fecha) : '',
       closed: false,
       cancelled: false,
     };
@@ -204,14 +209,15 @@ export async function saveService(item: ServiceItem): Promise<void> {
     tecnicoId = match?.id ?? null;
   }
 
+  const parsedClient = splitClientCity(item.clientName);
   const manual: SimonServicioManual = {
     id: item.id,
     origen: 'manual',
     numero_orden: item.orderNumber || null,
-    fecha: item.serviceDate?.trim() || todayKey(),
+    fecha: item.serviceDate?.trim() || '',
     hora: item.time?.trim() || null,
     cliente_id: null,
-    cliente_texto: item.clientName.trim(),
+    cliente_texto: parsedClient.client || item.clientName.trim(),
     atencion: modalityToRptech(item.modality),
     tipo_servicio: item.serviceDescription.trim(),
     maquina: item.machineModel.trim() || null,
@@ -223,7 +229,7 @@ export async function saveService(item: ServiceItem): Promise<void> {
     posventa_pendiente: item.state === 'terminado',
   };
 
-  await upsertServicioManualRow(manual);
+  await upsertServicioManualRow(manual, parsedClient.city || null);
 }
 
 export async function deleteService(id: string): Promise<void> {

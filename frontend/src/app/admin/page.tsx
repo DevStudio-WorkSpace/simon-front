@@ -12,6 +12,7 @@ import { GoalEditor } from '../../presentation/components/admin/GoalEditor';
 import { AnnouncementsEditor } from '../../presentation/components/admin/AnnouncementsEditor';
 import { ActivitiesEditor } from '../../presentation/components/admin/ActivitiesEditor';
 import { VistasPruebaPanel } from '../../presentation/components/admin/VistasPruebaPanel';
+import { CiudadesAdminPanel } from '../../presentation/components/admin/CiudadesAdminPanel';
 import { MarcacionesAdminForm } from '../../presentation/components/admin/sprint2/MarcacionesAdminForm';
 import { PersonalAdminForm } from '../../presentation/components/admin/sprint2/PersonalAdminForm';
 import { ImportacionHuelleroForm } from '../../presentation/components/admin/sprint2/ImportacionHuelleroForm';
@@ -44,6 +45,7 @@ import {
   FileSpreadsheet,
   Settings,
   Code,
+  MapPin,
   Target,
   Megaphone,
   ListTodo,
@@ -82,6 +84,7 @@ export default function AdminPage() {
     | 'personal'
     | 'importacion'
     | 'servicios'
+    | 'ciudades'
     | 'meta'
     | 'anuncios'
     | 'actividades'
@@ -186,6 +189,13 @@ export default function AdminPage() {
       tv: 'Servicios de hoy',
       description: 'Servicios de hoy y programación técnica con catálogos de RP-TECH',
       icon: ClipboardList,
+    },
+    {
+      id: 'ciudades',
+      label: 'Ciudades',
+      tv: 'Ciudades',
+      description: 'Catálogo de ciudades y estadísticas de servicios por ciudad y estado',
+      icon: MapPin,
     },
     {
       id: 'marcaciones',
@@ -964,6 +974,15 @@ export default function AdminPage() {
 
           {activeTab === 'servicios' && (
             <ServicesEditor
+              onNotify={(message) => {
+                setNotification(message);
+                setTimeout(() => setNotification(null), 3000);
+              }}
+            />
+          )}
+
+          {activeTab === 'ciudades' && (
+            <CiudadesAdminPanel
               onNotify={(message) => {
                 setNotification(message);
                 setTimeout(() => setNotification(null), 3000);

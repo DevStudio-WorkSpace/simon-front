@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   Check,
@@ -8,7 +8,6 @@ import {
   Clock,
   Eye,
   EyeOff,
-  Image as ImageIcon,
   PauseCircle,
   Pencil,
   PlayCircle,
@@ -17,7 +16,6 @@ import {
   Target,
   Trash2,
   TrendingUp,
-  Upload,
   X,
   XCircle,
 } from 'lucide-react';
@@ -96,9 +94,7 @@ export function GoalEditor({ onNotify }: GoalEditorProps) {
     resolveGoalItems(readStoredGoal() ?? storeGoal ?? mockGoal),
   );
   const [draft, setDraft] = useState<MonthlyGoalItem | null>(null);
-  const [isDraggingImage, setIsDraggingImage] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
@@ -134,9 +130,18 @@ export function GoalEditor({ onNotify }: GoalEditorProps) {
         currentPeriod.year,
         monthNumber,
         nextGoal.progressPercentage,
-      ).catch((err: unknown) => {
-        console.error('No se pudo guardar la meta del mes en RP-TECH', err);
-      });
+        nextItems,
+      )
+        .then(() => getMonthlyGoalRemote(currentPeriod.year, monthNumber))
+        .then((refreshed) => {
+          if (refreshed) {
+            setItems(resolveGoalItems(refreshed));
+            updateGoal(refreshed);
+          }
+        })
+        .catch((err: unknown) => {
+          console.error('No se pudo guardar la meta del mes en RP-TECH', err);
+        });
     }
     onNotify(notice);
   };
@@ -152,22 +157,6 @@ export function GoalEditor({ onNotify }: GoalEditorProps) {
       imageDataUrl: null,
       deadlineDate: currentPeriod.lastDayISO,
     });
-  };
-
-  const handleImageFile = (file: File | null | undefined) => {
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setError('Solo se permiten archivos de imagen (PNG, JPG, WEBP, etc.).');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setDraft((prev) => (prev ? { ...prev, imageDataUrl: reader.result as string } : prev));
-        setError(null);
-      }
-    };
-    reader.readAsDataURL(file);
   };
 
   const handleSaveDraft = (e: React.FormEvent) => {
@@ -488,7 +477,7 @@ export function GoalEditor({ onNotify }: GoalEditorProps) {
                   </div>
                 </div>
 
-                {/* Right Column: SimonDatePicker + Image Dropzone */}
+                {/* Right Column: SimonDatePicker */}
                 <div className="space-y-4 lg:col-span-5">
                   <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">
                     <div className="flex items-center justify-between gap-2">
@@ -504,69 +493,6 @@ export function GoalEditor({ onNotify }: GoalEditorProps) {
                       value={draft.deadlineDate ?? currentPeriod.lastDayISO}
                       onChange={(nextISO) => setDraft({ ...draft, deadlineDate: nextISO })}
                     />
-                  </div>
-
-                  {/* Drag & Drop Image Upload */}
-                  <div className="space-y-1.5">
-                    <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                      Imagen opcional
-                    </span>
-                    <div
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        setIsDraggingImage(true);
-                      }}
-                      onDragLeave={() => setIsDraggingImage(false)}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        setIsDraggingImage(false);
-                        handleImageFile(e.dataTransfer.files?.[0]);
-                      }}
-                      onClick={() => fileInputRef.current?.click()}
-                      className={`flex min-h-[150px] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-4 text-center transition-all ${
-                        isDraggingImage
-                          ? 'border-[#E6007E] bg-[#E6007E]/5'
-                          : 'border-slate-300 bg-slate-50/50 hover:border-[#E6007E]/60 hover:bg-fuchsia-50/20'
-                      }`}
-                    >
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => handleImageFile(e.target.files?.[0])}
-                      />
-                      {draft.imageDataUrl ? (
-                        <div className="flex flex-col items-center gap-2">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={draft.imageDataUrl}
-                            alt="Vista previa de meta"
-                            className="h-24 w-auto rounded-lg border border-slate-200 object-contain shadow-sm"
-                          />
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDraft({ ...draft, imageDataUrl: null });
-                            }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 hover:bg-red-100"
-                          >
-                            <Trash2 className="h-3 w-3" /> Quitar imagen
-                          </button>
-                        </div>
-                      ) : (
-                        <>
-                          <span className="grid h-10 w-10 place-items-center rounded-full bg-white text-[#E6007E] shadow-sm ring-1 ring-slate-200">
-                            <Upload className="h-4 w-4" />
-                          </span>
-                          <span className="text-xs font-bold text-slate-700">
-                            Arrastrá una imagen o hacé clic
-                          </span>
-                          <span className="text-[11px] text-slate-400">PNG, JPG o WEBP</span>
-                        </>
-                      )}
-                    </div>
                   </div>
                 </div>
               </div>
@@ -627,18 +553,9 @@ export function GoalEditor({ onNotify }: GoalEditorProps) {
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
-                      {item.imageDataUrl ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
-                          src={item.imageDataUrl}
-                          alt={item.title}
-                          className="h-14 w-14 shrink-0 rounded-lg border border-slate-200 object-cover"
-                        />
-                      ) : (
-                        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border border-slate-200 bg-slate-50 text-slate-400">
-                          <ImageIcon className="h-5 w-5" />
-                        </span>
-                      )}
+                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-slate-200 bg-[#E6007E]/5 text-[#E6007E]">
+                        <Target className="h-5 w-5" />
+                      </span>
 
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">

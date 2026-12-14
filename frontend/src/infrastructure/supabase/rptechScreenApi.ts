@@ -6,6 +6,8 @@ import {
   type InternalActivitiesData,
   type InternalActivityItem,
   type MonthlyGoalData,
+  type MonthlyGoalItem,
+  type MonthlyGoalStatus,
   type ScreenTickerItem,
   type SlideViewConfig,
   type SlideViewType,
@@ -243,7 +245,7 @@ export async function saveScreenViewsRemote(views: SlideViewConfig[]): Promise<v
   }
 }
 
-/** Lee la meta comercial del mes actual desde `simon_metas`. */
+/** Lee las metas del mes actual desde `simon_metas` (soporta múltiples metas y campos v1.2). */
 export async function getMonthlyGoalRemote(
   anio?: number,
   mes?: number,
@@ -255,46 +257,118 @@ export async function getMonthlyGoalRemote(
 
   const { data, error } = await getSupabase()
     .from('simon_metas')
-    .select('id, anio, mes, porcentaje')
+    .select('id, anio, mes, porcentaje, titulo, estado, visible, fecha_limite, imagen_url, creado_en')
     .eq('anio', targetYear)
     .eq('mes', targetMonth)
-    .maybeSingle();
+    .order('creado_en', { ascending: true });
 
   if (error) throw new Error(error.message);
-  if (!data) return null;
+  if (!data || data.length === 0) return null;
 
-  const row = data as { id: string; anio: number; mes: number; porcentaje: number };
-  return computeMonthlyGoal(row.porcentaje, current.monthName, undefined, row.anio);
+  const rows = data as Array<{
+    id: string;
+    anio: number;
+    mes: number;
+    porcentaje: number;
+    titulo: string | null;
+    estado: string | null;
+    visible: boolean | null;
+    fecha_limite: string | null;
+    imagen_url: string | null;
+  }>;
+
+  const items: MonthlyGoalItem[] = rows.map((row) => ({
+    id: row.id,
+    title: row.titulo?.trim() || 'Meta comercial del mes',
+    progressPercentage: Math.max(0, Math.min(100, Number(row.porcentaje ?? 0))),
+    status: (row.estado as MonthlyGoalStatus) || 'iniciado',
+    visible: row.visible ?? true,
+    imageDataUrl: row.imagen_url ?? null,
+    deadlineDate: row.fecha_limite ?? current.lastDayISO,
+  }));
+
+  const primary = items.find((i) => i.visible) ?? items[0];
+  return computeMonthlyGoal(
+    primary?.progressPercentage ?? 0,
+    current.monthName,
+    items,
+    targetYear,
+  );
 }
 
-/** Guarda o actualiza la meta del mes en `simon_metas` (UNIQUE empresa_id, anio, mes). */
+/** Guarda/sincroniza las metas del mes en `simon_metas` (insert/update/delete por fila). */
 export async function saveMonthlyGoalRemote(
   anio: number,
   mes: number,
   porcentaje: number,
+  items?: MonthlyGoalItem[],
 ): Promise<void> {
   if (!isSupabaseConfigured) return;
   const db = getSupabase();
-  const safePct = Math.max(0, Math.min(100, Math.round(porcentaje)));
-  const { data: existing, error: readErr } = await db
+
+  const { data: existingRows, error: readErr } = await db
     .from('simon_metas')
     .select('id')
     .eq('anio', anio)
-    .eq('mes', mes)
-    .maybeSingle();
+    .eq('mes', mes);
   if (readErr) throw new Error(readErr.message);
 
-  if (existing && (existing as { id?: string }).id) {
-    const { error } = await db
-      .from('simon_metas')
-      .update({ porcentaje: safePct })
-      .eq('id', (existing as { id: string }).id);
+  const existingIds = new Set(
+    ((existingRows ?? []) as Array<{ id: string }>).map((r) => r.id),
+  );
+
+  if (items && items.length > 0) {
+    const keptIds = new Set<string>();
+    for (const item of items) {
+      const payload = {
+        anio,
+        mes,
+        porcentaje: Math.max(0, Math.min(100, Math.round(item.progressPercentage))),
+        titulo: item.title.trim() || 'Meta comercial del mes',
+        estado: item.status || 'iniciado',
+        visible: Boolean(item.visible),
+        fecha_limite: item.deadlineDate || null,
+        imagen_url: item.imageDataUrl || null,
+      };
+      if (UUID_PATTERN.test(item.id) && existingIds.has(item.id)) {
+        keptIds.add(item.id);
+        const { error } = await db.from('simon_metas').update(payload).eq('id', item.id);
+        if (error) throw new Error(error.message);
+      } else {
+        const { data: inserted, error } = await db
+          .from('simon_metas')
+          .insert(payload)
+          .select('id')
+          .single();
+        if (error) throw new Error(error.message);
+        if (inserted && (inserted as { id?: string }).id) {
+          keptIds.add((inserted as { id: string }).id);
+        }
+      }
+    }
+
+    for (const oldId of existingIds) {
+      if (!keptIds.has(oldId)) {
+        await db.from('simon_metas').delete().eq('id', oldId);
+      }
+    }
+    return;
+  }
+
+  // Fallback de una sola meta (por porcentaje)
+  const safePct = Math.max(0, Math.min(100, Math.round(porcentaje)));
+  const firstId = Array.from(existingIds)[0];
+  if (firstId) {
+    const { error } = await db.from('simon_metas').update({ porcentaje: safePct }).eq('id', firstId);
     if (error) throw new Error(error.message);
   } else {
     const { error } = await db.from('simon_metas').insert({
       anio,
       mes,
       porcentaje: safePct,
+      titulo: 'Meta comercial del mes',
+      estado: 'iniciado',
+      visible: true,
     });
     if (error) throw new Error(error.message);
   }
@@ -585,19 +659,21 @@ export interface RptechCatalogsData {
   tiposServicio: Array<{ id: string; nombre: string }>;
   lineasMaquina: Array<{ id: string; nombre: string }>;
   motivosEspera: Array<{ id: string; nombre: string }>;
+  ciudades: Array<{ id: string; nombre: string }>;
 }
 
 /** Carga los catálogos activos reales de RP-TECH ordenados por `orden`. */
 export async function fetchRptechCatalogs(): Promise<RptechCatalogsData> {
   if (!isSupabaseConfigured) {
-    return { modalidades: [], tiposServicio: [], lineasMaquina: [], motivosEspera: [] };
+    return { modalidades: [], tiposServicio: [], lineasMaquina: [], motivosEspera: [], ciudades: [] };
   }
   const db = getSupabase();
-  const [modRes, tiposRes, lineasRes, motivosRes] = await Promise.all([
+  const [modRes, tiposRes, lineasRes, motivosRes, ciudadesRes] = await Promise.all([
     db.from('modalidades').select('id, nombre, remota').eq('activo', true).order('orden', { ascending: true }),
     db.from('tipos_servicio').select('id, nombre').eq('activo', true).order('orden', { ascending: true }),
     db.from('lineas_maquina').select('id, nombre').eq('activo', true).order('orden', { ascending: true }),
     db.from('motivos_espera').select('id, nombre').eq('activo', true).order('orden', { ascending: true }),
+    db.from('ciudades').select('id, nombre').eq('activo', true).order('nombre', { ascending: true }),
   ]);
 
   const toList = (rows: unknown): Array<{ id: string; nombre: string }> =>
@@ -614,7 +690,62 @@ export async function fetchRptechCatalogs(): Promise<RptechCatalogsData> {
     tiposServicio: toList(tiposRes.data),
     lineasMaquina: toList(lineasRes.data),
     motivosEspera: toList(motivosRes.data),
+    ciudades: toList(ciudadesRes.data),
   };
+}
+
+export interface RptechCiudadRow {
+  id: string;
+  nombre: string;
+  pide_distrito: boolean;
+  orden: number;
+  activo: boolean;
+}
+
+/** Lista todas las ciudades de RP-TECH (activas e inactivas) ordenadas por `orden`. */
+export async function listCiudadesRemote(): Promise<RptechCiudadRow[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await getSupabase()
+    .from('ciudades')
+    .select('id, nombre, pide_distrito, orden, activo')
+    .order('nombre', { ascending: true });
+  if (error) {
+    if (error.code === '42501') return [];
+    throw new Error(error.message);
+  }
+  return (data ?? []) as RptechCiudadRow[];
+}
+
+/** Crea una nueva ciudad en la tabla `ciudades` de RP-TECH. */
+export async function createCiudadRemote(input: {
+  nombre: string;
+  pide_distrito?: boolean;
+  orden?: number;
+}): Promise<RptechCiudadRow> {
+  const { data, error } = await getSupabase()
+    .from('ciudades')
+    .insert({
+      nombre: input.nombre.trim(),
+      pide_distrito: Boolean(input.pide_distrito),
+      orden: Number.isFinite(input.orden) ? Number(input.orden) : 100,
+      activo: true,
+    })
+    .select('id, nombre, pide_distrito, orden, activo')
+    .single();
+  if (error) throw new Error(error.message);
+  return data as RptechCiudadRow;
+}
+
+/** Activa o desactiva una ciudad en `ciudades`. */
+export async function toggleCiudadRemote(id: string, activo: boolean): Promise<void> {
+  const { error } = await getSupabase().from('ciudades').update({ activo }).eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+/** Elimina una ciudad de `ciudades` (si no está referenciada). */
+export async function deleteCiudadRemote(id: string): Promise<void> {
+  const { error } = await getSupabase().from('ciudades').delete().eq('id', id);
+  if (error) throw new Error(error.message);
 }
 
 export interface RptechClientOption {

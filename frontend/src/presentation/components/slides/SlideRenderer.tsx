@@ -16,6 +16,7 @@ import {
   selectCurrentView,
   useScreenPlayerStore,
 } from '../../../application/store/screenPlayerStore';
+import { useAuthStore } from '../../../application/store/authStore';
 import { useSimonModuleStore } from '../../../application/store/simonModuleStore';
 import {
   computeRankingMes,
@@ -156,6 +157,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
     })),
   );
   const tipo = viewTipo ?? currentView?.tipo;
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const { dataset, hydrated, hydrate } = useSimonModuleStore();
   const [rpcProgramacion, setRpcProgramacion] = useState<VistaProgramacionResponse | null>(null);
   const [rpcProgramacionOffline, setRpcProgramacionOffline] = useState(false);
@@ -177,7 +179,13 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
   // Para "Servicios de hoy" y "Próximos servicios" consulta RP-TECH RPC `simon_vista_programacion`.
   // Contrato v1.2: si RP-TECH falla, conserva los últimos datos y marca sin conexión (nunca datos de ejemplo).
   useEffect(() => {
-    if (!isSupabaseConfigured || (tipo !== 'servicios' && tipo !== 'proximos_servicios')) return;
+    if (
+      !isSupabaseConfigured ||
+      !isAuthenticated ||
+      (tipo !== 'servicios' && tipo !== 'proximos_servicios')
+    ) {
+      return;
+    }
     let cancelled = false;
     const fetchProgramacion = () => {
       supabaseModuleRepository
@@ -191,7 +199,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
         })
         .catch((err: unknown) => {
           const msg = err instanceof Error ? err.message : String(err);
-          console.error('[RP-TECH] simon_vista_programacion error:', msg);
+          console.warn('[RP-TECH] simon_vista_programacion:', msg);
           if (!cancelled) {
             setRpcProgramacionOffline(true);
             setRpcProgramacionError(msg);
@@ -204,11 +212,17 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [tipo, screenCode]);
+  }, [isAuthenticated, tipo, screenCode]);
 
   // Para "Puntualidad de hoy" y "Puntualidad por equipo" consulta RP-TECH RPC `simon_vista_puntualidad_dia`.
   useEffect(() => {
-    if (!isSupabaseConfigured || (tipo !== 'puntualidad' && tipo !== 'puntualidad_equipos')) return;
+    if (
+      !isSupabaseConfigured ||
+      !isAuthenticated ||
+      (tipo !== 'puntualidad' && tipo !== 'puntualidad_equipos')
+    ) {
+      return;
+    }
     let cancelled = false;
     const fetchDia = () => {
       supabaseModuleRepository
@@ -217,7 +231,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
           if (!cancelled && res) setRpcDia(res);
         })
         .catch((err: unknown) => {
-          console.error('[RP-TECH] simon_vista_puntualidad_dia error:', err);
+          console.warn('[RP-TECH] simon_vista_puntualidad_dia:', err);
           if (!cancelled) setRpcDia(null);
         });
     };
@@ -227,11 +241,11 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [tipo, screenCode]);
+  }, [isAuthenticated, tipo, screenCode]);
 
   // Para "Puntualidad semanal" consulta RP-TECH RPC `simon_vista_puntualidad_semana` (2 semanas paginadas).
   useEffect(() => {
-    if (!isSupabaseConfigured || tipo !== 'puntualidad_semana') return;
+    if (!isSupabaseConfigured || !isAuthenticated || tipo !== 'puntualidad_semana') return;
     let cancelled = false;
     const Mondays = pinnedWeek2 && pinnedWeek2 !== pinnedWeek1 ? [pinnedWeek1, pinnedWeek2] : [pinnedWeek1];
     Promise.all(
@@ -250,11 +264,11 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
     return () => {
       cancelled = true;
     };
-  }, [tipo, screenCode, pinnedWeek1, pinnedWeek2]);
+  }, [isAuthenticated, tipo, screenCode, pinnedWeek1, pinnedWeek2]);
 
   // Para "Puntualidad mensual" consulta RP-TECH RPC `simon_vista_puntualidad_mes`.
   useEffect(() => {
-    if (!isSupabaseConfigured || tipo !== 'puntualidad_mes') return;
+    if (!isSupabaseConfigured || !isAuthenticated || tipo !== 'puntualidad_mes') return;
     let cancelled = false;
     supabaseModuleRepository
       .getVistaPuntualidadMes(undefined, pinnedMonth?.anio, pinnedMonth?.mes)
@@ -267,7 +281,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({ viewTipo }) => {
     return () => {
       cancelled = true;
     };
-  }, [tipo, pinnedMonth?.anio, pinnedMonth?.mes]);
+  }, [isAuthenticated, tipo, pinnedMonth?.anio, pinnedMonth?.mes]);
 
   const programacionData = useMemo<VistaProgramacionResponse>(() => {
     if (rpcProgramacion) return rpcProgramacion;

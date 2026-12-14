@@ -100,6 +100,7 @@ export function ServiceEditor({
     time: service.time ?? '',
     technicianName: initialTech,
     clientName: parsedClient.client,
+    clientCity: parsedClient.city,
     serviceDescription: initialServiceDesc,
     machineModel: initialEquipment,
     state: service.state,
@@ -114,6 +115,7 @@ export function ServiceEditor({
 
   const [serviceOptions, setServiceOptions] = useState<string[]>(SERVICIO_OPTIONS);
   const [equipmentOptions, setEquipmentOptions] = useState<string[]>(EQUIPO_OPTIONS);
+  const [cityOptions, setCityOptions] = useState<string[]>([]);
   const [clientSuggestions, setClientSuggestions] = useState<string[]>([]);
 
   useEffect(() => {
@@ -127,6 +129,9 @@ export function ServiceEditor({
         }
         if (catalogs.lineasMaquina.length > 0) {
           setEquipmentOptions(catalogs.lineasMaquina.map((l) => l.nombre));
+        }
+        if (catalogs.ciudades.length > 0) {
+          setCityOptions(catalogs.ciudades.map((c) => c.nombre));
         }
       })
       .catch(() => {
@@ -236,7 +241,7 @@ export function ServiceEditor({
         priority: draft.priority,
         time: normalizedTime,
         technicianName: tech || 'Sin asignar',
-        clientName: client,
+        clientName: draft.clientCity.trim() ? `${client} (${draft.clientCity.trim()})` : client,
         modality: draft.modality,
         serviceDate: draft.serviceDate,
         serviceDescription: servicio,
@@ -329,7 +334,7 @@ export function ServiceEditor({
               className="grid grid-cols-1 gap-3 sm:grid-cols-2"
             >
               {/* Cliente * */}
-              <label className="block min-w-0 text-xs font-bold text-slate-700 sm:col-span-2">
+              <label className="block min-w-0 text-xs font-bold text-slate-700">
                 Cliente <span className="text-[#E6007E]">*</span>
                 <input
                   ref={(el) => {
@@ -352,6 +357,24 @@ export function ServiceEditor({
                     <option key={name} value={name} />
                   ))}
                 </datalist>
+              </label>
+
+              {/* Ciudad (catálogo `ciudades` de RP-TECH) */}
+              <label className="block min-w-0 text-xs font-bold text-slate-700">
+                Ciudad <span className="font-normal text-slate-400">(opcional)</span>
+                <select
+                  name="clientCity"
+                  value={draft.clientCity}
+                  onChange={(e) => setDraft((c) => ({ ...c, clientCity: e.target.value }))}
+                  className={`mt-1 block w-full cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold ${focusStyle}`}
+                >
+                  <option value="">Sin especificar</option>
+                  {withCurrent(cityOptions, draft.clientCity).map((city) => (
+                    <option key={city} value={city}>
+                      {city}
+                    </option>
+                  ))}
+                </select>
               </label>
 
               {/* Servicio * (obligatorio) */}
