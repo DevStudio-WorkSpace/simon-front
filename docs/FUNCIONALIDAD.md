@@ -2,7 +2,7 @@
 
 Estado de lo que el sistema hace hoy. **Cada cambio de código que altere comportamiento debe actualizar este archivo** en el mismo pull request. Si algo no está verificado, márcalo como `(sin verificar)`.
 
-Última revisión: 2026-12-11.
+Última revisión: 2026-12-14. Base de datos: RP-TECH (ver sección 5). Verificado en el navegador con sesión de RP-TECH el mismo día (ver sección 9). Lo que sigue marcado como pendiente sale de `docs/simon-front-correcciones.md`.
 
 ## 1. Piezas
 
@@ -15,9 +15,9 @@ Estado de lo que el sistema hace hoy. **Cada cambio de código que altere compor
 ## 2. La TV
 
 - **Rotación:** muestra las vistas activas en el orden de la configuración. Cada vista dura `secondsPerSlide` (10 s por defecto). Un reloj de rotación decide cuándo cambiar.
-- **Control remoto y teclas:** flecha izquierda anterior, derecha siguiente, OK pausa o play. El control se guarda en Supabase (`screen_control`) y la TV lo relee cada 2 s, así que un cambio hecho en el admin se refleja en la TV.
-- **Pausa:** al pausar, la TV se queda en la vista actual. Ninguna variable de entorno controla la reanudación; el código actual no reanuda sola (sin verificar).
-- **Tema:** claro u oscuro, guardado en `localStorage` (`simon-screen-theme`) y en Supabase. Con tema oscuro, `globals.css` redefine los colores blancos. Las filas alternas de servicios y puntualidad ya tienen color oscuro. El texto gris claro (`text-slate-500/600`) no está ajustado (sin verificar en la TV).
+- **Control remoto y teclas:** flecha izquierda anterior, derecha siguiente, OK pausa o play. El estado (vista actual, pausa, tema y música) está en la fila `simon_pantalla_estado` de RP-TECH. La TV se suscribe por Realtime, así que un cambio hecho en el admin se refleja en la TV sin esperar un ciclo fijo (sin verificar en la TV real).
+- **Pausa:** al pausar, la TV se queda en la vista actual. Si `pausa_hasta` ya venció, la TV vuelve a rotar sola (regla de RP-TECH, sin verificar en la TV real).
+- **Tema:** claro u oscuro, guardado en `localStorage` (`simon-screen-theme`) y en RP-TECH (`simon_pantalla_estado.tema`). Con tema oscuro, `globals.css` redefine los colores blancos. Las filas alternas de servicios y puntualidad ya tienen color oscuro. El texto gris claro (`text-slate-500/600`) no está ajustado (sin verificar en la TV).
 - **Paginación:** la vista de servicios pasa páginas (1/2, 2/2) antes de cambiar de vista.
 - **Contador del encabezado:** las páginas internas de Servicios de hoy cuentan en el total. Con 5 vistas y 2 páginas de servicios, el indicador muestra 1/6.
 
@@ -54,33 +54,45 @@ El admin también muestra un aviso cuando hay cambios guardándose o un guardado
 
 ## 5. Datos y dónde viven
 
-| Dato | Fuente | Copia local |
+La base es **RP-TECH** (Supabase). La URL y la clave publicable vienen de `NEXT_PUBLIC_RPTECH_SUPABASE_URL` y `NEXT_PUBLIC_RPTECH_SUPABASE_ANON_KEY`; si faltan, se usan las de simon-admin (solo para compatibilidad). El proyecto de simon-admin ya no es la fuente de datos. Las tablas y funciones están descritas en `docs/tablas-rptech-para-simon.md` y `docs/contrato-vistas-simon.md` (v1.2, en el repo de RP-TECH).
+
+| Dato | Fuente en RP-TECH | Copia local |
 | --- | --- | --- |
-| Servicios de la TV | Supabase `services` (antes la TV pide la función `simon_vista_programacion`; si no existe, usa `services`) | `simon-local-services` (solo sin credenciales) |
-| Anuncios | Supabase `announcements` | — |
-| Control de la TV | Supabase `screen_control` | — |
-| Puntualidad de la TV y tema | Supabase `music_control`, filas ocultas `TV-SALA-01__punctuality` y `TV-SALA-01__theme` (JSON en `playlist_id`) | — |
-| Módulo Sprint 2 | Supabase `simon_*` | `simon-s2-dataset-v1` (respaldo) y `simon-s2-pending-v1` (cambios sin confirmar) |
+| Servicios de hoy y próximos | `rpc simon_vista_programacion`; tabla `simon_servicios_manuales` (admin) | — |
+| Puntualidad de hoy, semanal, mensual, comparación por equipo | `rpc simon_vista_puntualidad_dia`, `_semana`, `_mes` | — |
+| Personal, marcaciones, novedades, notas de día | `asistencia_personas`, `asistencia_marcaciones`, `asistencia_novedades`, `asistencia_notas_dia` | — |
+| Configuración de asistencia y de pantalla | `asistencia_configuracion`, `simon_configuracion` | — |
+| Importación del huellero | `rpc asistencia_importar_marcaciones`; historial en `asistencia_importaciones` | — |
+| Anuncios | `simon_anuncios` (Realtime) | `simon-local-announcements` (solo sin conexión) |
+| Cinta (ticker) | `simon_cinta` (Realtime) | — |
+| Meta del mes | `simon_metas` | — |
+| Actividades y bitácora | `simon_actividades`, `simon_actividades_bitacora` | — |
+| Estado de la TV (vista, pausa, tema, música) | `simon_pantalla_estado` (Realtime); vistas en `simon_pantalla_vistas` | — |
+| Pantallas y vinculación del usuario de la TV | `simon_pantallas`; `rpc simon_vincular_pantalla` | — |
+| Catálogos de servicio | `modalidades`, `tipos_servicio`, `lineas_maquina`, `motivos_espera`, `buscar_clientes` | — |
 
-### Funciones RPC que llama la app
+- **Guardado fila por fila:** cada formulario del admin hace `insert`, `update` o `delete` de su fila. Ya no se sube todo el dataset en cada guardado.
+- **Límites de lectura:** `loadSimonDataset` lee hasta 1000 marcaciones y 500 novedades. Si hay más, el admin muestra datos incompletos sin avisar (pendiente: paginar o filtrar por fechas).
+- **Sin conexión:** sin `NEXT_PUBLIC_RPTECH_*` (ni `NEXT_PUBLIC_SUPABASE_*`) la app usa datos locales de prueba. Nunca como respaldo en producción.
 
-- `simon_vista_programacion`: la TV la pide para Servicios de hoy. **No existe en simon-admin**, así que la TV usa la tabla `services`.
-- `simon_vista_puntualidad_dia`, `simon_vista_puntualidad_semana`, `simon_vista_puntualidad_mes`, `simon_importar_marcaciones` y `simon_orden`: están definidas en `SupabaseModuleRepository.ts`, pero ninguna pantalla las llama. Tampoco existen en simon-admin. Su contrato está en `docs/contrato-vistas-simon.md`.
-- `simon_vista_proximos`: aparece en `docs/supabase/BASE-DE-DATOS.md`; no hay código que la llame.
+### Pendiente de migración a RP-TECH (según `docs/simon-front-correcciones.md`)
 
-### Sincronización del módulo Sprint 2
+- `punctualityApi.ts` aún guarda la configuración de puntualidad en la fila `TV-SALA-01__punctuality` de `music_control`. RP-TECH ya no la usa.
+- `simon_ajustar_pantalla` reemplaza `music_control` para música y tema. Hay que confirmar que toda la música y el tema pasan por ahí.
+- `simon_pantalla_vistas` debe reemplazar la lectura de vistas por `screen_control.views_config`, si todavía existe ese camino.
+- El ranking no tiene datos en RP-TECH; sigue en la rotación en código hasta que se quite.
+- Servicios de hoy debe usar el campo `ubicacion` de RP-TECH, no la ciudad del nombre del cliente.
 
-- **Al cargar:** primero se muestra la copia local, y después se reemplaza por lo que haya en Supabase. Si hay un cambio pendiente, ese cambio gana.
-- **Al guardar:** la pantalla y la copia local se actualizan al instante. El guardado a Supabase va en cola, y uno empieza cuando termina el anterior.
-- **Qué se borra en Supabase:** solo las filas que la última versión confirmada tenía y el dataset nuevo ya no tiene (`lastSynced` en `simonApi.ts`). Un navegador con copia vieja no borra datos que no conoce.
-- **Si falla:** el cambio queda en `simon-s2-pending-v1` y se reintenta cada 5 s. El admin muestra el error.
-- **Limitaciones conocidas:** la TV solo carga Sprint 2 al abrirse, sin refresco en vivo. Supabase devuelve como máximo 1000 filas por consulta.
 
 ## 6. Acceso y seguridad
 
-- El login del admin es de interfaz. Hay un botón **Autocompletar demo** que llena credenciales de prueba. No hay autenticación real: las tablas de Supabase permiten lectura y escritura a `anon`.
-- Las claves del proyecto van en `frontend/.env.local` (no se sube). Solo se usa la clave publicable.
-- Asesores de seguridad de Supabase: sin avisos al 2026-12-07.
+- **Inicio de sesión real** con Supabase Auth (`signInWithPassword`). Sin sesión, RP-TECH responde `42501` y no se muestran datos. Código: `frontend/src/application/store/authStore.ts`.
+- **Roles** (metadatos del usuario): `coordinacion`, `gerencia`, `admin` y `pantalla`. El rol `pantalla` es el de la TV; un técnico no entra al módulo (RP-TECH responde `42501`).
+- La empresa sale del usuario que inició sesión; el front no envía `empresa_id`.
+- Las claves van en `frontend/.env.local` (ignorado por Git) y en Vercel. Solo se usa la clave publicable; nunca `service_role`.
+- Pendiente: en la pestaña de login del admin, el botón **Autocompletar demo** y la contraseña de demo (`simon2026`) solo aplican sin Supabase; confirmar que no quedan en producción (sin verificar).
+- Pendiente: las políticas de simon-admin son públicas (`anon`). Ya no aplican a RP-TECH, que exige sesión.
+
 
 ## 7. Reglas de asistencia (Sprint 2)
 
@@ -89,11 +101,22 @@ El admin también muestra un aviso cuando hay cambios guardándose o un guardado
 - Novedades mandan sobre la marcación; la marcación manda sobre la falta con aviso.
 - Las reglas viven en `frontend/src/infrastructure/mocks/sprint2/attendanceEngine.ts` y en la configuración del admin.
 
-## 8. Problemas conocidos
+## 8. Problemas conocidos (al 2026-12-14)
 
-- Pruebas: 45 de 45 pasan al 2026-12-11.
-- La TV pide `simon_vista_programacion` a simon-admin, que no la tiene. Funciona con respaldo, pero el contrato con RP-TECH no está cerrado.
-- El texto del servicio «Activ.» no coincide con el commit que lo agregó («Act.»).
-- Los datos de prueba de Sprint 2 (308 marcaciones y 4 novedades) se perdieron de la base al sincronizar con una copia vieja. Sin restaurar al 2026-12-07.
-- Texto gris en tema oscuro sin ajustar.
-- Las políticas de Supabase son públicas. Falta login real.
+1. **Producción apunta a simon-admin.** En Vercel, `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` apuntan a simon-admin, y no hay variables `NEXT_PUBLIC_RPTECH_*`. Hay que cambiarlas antes de dar la app por conectada a RP-TECH.
+2. **Pruebas:** 43 de 45 pasan. Fallan 2 pruebas de `ScreenSlides.test.tsx` ("edita el formulario y guarda solo al confirmar" y "crea números consecutivos y lleva el foco a la fila nueva").
+3. **Servicios borrados en simon-admin:** la tabla `services` bajó de 16 a 12 filas entre el 11 y el 13 de diciembre. No se identificó qué servicios ni quién los borró (no hay logs de DELETE). Ver el informe del 14 de diciembre.
+4. **Número de orden por posición:** en el código nuevo, `#0001`, `#0002`… se asignan por el orden de creación de la lista. Al borrar un servicio, los siguientes cambian de número.
+5. **Nombre de «Activ.»:** el commit `765e43c` dice «Act.» y el código dice «Activ.». Confirmar cuál se quiere.
+6. **Límites de lectura:** marcaciones (1000) y novedades (500) sin paginar (sección 5).
+7. **Pendientes de migración** (sección 5, subsección "Pendiente").
+8. **Texto gris en tema oscuro** sin ajustar (sin verificar en la TV).
+
+## 9. Verificación con RP-TECH (2026-12-14)
+
+Probado en el navegador contra `localhost:3002` con sesión iniciada en RP-TECH (cuenta de gerencia para el admin y cuenta de pantalla para la TV). Solo lectura: no se guardó ni se cambió nada.
+
+- **Admin (`/admin`):** entra con la sesión; muestra el estado de la TV (`TV-SALA-01`), la secuencia de 8 vistas (2 activas en ese momento: Servicios de hoy y Próximos servicios), música de fondo y tema. Sin errores en consola.
+- **TV (`/pantalla/TV-SALA-01`):** muestra Servicios de hoy con datos de RP-TECH (3 servicios, 0 urgentes, 1 sin técnico, 1 por cotizar). Sin errores en consola.
+- **Peticiones de red:** el registro del navegador no mostró llamadas a `rest/v1` durante la sesión (el registro se reinició al navegar). No se verificó el host de cada llamada.
+- **Pendiente de verificar:** guardar cambios desde el admin, pausa y siguiente en la TV, Realtime y las vistas de puntualidad (están ocultas en la secuencia actual).

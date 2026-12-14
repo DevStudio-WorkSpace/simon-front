@@ -1,5 +1,7 @@
 -- ============================================================================
--- SIMON — esquema de referencia de Supabase (proyecto simon-admin)
+-- SIMON — esquema de referencia de Supabase (proyecto simon-admin) — LEGADO
+-- Estado al 2026-12-14: NO es el esquema vigente. La base de SIMON es RP-TECH:
+-- ver docs/tablas-rptech-para-simon.md. Este archivo queda como histórico.
 -- Exportado el 2026-12-07 desde la base real. Es documentación: NO lo ejecutes
 -- sobre la base existente. Para cambios, usa una migración nueva en
 -- docs/supabase/migraciones/ (ver README de esta carpeta).

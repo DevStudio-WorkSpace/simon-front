@@ -53,13 +53,12 @@ En Node 26 las pruebas con jsdom necesitan `NODE_OPTIONS=--no-experimental-webst
 
 ## Base de datos
 
-El esquema real está en [`docs/supabase/esquema.sql`](docs/supabase/esquema.sql). Resumen:
+La base de SIMON es **RP-TECH** (Supabase). El front se conecta con `NEXT_PUBLIC_RPTECH_SUPABASE_URL` y `NEXT_PUBLIC_RPTECH_SUPABASE_ANON_KEY`, y **todas las llamadas exigen sesión** (`signInWithPassword`).
 
-- Tablas de la TV: `announcements`, `services`, `service_board`, `screen_control`, `music_control`.
-- Tablas de Sprint 2: `simon_configuracion`, `simon_personas`, `simon_marcaciones`, `simon_novedades`, `simon_servicios_manuales`, `simon_importaciones`, `simon_motivos_sin_registro`.
-- RLS activo. Las políticas actuales son públicas (`anon`) porque el admin aún no tiene login. Es una deuda conocida: no la uses como modelo para datos sensibles nuevos.
-
-Si necesitas un cambio de esquema, no lo apliques tú. Escribe una migración en `docs/supabase/migraciones/AAAA-MM-DD_descripcion.sql` y pídele al responsable que la aplique. Detalles en [`docs/supabase/README.md`](docs/supabase/README.md). Para migrar a otra Supabase, ver [`docs/supabase/MIGRACION-A-SUPABASE-EXTERNA.md`](docs/supabase/MIGRACION-A-SUPABASE-EXTERNA.md).
+- Qué tablas y funciones usa el front: [`docs/tablas-rptech-para-simon.md`](docs/tablas-rptech-para-simon.md) y [`docs/contrato-vistas-simon.md`](docs/contrato-vistas-simon.md) (v1.2 en el repo de RP-TECH).
+- Plan de conexión y qué está pendiente: [`docs/simon-front-correcciones.md`](docs/simon-front-correcciones.md).
+- **No crear tablas ni migraciones desde el front.** Si falta algo, se le pide a RP-TECH.
+- La base antigua de simon-admin (`docs/supabase/esquema.sql`, `BASE-DE-DATOS.md`, `MIGRACION-A-SUPABASE-EXTERNA.md`) es histórica.
 
 ## Reglas de trabajo
 

@@ -1,5 +1,7 @@
 # Migración a la Supabase externa
 
+> **Superada (2026-12-14).** La base de RP-TECH ya tiene las tablas y funciones de SIMON. Las fases B (crear esquema) y C (copiar datos) de esta guía **no se hacen**: chocan con tablas que ya existen en RP-TECH y dejarían expuesto al personal. Ver `docs/simon-front-correcciones.md`, sección 0.
+
 Guía para quien vaya a mover SIMON de `simon-admin` a la Supabase externa (la que comparte RP-TECH). Está pensada para que otra persona o un agente que no conozca el proyecto pueda empezar con esta sola guía.
 
 Estado al 2026-12-11. Supuesto de partida: **la Supabase externa reemplazará a `simon-admin` y tendrá todo lo que hoy tiene `simon-admin`, más las funciones `simon_vista_*` de RP-TECH.** Si ese supuesto cambia, revisar la sección 8.

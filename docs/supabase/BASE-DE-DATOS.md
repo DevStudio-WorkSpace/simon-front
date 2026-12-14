@@ -1,5 +1,7 @@
 # Base de datos de SIMON
 
+> **Estado al 2026-12-14: documento histórico de simon-admin.** La base de SIMON ahora es RP-TECH. Para tablas, columnas y funciones vigentes usar `docs/tablas-rptech-para-simon.md` y `docs/contrato-vistas-simon.md`; para el plan de conexión, `docs/simon-front-correcciones.md`.
+
 Este documento explica qué datos usa SIMON, dónde viven hoy, qué pide el ajuste del Sprint 2 (5 de diciembre de 2026) y qué hay que solicitar al equipo del backend existente (RP-TECH) para conectarlo.
 
 Última revisión: 2026-12-11. Las columnas de la base actual se tomaron de Supabase; el contrato del backend se tomó del ajuste del Sprint 2.

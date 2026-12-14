@@ -1,6 +1,8 @@
 # Supabase de SIMON
 
-Esta carpeta documenta la base de datos del proyecto **simon-admin** para quien no tiene acceso a Supabase. Con esto puedes diseñar, programar y probar cambios sin la cuenta.
+Esta carpeta documenta la base **antigua** de SIMON (proyecto **simon-admin**). **La base vigente es RP-TECH:** sus tablas y funciones están en `docs/tablas-rptech-para-simon.md` y `docs/contrato-vistas-simon.md`, y el plan de conexión en `docs/simon-front-correcciones.md`.
+
+Los cambios de esquema ya **no se proponen aquí**: se piden a RP-TECH, que los agrega con su migración y sus pruebas. El front no crea tablas.
 
 ## Lo que necesitas saber
 
@@ -25,7 +27,11 @@ Esta carpeta documenta la base de datos del proyecto **simon-admin** para quien 
 3. Abre un pull request con el código y la migración. El responsable de Supabase la revisa y la aplica.
 4. Cuando la migración esté aplicada, actualiza `esquema.sql` en el mismo pull request.
 
-## Levantar una base nueva (otro proyecto de Supabase)
+## Base nueva (historial)
+
+Los pasos de esta sección eran para levantar una base propia. **No aplican a RP-TECH.** Se conservan solo como referencia de simon-admin.
+
+## Levantar una base nueva (historial, no aplicar)
 
 1. Crear el proyecto y ejecutar `esquema.sql` completo en el SQL Editor. Crea las tablas, el RLS y las políticas públicas. Ya incluye el estado `cotizar` de `services`.
 2. No volver a ejecutar las migraciones de `migraciones/` que ya estén en `esquema.sql`. La de `cotizar` es repetible, pero no hace falta.
