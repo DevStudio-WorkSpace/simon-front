@@ -89,7 +89,7 @@ La base es **RP-TECH** (Supabase). La URL y la clave publicable vienen de `NEXT_
 - **Inicio de sesión real** con Supabase Auth (`signInWithPassword`). Sin sesión, RP-TECH responde `42501` y no se muestran datos. Código: `frontend/src/application/store/authStore.ts`.
 - **Roles** (metadatos del usuario): `coordinacion`, `gerencia`, `admin` y `pantalla`. El rol `pantalla` es el de la TV; un técnico no entra al módulo (RP-TECH responde `42501`).
 - La empresa sale del usuario que inició sesión; el front no envía `empresa_id`.
-- Las claves van en `frontend/.env.local` (ignorado por Git) y en Vercel. Solo se usa la clave publicable; nunca `service_role`.
+- Las claves van en `frontend/.env.local` (ignorado por Git) y en las variables de Vercel del proyecto `simon-front-eight`. Solo se usa la clave publicable; nunca `service_role`.
 - Pendiente: en la pestaña de login del admin, el botón **Autocompletar demo** y la contraseña de demo (`simon2026`) solo aplican sin Supabase; confirmar que no quedan en producción (sin verificar).
 - Pendiente: las políticas de simon-admin son públicas (`anon`). Ya no aplican a RP-TECH, que exige sesión.
 
@@ -103,7 +103,8 @@ La base es **RP-TECH** (Supabase). La URL y la clave publicable vienen de `NEXT_
 
 ## 8. Problemas conocidos (al 2026-12-14)
 
-1. **Producción apunta a simon-admin.** En Vercel, `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` apuntan a simon-admin, y no hay variables `NEXT_PUBLIC_RPTECH_*`. Hay que cambiarlas antes de dar la app por conectada a RP-TECH.
+1. **Proyecto de Vercel.** La app de producción es `https://simon-front-eight.vercel.app` y ya usa RP-TECH. El proyecto `simon-tv` (otra cuenta) sigue apuntando a simon-admin; no es el de producción.
+1b. **Admin vs TV en producción.** Con la misma cuenta, la TV muestra servicios (RPC `simon_vista_programacion`) y el admin muestra la tabla vacía (`simon_servicios_manuales`). Causa sin confirmar.
 2. **Pruebas:** 43 de 45 pasan. Fallan 2 pruebas de `ScreenSlides.test.tsx` ("edita el formulario y guarda solo al confirmar" y "crea números consecutivos y lleva el foco a la fila nueva").
 3. **Servicios borrados en simon-admin:** la tabla `services` bajó de 16 a 12 filas entre el 11 y el 13 de diciembre. No se identificó qué servicios ni quién los borró (no hay logs de DELETE). Ver el informe del 14 de diciembre.
 4. **Número de orden por posición:** en el código nuevo, `#0001`, `#0002`… se asignan por el orden de creación de la lista. Al borrar un servicio, los siguientes cambian de número.
@@ -120,3 +121,10 @@ Probado en el navegador contra `localhost:3002` con sesión iniciada en RP-TECH 
 - **TV (`/pantalla/TV-SALA-01`):** muestra Servicios de hoy con datos de RP-TECH (3 servicios, 0 urgentes, 1 sin técnico, 1 por cotizar). Sin errores en consola.
 - **Peticiones de red:** el registro del navegador no mostró llamadas a `rest/v1` durante la sesión (el registro se reinició al navegar). No se verificó el host de cada llamada.
 - **Pendiente de verificar:** guardar cambios desde el admin, pausa y siguiente en la TV, Realtime y las vistas de puntualidad (están ocultas en la secuencia actual).
+
+### Producción (`https://simon-front-eight.vercel.app`), 2026-12-14
+
+- Con sesión de la cuenta de pantalla: la TV muestra Servicios de hoy (3 servicios) y Próximos servicios (1 solicitud) desde RP-TECH (RPC `simon_vista_programacion`).
+- Con la misma cuenta, el admin muestra la vista de Servicios de hoy vacía ("No hay servicios"), Personal y Asistencia sin filas. Las tablas se leen directamente (`simon_servicios_manuales`, `asistencia_personas`). Causa sin confirmar (permisos o datos).
+- El admin muestra la cuenta con rol "coordinacion", no "pantalla".
+- Solo lectura. No se guardó nada.
