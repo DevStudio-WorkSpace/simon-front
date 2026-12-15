@@ -88,8 +88,16 @@ function modalityFromRptech(
   return 'visita';
 }
 
-function stateFromRptech(estado: string, hasTech: boolean): ServiceState {
-  if (estado === 'en_espera') return 'espera_repuesto';
+function stateFromRptech(
+  estado: string,
+  hasTech: boolean,
+  motivoNombre?: string | null,
+): ServiceState {
+  if (estado === 'en_espera') {
+    const normMotivo = (motivoNombre ?? '').toLowerCase();
+    if (normMotivo.includes('cotiz')) return 'cotizar';
+    return 'espera_repuesto';
+  }
   if (estado === 'atendiendo') return 'atendiendo';
   if (estado === 'terminado') return 'terminado';
   if (!hasTech) return 'sin_tecnico';
@@ -160,7 +168,7 @@ export async function listServices(): Promise<ServiceItem[]> {
       modality: modalityFromRptech(mod),
       serviceDescription: String(tipo?.nombre ?? ''),
       machineModel: String(linea?.nombre ?? ''),
-      state: stateFromRptech(String(r.estado ?? 'programado'), Boolean(techName)),
+      state: stateFromRptech(String(r.estado ?? 'programado'), Boolean(techName), motivo?.nombre),
       waitReason: motivo?.nombre ?? undefined,
       serviceDate: r.fecha ? String(r.fecha) : '',
       closed: false,

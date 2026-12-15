@@ -464,19 +464,19 @@ export async function listActivitiesRemote(): Promise<InternalActivitiesData | n
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const VALID_RPTECH_ACTIVITY_STATES = new Set([
+  'iniciado',
   'asignada',
   'en_curso',
   'pausada_por_servicio',
   'bloqueada',
   'lista_para_revision',
+  'cancelado',
   'validada',
 ]);
 
 function mapActivityStateToRptech(state: string): string {
   if (VALID_RPTECH_ACTIVITY_STATES.has(state)) return state;
-  if (state === 'iniciado') return 'asignada';
-  if (state === 'cancelado') return 'bloqueada';
-  return 'asignada';
+  return 'iniciado';
 }
 
 /** Crea o actualiza una fila en `simon_actividades` y devuelve su UUID real. */

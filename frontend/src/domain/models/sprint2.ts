@@ -54,6 +54,8 @@ export interface ProgramacionServicioItem {
   hora: string | null; // HH:MM
   prioridad: SimonPrioridad;
   estado: SimonServicioEstado;
+  estado_codigo?: string | null;
+  estado_texto?: string | null;
   motivo_espera: string | null;
 }
 

@@ -23,7 +23,7 @@ import {
 import { isSupabaseConfigured } from '../../../infrastructure/supabase/client';
 import { ServiceEditor } from '../slides/ServiceEditor';
 import { newService, stateVariantMap } from '../slides/ServicesSlide';
-import { addDays, dayGroupLabel, dayGroupOf, todayKey } from '../../../lib/serviceDays';
+import { addDays, dayGroupLabel, todayKey } from '../../../lib/serviceDays';
 import { mondayOfWeek, splitClientCity } from '../../../infrastructure/mocks/sprint2/attendanceEngine';
 import { fetchRptechCatalogs } from '../../../infrastructure/supabase/rptechScreenApi';
 import { SimonDatePicker } from './sprint2/SimonDatePicker';
@@ -195,11 +195,7 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
   const pageItems = sorted.slice((safePage - 1) * ADMIN_PAGE_SIZE, safePage * ADMIN_PAGE_SIZE);
 
   const activeToday = items.filter(
-    (item) =>
-      !item.closed &&
-      !item.cancelled &&
-      Boolean(item.serviceDate) &&
-      dayGroupOf(item.serviceDate, today) === 'hoy',
+    (item) => !item.closed && !item.cancelled && item.serviceDate === today,
   );
   const urgentCount = activeToday.filter((item) => item.priority === 'urgente').length;
   const inProgressCount = activeToday.filter((item) => item.state === 'atendiendo').length;
@@ -211,7 +207,7 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
     (item) =>
       !item.closed &&
       !item.cancelled &&
-      (!item.serviceDate || dayGroupOf(item.serviceDate, today) !== 'hoy'),
+      (!item.serviceDate || item.serviceDate > today),
   ).length;
 
   return (
@@ -509,7 +505,9 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
                               'bg-slate-100 text-slate-600 border-slate-200'
                             }`}
                           >
-                            {stateMeta.label}
+                            {item.state === 'espera_repuesto' && item.waitReason
+                              ? item.waitReason
+                              : stateMeta.label}
                           </span>
                           {(item.closed || item.cancelled) && (
                             <span className="ml-1.5 text-xs text-slate-400">

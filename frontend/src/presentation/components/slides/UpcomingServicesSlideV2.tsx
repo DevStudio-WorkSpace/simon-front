@@ -81,6 +81,46 @@ function compareAgenda(a: ProgramacionServicioItem, b: ProgramacionServicioItem)
   );
 }
 
+function resolveUpcomingStateMeta(item: ProgramacionServicioItem): {
+  label: string;
+  classes: string;
+} {
+  const code = (item.estado_codigo || item.estado || 'programado').toLowerCase();
+  const fallbackLabel =
+    code === 'atendiendo'
+      ? 'Atendiendo'
+      : code === 'espera_repuesto' || code === 'en_espera'
+        ? item.motivo_espera || 'En espera'
+        : code === 'espera_respuesta'
+          ? 'Espera de respuesta'
+          : code === 'cotizado' || code === 'cotizar'
+            ? 'Cotizado'
+            : code === 'sin_tecnico'
+              ? 'Sin técnico'
+              : code === 'terminado'
+                ? 'Terminado'
+                : 'Programado';
+
+  const label = item.estado_texto?.trim() || fallbackLabel;
+
+  if (code === 'atendiendo') {
+    return { label, classes: 'bg-sky-100 text-sky-800' };
+  }
+  if (code === 'espera_repuesto' || code === 'espera_respuesta' || code === 'en_espera') {
+    return { label, classes: 'bg-amber-100 text-amber-900' };
+  }
+  if (code === 'cotizado' || code === 'cotizar') {
+    return { label, classes: 'bg-indigo-100 text-indigo-800' };
+  }
+  if (code === 'sin_tecnico') {
+    return { label, classes: 'bg-purple-100 text-purple-800' };
+  }
+  if (code === 'terminado') {
+    return { label, classes: 'bg-emerald-100 text-emerald-700' };
+  }
+  return { label, classes: 'bg-slate-200/85 text-slate-800' };
+}
+
 export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionResponse }) {
   const pageIndex = useScreenPlayerStore((s) => s.pageIndex);
   const setServicesPages = useScreenPlayerStore((s) => s.setServicesPages);
@@ -278,10 +318,17 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
                           )}
                         </td>
                         <td className="px-3 py-2 text-center xl:py-2.5">
-                          <span className="inline-flex w-full max-w-[160px] items-center justify-center gap-1.5 rounded-lg bg-slate-200/85 px-2.5 py-1 font-extrabold text-slate-800 text-[clamp(0.72rem,1.05vw,1.2rem)]">
-                            <CalendarClock className="h-3.5 w-3.5 shrink-0 text-slate-600" />
-                            <span>Programado</span>
-                          </span>
+                          {(() => {
+                            const st = resolveUpcomingStateMeta(item);
+                            return (
+                              <span
+                                className={`inline-flex w-full max-w-[180px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1 font-extrabold text-[clamp(0.72rem,1.05vw,1.2rem)] ${st.classes}`}
+                              >
+                                <CalendarClock className="h-3.5 w-3.5 shrink-0 opacity-80" />
+                                <span className="truncate">{st.label}</span>
+                              </span>
+                            );
+                          })()}
                         </td>
                       </tr>
                     );
