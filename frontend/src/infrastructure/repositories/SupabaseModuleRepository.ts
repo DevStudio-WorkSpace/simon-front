@@ -1,4 +1,5 @@
 import type {
+  CompararFuentesResponse,
   ImportacionFilaInput,
   ImportacionMarcacionesResponse,
   OrdenPantallaResponse,
@@ -44,6 +45,8 @@ export interface ISimonModuleRepository {
       saltar?: boolean;
     },
   ): Promise<void>;
+  /** Compara la programación de RP-TECH vs manuales para validar el cambio de monitor (T10). */
+  compararFuentes(pantalla: string): Promise<CompararFuentesResponse | null>;
 }
 
 /**
@@ -62,9 +65,11 @@ export class SupabaseModuleRepository implements ISimonModuleRepository {
   ): Promise<VistaProgramacionResponse | null> {
     const client = this.getClient();
     if (!client) return null;
+    const fuente = process.env.NEXT_PUBLIC_SIMON_FUENTE?.trim();
     const { data, error } = await client.rpc('simon_vista_programacion', {
       p_pantalla: pantalla,
       ...(fecha ? { p_fecha: fecha } : {}),
+      ...(fuente ? { p_fuente: fuente } : {}),
     });
     if (error) throw new Error(error.message);
     return (data as VistaProgramacionResponse) ?? null;
@@ -161,6 +166,16 @@ export class SupabaseModuleRepository implements ISimonModuleRepository {
       p_ajustes: ajustes,
     });
     if (error) throw new Error(error.message);
+  }
+
+  async compararFuentes(pantalla: string): Promise<CompararFuentesResponse | null> {
+    const client = this.getClient();
+    if (!client) return null;
+    const { data, error } = await client.rpc('simon_comparar_fuentes', {
+      p_pantalla: pantalla,
+    });
+    if (error) throw new Error(error.message);
+    return (data as CompararFuentesResponse) ?? null;
   }
 }
 

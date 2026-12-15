@@ -214,8 +214,17 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, viewTipo }) =
           <span className="h-7 w-0.5 shrink-0 bg-slate-300 xl:h-11" />
         </div>
 
-        {/* Right: hora y número de vista (never wraps) */}
+        {/* Right: marca de copia (si aplica), hora y número de vista (never wraps) */}
         <div className="flex shrink-0 items-center gap-2 whitespace-nowrap sm:gap-2.5 md:gap-3">
+          {process.env.NEXT_PUBLIC_SIMON_FUENTE?.trim() && (
+            <span
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-bold text-indigo-800 text-[clamp(0.66rem,0.85vw,1.05rem)]"
+              title={`Fuente forzada: ${process.env.NEXT_PUBLIC_SIMON_FUENTE}`}
+            >
+              Copia · RP-TECH
+            </span>
+          )}
+
           {paused && (
             <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 font-bold text-amber-900 text-[clamp(0.72rem,0.95vw,1.25rem)]">
               <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500 xl:h-2.5 xl:w-2.5" />

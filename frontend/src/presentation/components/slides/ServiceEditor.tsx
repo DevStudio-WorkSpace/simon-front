@@ -28,10 +28,18 @@ function splitClientAndCity(raw: string): { client: string; city: string } {
   return { client: trimmed, city: '' };
 }
 
-const priorityOptions: Record<ServicePriority, string> = {
-  programado: 'Normal',
-  urgente: 'Urgente',
+const priorityOptions: Record<'critica' | 'alta' | 'media' | 'programada', string> = {
+  critica: 'Crítica',
+  alta: 'Alta',
+  media: 'Media',
+  programada: 'Programada',
 };
+
+function normalizePriorityOption(p: ServicePriority): 'critica' | 'alta' | 'media' | 'programada' {
+  if (p === 'critica' || p === 'alta' || p === 'media' || p === 'programada') return p;
+  if (p === 'urgente') return 'alta';
+  return 'programada';
+}
 const modalityOptions: Record<ServiceModality, string> = {
   visita: 'Visita',
   remoto: 'Remoto',
@@ -96,7 +104,7 @@ export function ServiceEditor({
   const initialEquipment = service.machineModel === 'No asignado' ? '' : service.machineModel;
 
   const [draft, setDraft] = useState({
-    priority: service.priority,
+    priority: normalizePriorityOption(service.priority),
     time: service.time ?? '',
     technicianName: initialTech,
     clientName: parsedClient.client,
@@ -477,7 +485,10 @@ export function ServiceEditor({
                   name="priority"
                   value={draft.priority}
                   onChange={(e) =>
-                    setDraft((c) => ({ ...c, priority: e.target.value as ServicePriority }))
+                    setDraft((c) => ({
+                      ...c,
+                      priority: normalizePriorityOption(e.target.value as ServicePriority),
+                    }))
                   }
                   className={`mt-1 block w-full cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium ${focusStyle}`}
                 >

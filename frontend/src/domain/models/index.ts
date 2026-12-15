@@ -1,4 +1,4 @@
-export type ServicePriority = 'urgente' | 'programado';
+export type ServicePriority = 'critica' | 'alta' | 'media' | 'programada' | 'urgente' | 'programado';
 export type ServiceState =
   'atendiendo' | 'programado' | 'espera_repuesto' | 'sin_tecnico' | 'terminado' | 'cotizar';
 export type ServiceModality = 'visita' | 'remoto' | 'taller';

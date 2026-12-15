@@ -13,6 +13,7 @@ import { AnnouncementsEditor } from '../../presentation/components/admin/Announc
 import { ActivitiesEditor } from '../../presentation/components/admin/ActivitiesEditor';
 import { VistasPruebaPanel } from '../../presentation/components/admin/VistasPruebaPanel';
 import { CiudadesAdminPanel } from '../../presentation/components/admin/CiudadesAdminPanel';
+import { CompararPantallasPanel } from '../../presentation/components/admin/CompararPantallasPanel';
 import { MarcacionesAdminForm } from '../../presentation/components/admin/sprint2/MarcacionesAdminForm';
 import { PersonalAdminForm } from '../../presentation/components/admin/sprint2/PersonalAdminForm';
 import { ImportacionHuelleroForm } from '../../presentation/components/admin/sprint2/ImportacionHuelleroForm';
@@ -45,6 +46,7 @@ import {
   FileSpreadsheet,
   Settings,
   Code,
+  GitCompareArrows,
   MapPin,
   Target,
   Megaphone,
@@ -90,6 +92,7 @@ export default function AdminPage() {
     | 'actividades'
     | 'configuracion'
     | 'vistas'
+    | 'comparar'
   >('control');
   const [globalTimeInput, setGlobalTimeInput] = useState<number>(10);
   const [draggedViewId, setDraggedViewId] = useState<number | null>(null);
@@ -238,6 +241,13 @@ export default function AdminPage() {
       tv: 'Actividades Internas',
       description: 'Seguimiento paginado de actividades internas del equipo técnico',
       icon: ListTodo,
+    },
+    {
+      id: 'comparar',
+      label: 'Comparar pantallas',
+      tv: 'Comparar pantallas',
+      description: 'Compara servicios de RP-TECH contra servicios manuales (T10)',
+      icon: GitCompareArrows,
     },
     {
       id: 'vistas',
@@ -1016,6 +1026,8 @@ export default function AdminPage() {
               }}
             />
           )}
+
+          {activeTab === 'comparar' && <CompararPantallasPanel />}
 
           {activeTab === 'vistas' && <VistasPruebaPanel />}
 

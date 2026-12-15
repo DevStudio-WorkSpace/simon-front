@@ -7,7 +7,8 @@ export type SimonServicioEstado =
   'programado' | 'atendiendo' | 'en_espera' | 'sin_tecnico' | 'terminado' | 'cotizar';
 
 export type SimonAtencionModalidad = 'visita' | 'remoto' | 'local';
-export type SimonPrioridad = 'normal' | 'urgente';
+export type SimonPrioridad = 'normal' | 'urgente' | 'critica' | 'alta' | 'media' | 'programada';
+export type SimonPrioridadNivel = 'critica' | 'alta' | 'media' | 'programada';
 export type SimonServicioOrigen = 'rptech' | 'manual';
 export type SimonFuenteServicios = 'rptech' | 'manual' | 'ambas';
 
@@ -33,10 +34,13 @@ export type SimonVistaCodigo =
 export interface ProgramacionIndicadores {
   servicios_hoy: number;
   urgentes: number;
+  criticas?: number;
   atendiendo: number;
   sin_tecnico: number;
   por_llamar: number;
   por_cotizar?: number;
+  espera_repuesto?: number;
+  espera_respuesta?: number;
 }
 
 export interface ProgramacionServicioItem {
@@ -47,16 +51,44 @@ export interface ProgramacionServicioItem {
   ubicacion?: string | null;
   atencion: SimonAtencionModalidad;
   servicio: string;
+  servicio_alias?: string | null;
+  servicio_nombre?: string | null;
   maquina: string | null;
   tecnico: string | null;
   acompanante: string | null;
   fecha: string; // YYYY-MM-DD
   hora: string | null; // HH:MM
   prioridad: SimonPrioridad;
+  prioridad_nivel?: SimonPrioridadNivel | null;
   estado: SimonServicioEstado;
   estado_codigo?: string | null;
   estado_texto?: string | null;
   motivo_espera: string | null;
+}
+
+export interface CompararFuentesItem {
+  fecha: string | null;
+  cliente: string;
+  servicio: string | null;
+  estado_texto: string | null;
+  prioridad_nivel: string | null;
+  diferencias?: Record<string, unknown> | string[];
+}
+
+export interface CompararFuentesResponse {
+  fecha: string;
+  iguales: boolean;
+  resumen: {
+    rptech: number;
+    manuales: number;
+    coinciden: number;
+    solo_en_rptech: number;
+    con_diferencias: number;
+    faltan_en_rptech: number;
+  };
+  coinciden: CompararFuentesItem[];
+  solo_en_rptech: CompararFuentesItem[];
+  faltan_en_rptech: CompararFuentesItem[];
 }
 
 export interface VistaProgramacionResponse {

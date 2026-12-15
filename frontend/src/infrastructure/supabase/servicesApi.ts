@@ -158,10 +158,21 @@ export async function listServices(): Promise<ServiceItem[]> {
     const ciudadName = ciudad?.nombre?.trim() || '';
     const displayClient = ciudadName ? `${baseClient} (${ciudadName})` : baseClient;
 
+    const rawPriority = String(r.prioridad ?? 'programada').toLowerCase();
+    const mappedPriority: ServicePriority =
+      rawPriority === 'critica' ||
+      rawPriority === 'alta' ||
+      rawPriority === 'media' ||
+      rawPriority === 'programada'
+        ? (rawPriority as ServicePriority)
+        : rawPriority === 'urgente'
+          ? 'alta'
+          : 'programada';
+
     return {
       id: String(r.id),
       orderNumber: `#${String(idx + 1).padStart(4, '0')}`,
-      priority: (r.prioridad === 'urgente' ? 'urgente' : 'programado') as ServicePriority,
+      priority: mappedPriority,
       time: r.hora ? String(r.hora).slice(0, 5) : '',
       technicianName: techName || 'Sin asignar',
       clientName: displayClient,
@@ -231,7 +242,15 @@ export async function saveService(item: ServiceItem): Promise<void> {
     maquina: item.machineModel.trim() || null,
     tecnico_id: tecnicoId,
     acompanante_id: null,
-    prioridad: item.priority === 'urgente' ? 'urgente' : 'normal',
+    prioridad:
+      item.priority === 'critica' ||
+      item.priority === 'alta' ||
+      item.priority === 'media' ||
+      item.priority === 'programada'
+        ? item.priority
+        : item.priority === 'urgente'
+          ? 'alta'
+          : 'programada',
     estado: stateToRptech(item.state),
     motivo_espera: item.waitReason ?? null,
     posventa_pendiente: item.state === 'terminado',

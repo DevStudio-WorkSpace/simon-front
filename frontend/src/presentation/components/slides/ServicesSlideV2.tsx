@@ -16,7 +16,7 @@ import {
 import type {
   ProgramacionServicioItem,
   SimonAtencionModalidad,
-  SimonServicioEstado,
+  SimonPrioridadNivel,
   VistaProgramacionResponse,
 } from '../../../domain/models/sprint2';
 import {
@@ -96,52 +96,115 @@ function ModalityIcon({ atencion }: { atencion: SimonAtencionModalidad }) {
   return <MapPin className={cls} aria-label="Visita" />;
 }
 
-function StatePill({ estado, motivo }: { estado: SimonServicioEstado; motivo: string | null }) {
+function resolvePriorityLevel(item: ProgramacionServicioItem): SimonPrioridadNivel {
+  if (item.prioridad_nivel) return item.prioridad_nivel;
+  return item.prioridad === 'urgente' ? 'alta' : 'programada';
+}
+
+const PRIORITY_RANK: Record<SimonPrioridadNivel, number> = {
+  critica: 0,
+  alta: 1,
+  media: 2,
+  programada: 3,
+};
+
+function PriorityPill({ item }: { item: ProgramacionServicioItem }) {
+  const level = resolvePriorityLevel(item);
   const iconCls = 'h-[1em] w-[1em] shrink-0';
-  switch (estado) {
-    case 'atendiendo':
+  switch (level) {
+    case 'critica':
       return (
-        <span className={`${PILL_BASE} bg-sky-100 text-sky-800`}>
-          <Wrench className={iconCls} aria-hidden />
-          En atención
+        <span className={`${PILL_BASE} bg-red-600 text-white`}>
+          <AlertTriangle className={iconCls} aria-hidden />
+          Crítica
         </span>
       );
-    case 'programado':
+    case 'alta':
       return (
-        <span className={`${PILL_BASE} bg-slate-200/90 text-slate-800`}>
-          <CalendarClock className={iconCls} aria-hidden />
-          Programado
+        <span className={`${PILL_BASE} bg-red-100 text-red-700`}>
+          <AlertTriangle className={iconCls} aria-hidden />
+          Alta
         </span>
       );
-    case 'en_espera':
+    case 'media':
       return (
-        <span className={`${PILL_BASE} bg-amber-100 text-amber-900`} title={motivo ?? undefined}>
-          <Clock className={iconCls} aria-hidden />
-          En espera
+        <span className={`${PILL_BASE} bg-amber-100 text-amber-800`}>
+          Media
         </span>
       );
-    case 'sin_tecnico':
-      return (
-        <span className={`${PILL_BASE} bg-slate-200/90 text-slate-800`}>
-          <CalendarClock className={iconCls} aria-hidden />
-          Programado
-        </span>
-      );
-    case 'terminado':
-      return (
-        <span className={`${PILL_BASE} bg-emerald-100 text-emerald-700`}>
-          <CheckCircle2 className={iconCls} aria-hidden />
-          Finalizado
-        </span>
-      );
-    case 'cotizar':
-      return (
-        <span className={`${PILL_BASE} bg-indigo-100 text-indigo-800`}>
-          <Clock className={iconCls} aria-hidden />
-          Por cotizar
-        </span>
-      );
+    case 'programada':
+    default:
+      return <span className="font-medium text-slate-700">Programada</span>;
   }
+}
+
+function StatePill({ item }: { item: ProgramacionServicioItem }) {
+  const iconCls = 'h-[1em] w-[1em] shrink-0';
+  const code = (item.estado_codigo || item.estado || 'programado').toLowerCase();
+  const label =
+    item.estado_texto?.trim() ||
+    (code === 'atendiendo'
+      ? 'Atendiendo'
+      : code === 'espera_repuesto'
+        ? 'Espera de repuesto'
+        : code === 'espera_respuesta'
+          ? 'Espera de respuesta'
+          : code === 'en_espera'
+            ? item.motivo_espera || 'En espera'
+            : code === 'cotizado' || code === 'cotizar'
+              ? 'Cotizado'
+              : code === 'sin_tecnico'
+                ? 'Sin técnico'
+                : code === 'terminado'
+                  ? 'Terminado'
+                  : 'Programado');
+
+  if (code === 'atendiendo') {
+    return (
+      <span className={`${PILL_BASE} bg-sky-100 text-sky-800`}>
+        <Wrench className={iconCls} aria-hidden />
+        {label}
+      </span>
+    );
+  }
+  if (code === 'espera_repuesto' || code === 'espera_respuesta' || code === 'en_espera') {
+    return (
+      <span className={`${PILL_BASE} bg-amber-100 text-amber-900`} title={item.motivo_espera ?? undefined}>
+        <Clock className={iconCls} aria-hidden />
+        {label}
+      </span>
+    );
+  }
+  if (code === 'cotizado' || code === 'cotizar') {
+    return (
+      <span className={`${PILL_BASE} bg-indigo-100 text-indigo-800`}>
+        <Clock className={iconCls} aria-hidden />
+        {label}
+      </span>
+    );
+  }
+  if (code === 'sin_tecnico') {
+    return (
+      <span className={`${PILL_BASE} bg-purple-100 text-purple-800`}>
+        <UserX className={iconCls} aria-hidden />
+        {label}
+      </span>
+    );
+  }
+  if (code === 'terminado') {
+    return (
+      <span className={`${PILL_BASE} bg-emerald-100 text-emerald-700`}>
+        <CheckCircle2 className={iconCls} aria-hidden />
+        {label}
+      </span>
+    );
+  }
+  return (
+    <span className={`${PILL_BASE} bg-slate-200/90 text-slate-800`}>
+      <CalendarClock className={iconCls} aria-hidden />
+      {label}
+    </span>
+  );
 }
 
 function getServiceLocation(item: ProgramacionServicioItem): { client: string; location: string | null } {
@@ -219,10 +282,10 @@ export function ServicesSlideV2({
       const bDone = b.estado === 'terminado' ? 1 : 0;
       if (aDone !== bDone) return aDone - bDone;
 
-      // 2. Urgentes primero
-      const aUrg = a.prioridad === 'urgente' ? 0 : 1;
-      const bUrg = b.prioridad === 'urgente' ? 0 : 1;
-      if (aUrg !== bUrg) return aUrg - bUrg;
+      // 2. Prioridad v1.4: crítica -> alta -> media -> programada
+      const aPrio = PRIORITY_RANK[resolvePriorityLevel(a)];
+      const bPrio = PRIORITY_RANK[resolvePriorityLevel(b)];
+      if (aPrio !== bPrio) return aPrio - bPrio;
 
       // 3. Pendientes / sin atender antes que los que ya están en atención
       const aInProgress = a.estado === 'atendiendo' ? 1 : 0;
@@ -253,7 +316,13 @@ export function ServicesSlideV2({
   const pageItems = todayServices.slice(startIdx, startIdx + PAGE_SIZE);
 
   const totalToday = todayServices.length;
-  const urgentCount = todayServices.filter((s) => s.prioridad === 'urgente').length;
+  const urgentCount = todayServices.filter((s) => {
+    const lvl = resolvePriorityLevel(s);
+    return lvl === 'critica' || lvl === 'alta';
+  }).length;
+  const criticasCount =
+    data.indicadores.criticas ??
+    todayServices.filter((s) => resolvePriorityLevel(s) === 'critica').length;
   const inProgressCount = todayServices.filter((s) => s.estado === 'atendiendo').length;
   const unassignedCount = todayServices.filter((s) => !cleanBlank(s.tecnico)).length;
 
@@ -320,7 +389,8 @@ export function ServicesSlideV2({
                 const tech = cleanBlank(item.tecnico);
                 const machine = cleanBlank(item.maquina);
                 const time = cleanBlank(item.hora);
-                const serviceLabel = machine ? `${item.servicio} (${machine})` : item.servicio;
+                const baseService = item.servicio_alias?.trim() || item.servicio;
+                const serviceLabel = machine ? `${baseService} (${machine})` : baseService;
 
                 return (
                   <tr
@@ -368,17 +438,10 @@ export function ServicesSlideV2({
                       )}
                     </td>
                     <td className="px-2 py-1 text-center xl:py-2">
-                      {item.prioridad === 'urgente' ? (
-                        <span className={`${PILL_BASE} bg-red-100 text-red-600`}>
-                          <AlertTriangle className="h-[1em] w-[1em] shrink-0" aria-hidden />
-                          Urgente
-                        </span>
-                      ) : (
-                        <span className="font-medium text-slate-700">Normal</span>
-                      )}
+                      <PriorityPill item={item} />
                     </td>
                     <td className="px-3 py-1 text-center xl:py-2">
-                      <StatePill estado={item.estado} motivo={item.motivo_espera} />
+                      <StatePill item={item} />
                     </td>
                   </tr>
                 );
@@ -419,10 +482,24 @@ export function ServicesSlideV2({
           </span>
         )}
         {!sinConexion && esEjemplo && <span className="italic text-slate-700">Datos de ejemplo</span>}
+        {criticasCount > 0 && (
+          <span className="rounded-md border border-red-300 bg-red-600 px-2 py-0.5 font-bold text-white">
+            {criticasCount} {plural(criticasCount, 'crítica', 'críticas')}
+          </span>
+        )}
+        {(data.indicadores.espera_repuesto ?? 0) > 0 && (
+          <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 font-bold text-amber-800">
+            {data.indicadores.espera_repuesto} esp. repuesto
+          </span>
+        )}
+        {(data.indicadores.espera_respuesta ?? 0) > 0 && (
+          <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 font-bold text-amber-800">
+            {data.indicadores.espera_respuesta} esp. respuesta
+          </span>
+        )}
         {(data.indicadores.por_cotizar ?? 0) > 0 && (
           <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-bold text-indigo-800">
-            {data.indicadores.por_cotizar}{' '}
-            {plural(data.indicadores.por_cotizar ?? 0, 'por cotizar', 'por cotizar')}
+            {data.indicadores.por_cotizar} cotizado
           </span>
         )}
 

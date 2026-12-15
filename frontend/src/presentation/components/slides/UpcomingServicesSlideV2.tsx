@@ -264,9 +264,10 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
                       Boolean(item.tecnico) &&
                       item.tecnico !== 'Sin asignar' &&
                       item.tecnico !== 'No asignado';
+                    const baseService = item.servicio_alias?.trim() || item.servicio;
                     const serviceLabel = item.maquina
-                      ? `${item.servicio} (${item.maquina})`
-                      : item.servicio;
+                      ? `${baseService} (${item.maquina})`
+                      : baseService;
                     const orderCode = item.numero_orden || `#${String(item.n).padStart(4, '0')}`;
 
                     return (
@@ -308,14 +309,35 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
                           )}
                         </td>
                         <td className="px-2 py-2 text-center xl:py-2.5">
-                          {item.prioridad === 'urgente' ? (
-                            <span className="inline-flex items-center gap-1 rounded-lg bg-red-100 px-2.5 py-0.5 font-extrabold text-red-700 text-[clamp(0.7rem,1vw,1.15rem)]">
-                              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                              <span>Urgente</span>
-                            </span>
-                          ) : (
-                            <span className="font-medium text-slate-700">Normal</span>
-                          )}
+                          {(() => {
+                            const lvl =
+                              item.prioridad_nivel ||
+                              (item.prioridad === 'urgente' ? 'alta' : 'programada');
+                            if (lvl === 'critica') {
+                              return (
+                                <span className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-0.5 font-extrabold text-white text-[clamp(0.7rem,1vw,1.15rem)]">
+                                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                                  <span>Crítica</span>
+                                </span>
+                              );
+                            }
+                            if (lvl === 'alta') {
+                              return (
+                                <span className="inline-flex items-center gap-1 rounded-lg bg-red-100 px-2.5 py-0.5 font-extrabold text-red-700 text-[clamp(0.7rem,1vw,1.15rem)]">
+                                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                                  <span>Alta</span>
+                                </span>
+                              );
+                            }
+                            if (lvl === 'media') {
+                              return (
+                                <span className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2.5 py-0.5 font-extrabold text-amber-800 text-[clamp(0.7rem,1vw,1.15rem)]">
+                                  <span>Media</span>
+                                </span>
+                              );
+                            }
+                            return <span className="font-medium text-slate-700">Programada</span>;
+                          })()}
                         </td>
                         <td className="px-3 py-2 text-center xl:py-2.5">
                           {(() => {
@@ -360,9 +382,10 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
                       Boolean(item.tecnico) &&
                       item.tecnico !== 'Sin asignar' &&
                       item.tecnico !== 'No asignado';
+                    const baseService = item.servicio_alias?.trim() || item.servicio;
                     const serviceLabel = item.maquina
-                      ? `${item.servicio} (${item.maquina})`
-                      : item.servicio;
+                      ? `${baseService} (${item.maquina})`
+                      : baseService;
                     const orderCode = item.numero_orden || `#${String(item.n).padStart(4, '0')}`;
 
                     return (
@@ -400,14 +423,35 @@ export function UpcomingServicesSlideV2({ data }: { data: VistaProgramacionRespo
                           </span>
                         </td>
                         <td className="px-2 py-2 text-center xl:py-2.5">
-                          {item.prioridad === 'urgente' ? (
-                            <span className="inline-flex items-center gap-1 rounded-lg bg-red-100 px-2.5 py-0.5 font-extrabold text-red-700 text-[clamp(0.7rem,1vw,1.15rem)]">
-                              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                              <span>Urgente</span>
-                            </span>
-                          ) : (
-                            <span className="font-medium text-slate-700">Normal</span>
-                          )}
+                          {(() => {
+                            const lvl =
+                              item.prioridad_nivel ||
+                              (item.prioridad === 'urgente' ? 'alta' : 'programada');
+                            if (lvl === 'critica') {
+                              return (
+                                <span className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-0.5 font-extrabold text-white text-[clamp(0.7rem,1vw,1.15rem)]">
+                                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                                  <span>Crítica</span>
+                                </span>
+                              );
+                            }
+                            if (lvl === 'alta') {
+                              return (
+                                <span className="inline-flex items-center gap-1 rounded-lg bg-red-100 px-2.5 py-0.5 font-extrabold text-red-700 text-[clamp(0.7rem,1vw,1.15rem)]">
+                                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                                  <span>Alta</span>
+                                </span>
+                              );
+                            }
+                            if (lvl === 'media') {
+                              return (
+                                <span className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2.5 py-0.5 font-extrabold text-amber-800 text-[clamp(0.7rem,1vw,1.15rem)]">
+                                  <span>Media</span>
+                                </span>
+                              );
+                            }
+                            return <span className="font-medium text-slate-700">Programada</span>;
+                          })()}
                         </td>
                         <td className="px-3 py-2 text-center xl:py-2.5">
                           <span className="inline-flex w-full max-w-[160px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-amber-100 px-2.5 py-1 font-extrabold text-amber-900 text-[clamp(0.72rem,1.05vw,1.2rem)]">

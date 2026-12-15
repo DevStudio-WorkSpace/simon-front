@@ -197,7 +197,9 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
   const activeToday = items.filter(
     (item) => !item.closed && !item.cancelled && item.serviceDate === today,
   );
-  const urgentCount = activeToday.filter((item) => item.priority === 'urgente').length;
+  const urgentCount = activeToday.filter(
+    (item) => item.priority === 'urgente' || item.priority === 'critica' || item.priority === 'alta',
+  ).length;
   const inProgressCount = activeToday.filter((item) => item.state === 'atendiendo').length;
   const unassignedCount = activeToday.filter((item) =>
     isUnassignedTech(item.technicianName),
@@ -485,15 +487,24 @@ export function ServicesEditor({ onNotify }: ServicesEditorProps) {
                           )}
                         </td>
                         <td className="px-3.5 py-2.5 whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${
-                              item.priority === 'urgente'
-                                ? 'bg-red-50 text-red-700 border-red-200'
-                                : 'bg-slate-100 text-slate-600 border-slate-200'
-                            }`}
-                          >
-                            {item.priority === 'urgente' ? 'Urgente' : 'Normal'}
-                          </span>
+                          {(() => {
+                            const p = item.priority;
+                            const badge =
+                              p === 'critica'
+                                ? { label: 'Crítica', cls: 'bg-red-600 text-white border-red-600' }
+                                : p === 'alta' || p === 'urgente'
+                                  ? { label: 'Alta', cls: 'bg-red-50 text-red-700 border-red-200' }
+                                  : p === 'media'
+                                    ? { label: 'Media', cls: 'bg-amber-50 text-amber-800 border-amber-200' }
+                                    : { label: 'Programada', cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+                            return (
+                              <span
+                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${badge.cls}`}
+                              >
+                                {badge.label}
+                              </span>
+                            );
+                          })()}
                         </td>
                         <td className="px-3.5 py-2.5 whitespace-nowrap">
                           <span
